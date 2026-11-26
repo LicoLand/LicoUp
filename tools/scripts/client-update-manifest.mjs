@@ -37,6 +37,8 @@ const MANIFEST_SCHEMA = "v0.0.1:client-update:manifest-2";
 const MANIFEST_NAME = "LicoUp-update-manifest.json";
 const PUBLIC_KEYS_NAME = "LicoUp-update-public-keys.json";
 const MAX_MANIFEST_BYTES = 1024 * 1024;
+const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/u;
+const UPDATE_PRIVATE_KEY_ENV = ["LICO_UPDATE_OFFLINE_ROOT_KEY", "LICO_UPDATE_ONLINE_SIGNING_KEY"];
 
 const repoRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const bundledPublicKeysPath = path.join(
@@ -315,16 +317,34 @@ function buildManifest(args) {
   if (artifacts.length === 0) fail("update manifest has no desktop artifacts for the selected targets");
 
   const publicKeysDocument = loadBundledPublicKeysDocument();
-  const offlineRootKeyId = keyIdFromPrivateKey(
-    loadEnvPrivateKey("LICO_UPDATE_OFFLINE_ROOT_KEY", "offline root"),
-    args["offline-root-key-id"] || "",
-    publicKeysDocument,
-  );
-  const onlineSigningKeyId = keyIdFromPrivateKey(
-    loadEnvPrivateKey("LICO_UPDATE_ONLINE_SIGNING_KEY", "online signing"),
-    args["online-signing-key-id"] || "",
-    publicKeysDocument,
-  );
+  const unsignedMode = process.env.LICO_UPDATE_MANIFEST_UNSIGNED === "1";
+  const authorizationDigest = process.env.LICO_UPDATE_AUTHORIZATION_DIGEST || "";
+  if (!DIGEST_PATTERN.test(authorizationDigest)) fail("update manifest authorization digest is invalid");
+  let offlineRootKeyId = "";
+  let onlineSigningKeyId = "";
+  if (unsignedMode) {
+    if (UPDATE_PRIVATE_KEY_ENV.some((name) => process.env[name])) {
+      fail("unsigned update manifest mode must not receive update private keys");
+    }
+    offlineRootKeyId = process.env.LICO_UPDATE_OFFLINE_ROOT_KEY_ID || "";
+    onlineSigningKeyId = process.env.LICO_UPDATE_ONLINE_SIGNING_KEY_ID || "";
+    for (const [label, keyId] of [["offline root", offlineRootKeyId], ["online signing", onlineSigningKeyId]]) {
+      if (!Object.prototype.hasOwnProperty.call(publicKeysDocument.keys || {}, keyId)) {
+        fail(`${label} key id does not match the bundled public keys document`);
+      }
+    }
+  } else {
+    offlineRootKeyId = keyIdFromPrivateKey(
+      loadEnvPrivateKey("LICO_UPDATE_OFFLINE_ROOT_KEY", "offline root"),
+      args["offline-root-key-id"] || "",
+      publicKeysDocument,
+    );
+    onlineSigningKeyId = keyIdFromPrivateKey(
+      loadEnvPrivateKey("LICO_UPDATE_ONLINE_SIGNING_KEY", "online signing"),
+      args["online-signing-key-id"] || "",
+      publicKeysDocument,
+    );
+  }
   if (offlineRootKeyId === onlineSigningKeyId) fail("offline root and online signing keys must be distinct");
 
   const unsigned = {
@@ -337,6 +357,7 @@ function buildManifest(args) {
     releases: [
       {
         version: productVersion,
+        authorizationDigest,
         minimumSupportedVersion,
         classification: "optional",
         releaseNotesUrl: `https://github.com/${repository}/releases/tag/${tag}`,
@@ -346,7 +367,7 @@ function buildManifest(args) {
       },
     ],
   };
-  const manifest = signManifest(unsigned, [
+  const manifest = unsignedMode ? unsigned : signManifest(unsigned, [
     { keyId: offlineRootKeyId, privateKey: loadEnvPrivateKey("LICO_UPDATE_OFFLINE_ROOT_KEY", "offline root") },
     { keyId: onlineSigningKeyId, privateKey: loadEnvPrivateKey("LICO_UPDATE_ONLINE_SIGNING_KEY", "online signing") },
   ]);
@@ -392,6 +413,9 @@ function verifyManifest(manifestText, publicKeysText) {
     fail("update manifest release track is invalid");
   }
   for (const release of manifest.releases || []) {
+    if (!DIGEST_PATTERN.test(release.authorizationDigest || "")) {
+      fail("update manifest release authorization digest is invalid");
+    }
     const frontier = release.migrationFrontier;
     if (!hasExactKeys(frontier, ["frontierId", "domains"]) ||
         typeof frontier.frontierId !== "string" ||
@@ -450,6 +474,7 @@ function selfTest() {
     releases: [
       {
         version: "1.0.0",
+        authorizationDigest: `sha256:${"a".repeat(64)}`,
         minimumSupportedVersion: "0.0.0",
         classification: "optional",
         releaseNotesUrl: "https://github.com/LicoLand/LicoUp/releases/tag/v1.0.0",
@@ -504,6 +529,24 @@ function selfTest() {
     rejected = true;
   }
   if (!rejected) fail("update manifest self-test must reject tampering");
+  const wrongAuthority = JSON.parse(JSON.stringify(signed));
+  wrongAuthority.releases[0].authorizationDigest = `sha256:${"b".repeat(64)}`;
+  rejected = false;
+  try {
+    verifyManifest(JSON.stringify(wrongAuthority), publicKeysText);
+  } catch {
+    rejected = true;
+  }
+  if (!rejected) fail("update manifest self-test must reject wrong-authority digests");
+  const invalidAuthority = JSON.parse(JSON.stringify(signed));
+  invalidAuthority.releases[0].authorizationDigest = "wrong-authority";
+  rejected = false;
+  try {
+    verifyManifest(JSON.stringify(invalidAuthority), publicKeysText);
+  } catch {
+    rejected = true;
+  }
+  if (!rejected) fail("update manifest self-test must reject malformed authority digests");
   const extendedContract = signManifest({ ...document, eligibilityOverride: true }, [
     { keyId: offlineId, privateKey: offline.privateKey },
     { keyId: onlineId, privateKey: online.privateKey },
