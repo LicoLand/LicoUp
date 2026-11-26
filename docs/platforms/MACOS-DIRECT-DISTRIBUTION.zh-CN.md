@@ -39,8 +39,8 @@ Mac App Store 兼容。
 1. 元数据、隐私清单、entitlements、证书、Profile 与工具链预检通过；
 2. 所有嵌套可执行代码和外层应用均具备 Developer ID、Hardened Runtime 与安全时间戳；
 3. 应用完成公证、票据装订并通过 Gatekeeper；
-4. 仅在应用验收后生成更新 ZIP；随后由配置的 update 命令生成并签名更新清单，
-   成为第五个发行资产；
+4. 仅在应用验收后生成更新 ZIP；随后由配置的 update 命令生成绑定发布授权摘要的
+   未签名清单数据，并由受信发布签名器签名为第五个发行资产；
 5. 最终 DMG 完成签名、公证、装订、校验与 Gatekeeper 验收；
 6. 隐私政策、Privacy Manifest、AGPL、项目 Notice 和第三方许可证均存在于应用资源中，
    且用户可在 DMG 根目录直接阅读相应材料；

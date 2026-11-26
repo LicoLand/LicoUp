@@ -191,6 +191,7 @@ function selectRelease(manifest, target) {
     if (manifest.releaseTrack === "stable") {
       ensure(version.prerelease.length === 0, "stable manifest contains a prerelease version");
     }
+    ensure(/^sha256:[a-f0-9]{64}$/u.test(release.authorizationDigest || ""), "release authorization digest is invalid");
     parseSemanticVersion(release.minimumSupportedVersion, "minimum supported version");
     ensure(!seenVersions.has(release.version), "manifest contains a duplicate release version");
     seenVersions.add(release.version);
@@ -856,6 +857,7 @@ function main() {
       releases: [
         {
           version: releaseVersion,
+          authorizationDigest: `sha256:${"a".repeat(64)}`,
           minimumSupportedVersion: currentClientVersion,
           classification: "optional",
           releaseNotesUrl: `https://updates.example.com/releases/${releaseVersion}`,
