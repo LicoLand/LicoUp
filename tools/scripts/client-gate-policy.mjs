@@ -143,7 +143,6 @@ function isReleasePolicyPath(file) {
     file.startsWith("apps/desktop/scripts/package-client") ||
     file.startsWith(".github/workflows/client-release") ||
     file === ".github/workflows/client-source-release.yml" ||
-    file === ".github/workflows/client-weekly-release.yml" ||
     /^tools\/scripts\/client-(?:promotion|release|source-release|weekly-release|update-manifest)/u.test(file)
   );
 }

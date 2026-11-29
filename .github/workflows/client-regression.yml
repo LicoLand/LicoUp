@@ -35,6 +35,8 @@ jobs:
       - run: npm ci
       - name: Resolve Flutter dependencies for regression modules
         run: npm run client:get
+      - name: Run every contract source-bundle test
+        run: npm run client:contract:bundles:test
       # foundation -> frontend -> backend -> integration -> scenarios ->
       # compatibility. `--static-compatibility` keeps the compatibility
       # frontier read-only: eligible live entries are probed and degrade to
@@ -53,17 +55,3 @@ jobs:
             build/test-reports/
           if-no-files-found: ignore
           retention-days: 14
-
-  contract-bundles:
-    name: Node-only contract source-bundle tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: "24"
-          cache: npm
-      - run: npm ci
-      - name: Run every contract source-bundle test
-        run: npm run client:contract:bundles:test

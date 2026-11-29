@@ -200,9 +200,9 @@ A LicoLand-operated LicoUp network may become a replaceable convenience
 default only after independent release and operation evidence exists. It
 receives no cryptographic, identity, admission, certification, revocation,
 routing, or disaster-recovery privilege. The client remains usable without
-that network. LicoLand Network Host owns only that operator's fleet
-deployment and operation evidence; LicoUp continues to own client
-default-entry selection and every endpoint trust decision.
+that network. An external network operator owns only its own deployment and service
+operations; LicoUp continues to own client default-entry selection and every
+endpoint trust decision.
 
 ## External operation boundary
 

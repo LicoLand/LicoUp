@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
+import 'package:licoup/src/platform/native_client/native_client_defaults.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 
 /// Resolves the native sidecar and its bounded, client-owned environment.
@@ -14,7 +15,7 @@ class NativeCliRuntimeContext
     Future<DataHomeSelection> Function()? dataHomeSelection,
     NativeResolveCliBinary? resolveCliBinary,
     NativeStartCliExecutable? startCliExecutable,
-    this.requestTimeout = const Duration(seconds: 150),
+    this.requestTimeout = kDefaultPrivateRuntimeTimeout,
   }) : _dataDirectory = dataDirectory,
        _dataHomeSelection = dataHomeSelection,
        _resolveCliBinaryOverride = resolveCliBinary,

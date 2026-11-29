@@ -32,6 +32,7 @@ export const BRIDGE_PACKAGING_RELEASE_MODULES = Object.freeze([
         "apps/desktop/lib/src/platform/native_client/agent_service_process_io.dart",
         "apps/desktop/lib/src/platform/native_client/native_cli_ports.dart",
         "apps/desktop/lib/src/platform/native_client/native_cli_runtime_context.dart",
+        "apps/desktop/lib/src/platform/native_client/native_client_defaults.dart",
         "apps/desktop/lib/src/platform/native_client/native_command_router.dart",
         "apps/desktop/lib/src/platform/native_client/native_one_shot_command_executor.dart",
         "apps/desktop/test/agent_service_actions_test.dart",

@@ -62,7 +62,7 @@
     "client:format": "npm run client:format:flutter",
     "client:format:flutter": "node tools/scripts/client-toolchain-runner.mjs --check flutter --cwd apps/desktop -- dart format lib test",
     "client:format:check": "cd apps/desktop && dart format --output=none --set-exit-if-changed lib test",
-    "client:get": "node tools/scripts/client-toolchain-runner.mjs --check flutter --cwd apps/desktop -- flutter pub get",
+    "client:get": "node tools/scripts/client-flutter-pub-get.mjs",
     "client:analyze": "node tools/scripts/client-toolchain-runner.mjs --check flutter --cwd apps/desktop -- flutter analyze",
     "client:test": "node tools/scripts/client-toolchain-runner.mjs --check flutter --cwd apps/desktop -- flutter test",
     "client:packages:verify": "node tools/scripts/client-packages-verify.mjs",

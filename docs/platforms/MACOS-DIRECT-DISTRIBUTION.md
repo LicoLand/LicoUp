@@ -48,8 +48,8 @@ following in a single local release run:
    Hardened Runtime, and a secure timestamp.
 3. The app is notarized, stapled, and accepted by Gatekeeper.
 4. The update ZIP is created only after the accepted app state; the configured
-   update command then generates and signs the update manifest that becomes the
-   fifth release asset.
+   update command emits unsigned manifest data bound to the release authorization
+   digest, and the trusted release signer signs it as the fifth release asset.
 5. The final DMG is signed, notarized, stapled, verified, and accepted by
    Gatekeeper.
 6. Privacy, license, open-source notice, and third-party notices exist in the

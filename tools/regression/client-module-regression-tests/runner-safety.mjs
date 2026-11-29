@@ -555,6 +555,38 @@ test("an explicit module on the wrong host is blocked without executing", async 
   }]);
 });
 
+test("a complete Linux regression excludes macOS-only modules without blocking them", async () => {
+  const executed = [];
+  const result = await executeClientModules(CLIENT_MODULE_CATALOG, {
+    repoRoot,
+    catalog: CLIENT_MODULE_CATALOG,
+    host: "linux",
+    runKind: "complete",
+    excludeUnsupportedHosts: true,
+    output: stringSink(),
+    async commandRunner(batch) {
+      executed.push(...batch.members);
+      return Object.freeze({
+        id: batch.id,
+        stage: batch.stage,
+        lane: batch.lane,
+        toolchain: batch.toolchain,
+        status: "passed",
+        reason: null,
+        durationMs: 0,
+        members: batch.members,
+        metrics: Object.freeze({}),
+      });
+    },
+  });
+  assert.equal(result.exitCode, 0);
+  assert.equal(executed.includes("flutter.layer.macos-visual-goldens"), false);
+  assert.equal(result.completed.includes("flutter.layer.macos-visual-goldens"), false);
+  assert.equal(result.report.results.some((entry) =>
+    entry.id === "unsupported-host.flutter.layer.macos-visual-goldens" ||
+    entry.members.includes("flutter.layer.macos-visual-goldens")), false);
+});
+
 test("test child processes exempt loopback from inherited proxies", async () => {
   const calls = [];
   await runClientRegressionCommand(syntheticBatch(), {

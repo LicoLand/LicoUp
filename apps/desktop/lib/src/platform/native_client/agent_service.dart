@@ -15,6 +15,7 @@ import 'package:licoup/src/platform/native_client/agent_service_process_io.dart'
 import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc.dart';
 import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/stream_observation.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
+import 'package:licoup/src/platform/native_client/native_client_defaults.dart';
 import 'package:licoup/src/platform/native_client/data_home_executor.dart';
 import 'package:licoup/src/platform/native_client/native_catalog_actions.dart';
 import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
@@ -49,7 +50,7 @@ class AgentService
     NativeResolveCliBinary? resolveCliBinary,
     NativeRunCliExecutable? runCliExecutable,
     NativeStartCliExecutable? startCliExecutable,
-    Duration privateRuntimeTimeout = const Duration(seconds: 150),
+    Duration privateRuntimeTimeout = kDefaultPrivateRuntimeTimeout,
     NativeCliProcessContext? processContext,
     NativeCommandExecutor? oneShotCommandExecutor,
     NativeStdioRpcTransport? stdioRpcTransport,
@@ -398,7 +399,7 @@ class AgentService
       _stateActions.set(request);
 
   Future<Map<String, dynamic>> ensureOpencodeServe({
-    int port = 24173,
+    int port = kDefaultOpencodeServePort,
     String? executable,
     String? attachUrl,
   }) {

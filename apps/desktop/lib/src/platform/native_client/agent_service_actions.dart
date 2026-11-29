@@ -4,6 +4,7 @@ import 'package:licoup/src/contracts/agent_command_runner.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/contracts/target_management.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
+import 'package:licoup/src/platform/native_client/native_client_defaults.dart';
 
 /// Stateless native command builder. It has no process or service lifecycle.
 class NativeCommandActions {
@@ -166,7 +167,7 @@ class NativeCommandActions {
   }
 
   Future<Map<String, dynamic>> ensureOpencodeServe({
-    int port = 24173,
+    int port = kDefaultOpencodeServePort,
     String? executable,
     String? attachUrl,
   }) {

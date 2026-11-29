@@ -106,8 +106,8 @@ SemVer precedence only:
 - Stable automatically accepts a strictly newer Stable.
 - Stable never selects Nightly; equal and older versions are never eligible.
 
-The signed manifest-v2 binds the target track and each release's exact
-migration frontier. Human migration notes are descriptive only. The caller
+The signed manifest-v2 binds the target track, each release's exact
+migration frontier, and the release authorization digest. Human migration notes are descriptive only. The caller
 cannot override the running version, running track, frontier, or migration
 steps.
 

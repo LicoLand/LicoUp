@@ -347,25 +347,6 @@ function validatePromotionTopology() {
   }
 }
 
-function validateWeeklyReleaseTopology() {
-  const weekly = readText(".github/workflows/client-weekly-release.yml");
-  for (const token of [
-    "name: Weekly release coordinator",
-    "if: vars.LICOUP_RELEASE_AUTOMATION_ENABLED == 'true'",
-    "types: [client-release-result]",
-    "node tools/scripts/client-weekly-release.mjs",
-  ]) {
-    assertIncludes(weekly, token, `weekly release coordinator is missing: ${token}`);
-  }
-  // The coordinator mutates release state, so no job may run without the
-  // repository explicitly enabling it.
-  const gated = weekly.split("if: vars.LICOUP_RELEASE_AUTOMATION_ENABLED == 'true'").length - 1;
-  const jobs = workflowJobIds(weekly).length;
-  if (gated !== jobs) {
-    fail("every weekly release coordinator job must be gated on LICOUP_RELEASE_AUTOMATION_ENABLED");
-  }
-}
-
 function validateReadmeFastPathTopology() {
   const clientWorkflows = [
     ".github/workflows/client-ci.yml",
@@ -470,7 +451,6 @@ export function validateClientGateTopology() {
   validatePackageTopology();
   validateCiTopology();
   validatePromotionTopology();
-  validateWeeklyReleaseTopology();
   validateReadmeFastPathTopology();
   validateDelegatedReleasePlaneTopology();
   validateSourcePublicationTopology();
