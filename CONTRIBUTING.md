@@ -311,8 +311,9 @@ results and avoid probes that add no task value.
 ## Agent guidance
 
 Keep AGENTS.md to stable boundaries and task links. Shared development Skills
-are maintained in `lico-dev`; this repository bundles only `licoup-guide` for
-operating LicoUp. Independent planning Skills remain with their own projects.
+are maintained by their owning repositories; this repository bundles only
+`licoup-guide` for operating LicoUp. Independent planning Skills remain with
+their own projects.
 Read a Skill only when explicitly requested or when its
 purpose and trigger match the actual task; a project or model name alone is
 not a trigger. Skill descriptions state purpose, trigger, and exclusions.
@@ -343,12 +344,9 @@ report sources:
 
 ```bash
 node tools/development/reports.mjs
-node tools/development/reports.mjs --better-plan <local-source>
 ```
 
-The output stays in ignored `build/reports/`. The second form adds one explicitly
-selected read-only Better Plan projection for the private planning workspace, and
-running without it removes that generated page and its navigation entry. Reports
+The output stays in ignored `build/reports/`. Reports
 are English and local-only: they are never shipped with the client, run no checks,
 Agents or client processes, and are not an execution authority. Change the sources
 described in [workflow and report sources](tools/development/workflows/README.md),

@@ -165,7 +165,7 @@ test("developer guides reference resolvable commands and the report sources", as
       );
     }
   }
-  const planCommand = "node tools/development/reports.mjs --better-plan <local-source>";
+  const planCommand = "node tools/development/reports.mjs";
   for (const relativePath of ["AGENTS.md", "docs/RUNBOOK.md", "CONTRIBUTING.md"]) {
     assert.ok(
       compact(await read(relativePath)).includes(planCommand),
