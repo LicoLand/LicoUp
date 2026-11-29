@@ -413,11 +413,11 @@ void main() {
   });
 
   test('historySessionProjectLabel uses the last path segment', () {
+    expect(historySessionProjectLabel('workspace/DevSpace/LicoUp'), 'LicoUp');
     expect(
-      historySessionProjectLabel('workspace/DevSpace/LicoUp'),
-      'LicoUp',
+      historySessionProjectLabel(r'work\example-project\'),
+      'example-project',
     );
-    expect(historySessionProjectLabel(r'work\example-project\'), 'example-project');
     expect(historySessionProjectLabel('', fallback: '未关联项目'), '未关联项目');
   });
 
