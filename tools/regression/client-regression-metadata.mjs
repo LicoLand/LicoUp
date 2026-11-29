@@ -46,6 +46,7 @@ export function regressionStageForKind(kind) {
 }
 
 function innerToolchain(args) {
+  if (args[0] === "tools/scripts/client-flutter-pub-get.mjs") return "flutter";
   if (args[0] !== "tools/scripts/client-toolchain-runner.mjs") return null;
   const separator = args.indexOf("--");
   if (separator < 0) return null;

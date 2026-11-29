@@ -217,6 +217,7 @@ export async function main(argv = process.argv.slice(2), {
       output,
       reportPath: options.reportPath,
       runKind,
+      excludeUnsupportedHosts: options.all,
       compatibilityRunner: compatibilityEntries.length > 0
         ? ({ capacities }) => compatibilityRunner({
           repoRoot,

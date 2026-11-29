@@ -59,11 +59,16 @@ export const REGRESSION_MODULES = Object.freeze([
     inputs: [
       "apps/desktop/pubspec.yaml",
       "apps/desktop/pubspec.lock",
+      "packages/presentation_contract/pubspec.yaml",
+      "packages/presentation_contract/pubspec.lock",
+      "packages/presentation_runtime/pubspec.yaml",
+      "packages/presentation_runtime/pubspec.lock",
+      "packages/presentation_flutter/pubspec.yaml",
+      "packages/presentation_flutter/pubspec.lock",
+      "tools/scripts/client-flutter-pub-get.mjs",
       "package.json",
     ],
-    command: node("tools/scripts/client-toolchain-runner.mjs", [
-      "--check", "flutter", "--cwd", "apps/desktop", "--", "flutter", "pub", "get",
-    ], 5 * 60_000),
+    command: node("tools/scripts/client-flutter-pub-get.mjs", [], 10 * 60_000),
   }),
   defineModule({
     id: "regression.repository-local-info-hygiene",

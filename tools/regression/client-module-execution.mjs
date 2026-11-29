@@ -570,6 +570,7 @@ export async function executeClientModules(modules, {
   runKind = "complete",
   compatibilityRunner = async () => [],
   host = process.platform,
+  excludeUnsupportedHosts = false,
 } = {}) {
   if (!Array.isArray(modules)) throw new Error("client modules must be an array");
   const hostSelection = partitionModulesByRunnableHost(modules, host);
@@ -592,7 +593,7 @@ export async function executeClientModules(modules, {
   const emitSettlement = (result) => {
     output.write(`[client-regression] ${result.id}: ${result.status}\n`);
   };
-  const unsupportedResults = hostSelection.unsupported.map((module) => Object.freeze({
+  const unsupportedResults = excludeUnsupportedHosts ? [] : hostSelection.unsupported.map((module) => Object.freeze({
     id: `unsupported-host.${module.id}`,
     stage: module.regression.stage,
     lane: module.regression.lane,

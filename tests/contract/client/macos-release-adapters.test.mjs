@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
@@ -61,6 +61,7 @@ test('adapters propagate first failure and reject mismatched source or unsigned 
 });
 
 test('unsigned producer emits the authorization-bound manifest without signatures or private keys', async () => {
+  await mkdir(path.join(process.cwd(), 'build'), { recursive: true });
   const assets = await mkdtemp(path.join(process.cwd(), 'build/update-manifest-producer-'));
   try {
     await writeFile(path.join(assets, 'LicoUp-macos-arm64-update.zip'), 'synthetic-update-bytes');
