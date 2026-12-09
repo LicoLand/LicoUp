@@ -9,12 +9,15 @@ manifests.
 - The desktop client now talks to the native core over standard JSON-RPC 2.0
   on `licoup serve --stdio`, retiring the legacy bridge surface. The macOS
   window chrome converges on a unified toolbar titlebar across desktop, card,
-  and plain layouts.
+  and plain layouts. The messaging shell adopts the shared palette with a
+  translucent glass composer, a compact sidebar placement popover, and a
+  narrow-width composer collapse.
 - Resource, skill, and MCP discovery share one CLI gateway scan, the Token
   Usage segmented control no longer overflows, and passive model catalogs stay
   available as fallbacks.
 - In-app update manifests are bound to the exact authorized release.
 - The embedded LicoUp-CLI sidecar is pinned to `0.3.2`.
+- The README and brand banner were refreshed for the current Lico identity.
 
 ## 0.3.0 — 2026-09-14
 

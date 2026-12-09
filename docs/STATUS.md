@@ -83,7 +83,7 @@ hosted operation.
 | Product version metadata | `0.3.1` (build 4), owned by `tools/client-version.json` |
 | Current governed release | `0.3.1`; its `CHANGELOG.md` entry records the delivery |
 | Archived release history | `CHANGELOG.md` records the `0.3.1` entry above the earlier `0.3.0` and `0.2.x` entries |
-| GitHub Release publication | `v0.3.1` (2026-12-10) |
+| GitHub Release publication | pending `v0.3.1` |
 | Platform-store publication | not claimed |
 
 Version metadata and its CHANGELOG entry record the delivery, not each

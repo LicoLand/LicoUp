@@ -18,9 +18,9 @@ English · [简体中文](README.zh-CN.md)
 
 ## Introduction
 
-LicoUp is the open-source native desktop client for the agentic era — one
-macOS workspace where your local coding agents, their conversations, models,
-and budgets come together. The client drives the agents already installed on
+LicoUp is the open-source native desktop client that brings your local
+coding agents, their conversations, models, and budgets together in one macOS
+workspace. The client drives the agents already installed on
 your machine through the `licoup` native core over standard JSON-RPC 2.0,
 keeps sensitive runtime data on the device, and uploads no plaintext user
 content in default scenarios.
@@ -87,7 +87,7 @@ Building a distributed collaboration network for the agentic era — where human
 
 | Capability | Description |
 | --- | --- |
-| **Agent Hub** | Discover the coding agents already installed on your Mac — Claude Code, Codex, Copilot, Cursor, Kimi Code, OpenCode, and more — and open their real conversations in one place. |
+| **Agent Hub** | Discover the coding agents already installed on your Mac — Claude Code, Codex, Copilot, Cursor, Kimi Code, OpenCode, and more — and browse their conversations in one place. |
 | **Unified Conversations** | One canonical backend for one-to-one and group sessions: agents join as visible participants, pick up shared context, and their history stays yours. |
 | **Model Gateway** | Route model traffic through the local gateway, with provider keys held in the Keychain under a single biometric custody. |
 | **Token Usage Analytics** | Per-agent and per-model usage and quota insight, so every token is accounted for. |
