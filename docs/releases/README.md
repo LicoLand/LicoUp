@@ -7,10 +7,10 @@
 
 ## Next release
 
-- Version: `0.3.0`
+- Version: `0.3.1`
 - Classification: `minor`
 - Status: `ready`
-- Target date: `2026-09-14`
+- Target date: `2026-12-10`
 - Integration branch: `nightly`
 - Progress: `1/1` accepted (`100%`)
 

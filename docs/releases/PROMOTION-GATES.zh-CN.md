@@ -67,7 +67,7 @@ Nightly 与 Stable 是同一 LicoUp 身份的发布轨道。Nightly 从 `nightly
 `tools/release-plane/macos-direct-arm64-nightly.json` 和固定的 `nightly` 预发布；
 Stable 从 `release` 使用现有配置和不可变的 `v{version}` 标签。两者清单都绑定轨道
 和准确的内嵌迁移前沿。Stable 必须不是预发布且版本严格更新；相同版本不会提供给
-Nightly。参见[客户端更新与状态迁移](../architecture/CLIENT-UPDATE-AND-STATE-MIGRATION.zh-CN.md)。
+Nightly。
 
 同仓库 `stable` → `release` Pull Request 合并后，`client-source-release.yml`
 只发布精确 merge commit 的源码。它验证第二父提交等于已接受的 stable head，并创建

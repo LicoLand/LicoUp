@@ -1,6 +1,6 @@
 # LicoUp Documentation
 
-Updated: 2026-10-01
+Updated: 2026-12-10
 
 [Project](../README.md) · [简体中文项目入口](../README.zh-CN.md)
 
@@ -32,8 +32,6 @@ authority.
 - [Client-native interaction boundary](architecture/CLIENT-NATIVE-INTERACTION.md)
 - [Native CLI](architecture/NATIVE-CLI.md) · [原生 CLI](architecture/NATIVE-CLI.zh-CN.md)
 - [Global model registry](architecture/MODEL-REGISTRY.md) · [全局模型注册表](architecture/MODEL-REGISTRY.zh-CN.md)
-- [Client update and state migration](architecture/CLIENT-UPDATE-AND-STATE-MIGRATION.md) ·
-  [客户端更新与状态迁移](architecture/CLIENT-UPDATE-AND-STATE-MIGRATION.zh-CN.md)
 - [Canonical Conversation domain](architecture/CONVERSATION-DOMAIN.md) · [统一 Conversation 领域架构](architecture/CONVERSATION-DOMAIN.zh-CN.md)
 - [Agent adapters and runtime architecture](architecture/AGENT-ADAPTERS-ARCHITECTURE.md) · [智能体适配器架构规范](architecture/AGENT-ADAPTERS-ARCHITECTURE.zh-CN.md)
 - [Rust infrastructure and boundary layer](architecture/RUST-INFRASTRUCTURE-LAYER.md) · [Rust 基础设施与对外交互层规范](architecture/RUST-INFRASTRUCTURE-LAYER.zh-CN.md)
@@ -89,18 +87,12 @@ authority.
 ## Operations and configuration
 
 - [Runbook](RUNBOOK.md) · [开发者指南](RUNBOOK.zh-CN.md)
-- [Change closure](CLOSURE.md)
-- [Workflow and report sources](../tools/development/workflows/README.md)
 - [Parallel development map](parallel/PARALLEL-DEVELOPMENT-MAP.md) ·
   [并行开发地图](parallel/PARALLEL-DEVELOPMENT-MAP.zh-CN.md)
-- [Compatibility](COMPATIBILITY.md) ·
-  [兼容性](COMPATIBILITY.zh-CN.md)
-- [Release packages](RELEASE-PACKAGES.md) ·
-  [发布包结构](RELEASE-PACKAGES.zh-CN.md)
 - [Entity configuration layout](ENTITY-CONFIG-LAYOUT.md)
 
-`COMPATIBILITY.md` and its localization are generated projections. Their source
-catalogs and update commands are stated in those files.
+`../tools/agent-conversation-readiness.json` is the generated adapter readiness
+projection, owned by the native readiness catalog.
 
 ## Examples and decisions
 
@@ -112,10 +104,8 @@ catalogs and update commands are stated in those files.
 - [ADR 0003: Group-conversation Agent Profile](adrs/0003-group-conversation-agent-profile.md)
 - [ADR 0004: Assistant-authored flexible workflows](adrs/0004-assistant-authored-flexible-workflows.md)
 - [ADR 0005: Assistant auto-adaptation, diagnostics, and DeepSeek Harness](adrs/0005-assistant-auto-adaptation-and-deepseek-harness.md)
-- [ADR 0006: Capability-aware parallel client regression](adrs/0006-capability-aware-parallel-regression.md)
 - [ADR 0007: User-terminal Agent command identity](adrs/0007-user-terminal-agent-command-identity.md)
 - [ADR 0008: Native Agent parser and conversation integrity](adrs/0008-native-agent-parser-and-conversation-integrity.md)
-- [ADR 0009: Single Source of Truth Documentation Architecture and Domain Indexing](adrs/0009-single-source-of-truth-documentation-architecture.md) · [中文版](adrs/0009-single-source-of-truth-documentation-architecture.zh-CN.md)
 - [ADR 0010: Continuous Assistant, Matters and Goal Follow-through](adrs/0010-continuous-assistant.md) · [中文版](adrs/0010-continuous-assistant.zh-CN.md)
 
 Plans, proposals, work reports, raw audit material, caches, and build output are

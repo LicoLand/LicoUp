@@ -49,9 +49,9 @@ OpenCode, and Pi Agent.
 Discovery, readable history, or a synthetic check does not establish
 conversation support. Send remains enabled only for an adapter that passes
 native-conversation parity acceptance. Native drivers and the readiness
-catalog own current adapter state and project it into
-[`docs/COMPATIBILITY.md`](../../docs/COMPATIBILITY.md); an unready adapter
-fails closed.
+catalog own current adapter state in
+[`tools/agent-conversation-readiness.json`](../../tools/agent-conversation-readiness.json); an unready
+adapter fails closed.
 
 ## Local Data Boundary
 

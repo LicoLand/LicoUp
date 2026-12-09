@@ -4,14 +4,14 @@
 |:---|:---|:---|
 | **规范版本** | [English (Normative)](PRODUCT.md) | 产品定义与设计哲学英文规范 |
 | **当前状态** | [docs/STATUS.zh-CN.md](docs/STATUS.zh-CN.md) | 当前实现状态与发布证据 |
-| **兼容性矩阵** | [docs/COMPATIBILITY.zh-CN.md](docs/COMPATIBILITY.zh-CN.md) | 平台与 13 个智能体支持度 |
+| **适配器 Readiness** | [tools/agent-conversation-readiness.json](tools/agent-conversation-readiness.json) | 生成的 13 智能体对话 readiness 矩阵 |
 | **领域词汇** | [CONTEXT.md](CONTEXT.md) | 统一领域词汇与定义 |
 | **架构总览** | [docs/architecture/README.zh-CN.md](docs/architecture/README.zh-CN.md) | 四层顶层客户端架构与总览 |
 | **项目首页** | [README.zh-CN.md](README.zh-CN.md) | 仓库主页与导览 |
 
 LicoUp 是一个开源、本地优先的人类—智能体会话客户端。
 
-它的长期终局是一套安全会话体验：人与醒目可见的智能体在用户控制的身份、审批、披露和本地效果边界内共同参与。基础设施、服务商、密码学与执行细节保持可检查，但不占据主要导航。当前实现、验证、发布、支持与运营事实只由 [`docs/STATUS.zh-CN.md`](docs/STATUS.zh-CN.md) 和生成的 [`docs/COMPATIBILITY.zh-CN.md`](docs/COMPATIBILITY.zh-CN.md) 记录。仓库领域词汇以英文 [`CONTEXT.md`](CONTEXT.md) 为准。
+它的长期终局是一套安全会话体验：人与醒目可见的智能体在用户控制的身份、审批、披露和本地效果边界内共同参与。基础设施、服务商、密码学与执行细节保持可检查，但不占据主要导航。当前实现、验证、发布、支持与运营事实只由 [`docs/STATUS.zh-CN.md`](docs/STATUS.zh-CN.md) 记录，适配 readiness 见 [`tools/agent-conversation-readiness.json`](tools/agent-conversation-readiness.json)。仓库领域词汇以英文 [`CONTEXT.md`](CONTEXT.md) 为准。
 
 ## 设计理念
 

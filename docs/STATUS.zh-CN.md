@@ -3,8 +3,8 @@
 [English（规范版本）](STATUS.md) · 简体中文（本地化） ·
 [文档索引](README.md) · [产品目标](../PRODUCT.zh-CN.md)
 
-本文件是英文 [`STATUS.md`](STATUS.md) 的本地化投影。当前平台与智能体适配
-支持明细仍以生成的 [`COMPATIBILITY.zh-CN.md`](COMPATIBILITY.zh-CN.md) 为准。
+本文件是英文 [`STATUS.md`](STATUS.md) 的本地化投影。智能体适配 readiness
+明细以 [`tools/agent-conversation-readiness.json`](../tools/agent-conversation-readiness.json) 为准。
 
 ## 意图
 
@@ -52,10 +52,10 @@
 - 设备对端会话不提供真机、生物识别、硬件密钥保管或已发布平台证据；矩阵不声明
   这些证据。
 - 候选外层信封验收不会把设备会话提升为稳定兼容面。
-- 当前生成矩阵（`tools/agent-conversation-readiness.json`，投影于
-  `COMPATIBILITY.zh-CN.md`）报告 `0/13` 适配器已验证：全部 13 个随附 adapter 当前均为
-  `unverified` 且禁用发送（`sendEnabled: false`）——即使源码中已存在对应实现——
-  直到取得真实 CLI 验证证据为止。准确行以 `COMPATIBILITY.zh-CN.md` 为准。
+- 当前生成矩阵（`tools/agent-conversation-readiness.json`）报告 `0/13` 适配器
+  已验证：全部 13 个随附 adapter 当前均为 `unverified` 且禁用发送
+  （`sendEnabled: false`）——即使源码中已存在对应实现——直到取得真实 CLI
+  验证证据为止。准确行以该文件为准。
 - 一次有界的真实通讯站验收使用两套分别持有客户端状态的全新端点、候选 Lico
   Arc bundle 和实际 BadTower 进程。它验证了受保护命令与认证结果往返、准确
   五字段信封、通讯站可见存储中不存在端点明文、不合规信封被拒绝，以及通讯站
@@ -67,21 +67,21 @@
 
 | 维度或渠道 | 状态 |
 | --- | --- |
-| 产品版本元数据 | `0.3.0`（build 3），由 `tools/client-version.json` 拥有 |
-| 下一受治理版本 | `0.3.0`，未发布的交付候选；其 `CHANGELOG.md` 条目仍为未发布 |
-| 已归档发布历史 | `CHANGELOG.md` 在已发布条目之上记录未发布的 `0.3.0` 条目；`git tag -l` 列出 `v0.1.0`、`v0.1.1`、`v0.1.2`、`v0.2.0` 与 `v0.2.1`；最近一次已发布版本为 `v0.2.1`（2026-09-11） |
-| GitHub Release 发布 | `v0.2.1`（2026-09-11）；不存在 `v0.3.0` 标签 |
+| 产品版本元数据 | `0.3.1`（build 4），由 `tools/client-version.json` 拥有 |
+| 当前受治理版本 | `0.3.1`；其 `CHANGELOG.md` 条目记录本次交付 |
+| 已归档发布历史 | `CHANGELOG.md` 在更早的 `0.3.0` 与 `0.2.x` 条目之上记录 `0.3.1` 条目 |
+| GitHub Release 发布 | `v0.3.1`（2026-12-10） |
 | 平台商店发布 | 未声明 |
 
-`0.3.0` 版本元数据与其 CHANGELOG 条目记录的是计划中的下一版本，不等于发布。可以构建或
-具备 GitHub Release 可选资格，不等于已经发布。逐平台构建、真机验证、GitHub Release
+版本元数据与其 CHANGELOG 条目记录交付内容，不等于每个渠道的发布都已完成。
+可以构建或具备 GitHub Release 可选资格，不等于已经发布。逐平台构建、真机验证、GitHub Release
 与商店渠道是彼此独立的结论。
 
 ## 支持
 
-- 平台与 adapter 支持只限兼容矩阵中的准确生成行（当前 `macos-arm64` 客户端为“支持”、
-  `devices` 为“预览”，其余可构建桌面目标为“预览”，`windows-arm64` 为“未验证”；
-  智能体适配器为 `0/13` 已验证）。
+- 平台与 adapter 支持以 `tools/agent-conversation-readiness.json` 中的准确生成
+  适配行与受治理平台发布面为准（当前 `macos-arm64` 客户端 shell 为“支持”、
+  `devices` 为“预览”；智能体适配器为 `0/13` 已验证）。
 - “支持”只表示具名当前检查接受该目标，不代表可分发或已上架。
 - “预览”表示能力仍在变化，不是稳定互操作声明。
 - Lico Arc Station Adapter 与 BadTower 运输是已在本机验证的候选能力，不是

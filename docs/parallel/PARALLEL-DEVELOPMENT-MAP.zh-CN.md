@@ -140,7 +140,7 @@ Flutter 客户端按**纵向功能域切片**组织，贯穿 `contracts/` → `p
 - **Node contract 测试** — `tests/contract/client/` 覆盖客户端工具与打包契约；是本仓库最慢、最依赖环境的套件。
 - **Rust 与产品端到端套件** — 随其测试的 workspace 一起位于 LicoUp-CLI 仓库。
 
-并行**测试执行**策略已由 [ADR 0006：能力感知的并行客户端回归](../adrs/0006-capability-aware-parallel-regression.md) 与 `CONTRIBUTING.md` 定义（先共享基础，再并行 frontend/backend，再并行 platform/Agent frontier），含容量上限与无 shell 约束。
+并行**测试执行**策略已由 `CONTRIBUTING.md` 定义（先共享基础，再并行 frontend/backend，再并行 platform/Agent frontier），含容量上限与无 shell 约束。
 
 对并行开发而言规则是：某功能域的测试位于该域自己的测试目录，因此测试工作与源码工作遵循同样的并行边界。唯一的共享例外是 `apps/desktop/test/flutter_test_config.dart` 与任何 golden 文件清单更新 — 视为串行。
 

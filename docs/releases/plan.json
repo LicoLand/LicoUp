@@ -18,10 +18,10 @@
   ],
   "changelog": "CHANGELOG.md",
   "nextRelease": {
-    "version": "0.3.0",
+    "version": "0.3.1",
     "classification": "minor",
     "status": "ready",
-    "targetDate": "2026-09-14",
+    "targetDate": "2026-12-10",
     "integrationBranch": "nightly",
     "features": [
       {

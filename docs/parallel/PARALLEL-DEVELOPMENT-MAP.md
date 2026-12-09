@@ -219,8 +219,7 @@ Tests are organized by domain and are file-disjoint just like source:
   with the workspace they test.
 
 Parallel test strategy is already defined by
-[ADR 0006: Capability-aware parallel client regression](../adrs/0006-capability-aware-parallel-regression.md)
-and `CONTRIBUTING.md` — it governs **parallel test execution** (shared
+`CONTRIBUTING.md` — it governs **parallel test execution** (shared
 foundation first, then parallel frontend/backend, then parallel
 platform/agent frontier) with capacity caps and no-shell constraints.
 

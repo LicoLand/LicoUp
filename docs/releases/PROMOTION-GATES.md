@@ -81,8 +81,7 @@ Nightly and Stable are tracks of one LicoUp identity. Nightly uses
 fixed `nightly` prerelease. Stable uses the existing profile from `release`
 and immutable `v{version}` tags. Both manifests bind their track and exact
 embedded migration frontier. Stable promotion must be non-prerelease and
-strictly newer; a same-version Stable is not offered to Nightly. See
-[client update and state migration](../architecture/CLIENT-UPDATE-AND-STATE-MIGRATION.md).
+strictly newer; a same-version Stable is not offered to Nightly.
 
 After a same-repository `stable` → `release` pull request merges,
 `client-source-release.yml` publishes only the exact merge commit's source.

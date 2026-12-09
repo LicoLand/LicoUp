@@ -1,34 +1,48 @@
 <div align="center">
 
-<img src="docs/assets/brand/readme-banner.svg" alt="LicoUp — orbit ice-cream cup brand banner" width="720">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/readme-banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/readme-banner-light.svg">
+  <img src="docs/assets/brand/readme-banner.svg" alt="LicoUp brand banner — Lico, the ice-cream scoop mascot in a golden waffle cup, beside the LicoUp wordmark" width="720">
+</picture>
 
 **Create value with your agents.**
 
 English · [简体中文](README.zh-CN.md)
 
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Version: 0.3.0 (candidate) · latest release v0.2.1](https://img.shields.io/badge/version-0.3.0_candidate_%7C_release_v0.2.1-orange?style=flat-square)](docs/STATUS.md)
-[![Platforms: macOS · Windows · Linux](https://img.shields.io/badge/platforms-macOS_%C2%B7_Windows_%C2%B7_Linux-24292f?style=flat-square)](docs/COMPATIBILITY.md)
+[![Version: 0.3.1](https://img.shields.io/badge/version-0.3.1-e9bc4c?style=flat-square)](CHANGELOG.md)
+[![Platform: macOS (Apple silicon)](https://img.shields.io/badge/platform-macOS_%28Apple_silicon%29-3a2d84?style=flat-square)](docs/platforms/MACOS-DIRECT-DISTRIBUTION.md)
 
 </div>
 
 ## Introduction
 
-LicoUp is an open-source agent collaboration client focused on cross-device connectivity and privacy. It makes organizing collaborative agent sessions across devices fast and effortless. Sensitive runtime data stays on the device. Default scenarios do not upload plaintext user content.
+LicoUp is the open-source native desktop client for the agentic era — one
+macOS workspace where your local coding agents, their conversations, models,
+and budgets come together. The client drives the agents already installed on
+your machine through the `licoup` native core over standard JSON-RPC 2.0,
+keeps sensitive runtime data on the device, and uploads no plaintext user
+content in default scenarios.
 
-Peer transfers currently use a preview end-to-end encryption path. The sender encrypts peer content before it leaves the device and does not send plaintext user content to a station. It supports agent collaboration across multiple stations and identities to build a truly distributed, agent-native collaboration platform.
+Peer transfers between your own devices run on a preview end-to-end encrypted
+path: content is encrypted with the selected peer's keys before it leaves the
+device, and the station in between only ever relays ciphertext.
 
 ## Installation
 
 Download the latest macOS (Apple silicon) installer and drag LicoUp into
 Applications:
 
-[LicoUp-macos-arm64.dmg](https://github.com/LicoLand/LicoUp/releases/latest/download/LicoUp-macos-arm64.dmg)
+**[LicoUp-macos-arm64.dmg](https://github.com/LicoLand/LicoUp/releases/latest/download/LicoUp-macos-arm64.dmg)**
 
-Digests, source archives, and future platform packages are on the
+Every release is Developer ID signed, notarized, and staple-verified, and
+in-app updates only install a build that passes the same Developer ID
+signature, notarization, and Gatekeeper checks as the original install.
+Digests and the source archive are on the
 [latest release](https://github.com/LicoLand/LicoUp/releases/latest) page.
 
-To build from source instead:
+To build and run from source instead:
 
 | Toolchain | Requirement |
 | --- | --- |
@@ -37,25 +51,25 @@ To build from source instead:
 
 ```bash
 npm ci
-npm run client:get
-npm run client:analyze
-npm run client:test
+(cd apps/desktop && flutter pub get)
+npm run client:stage:cli  # stage the digest-pinned LicoUp-CLI sidecar
+npm run verify            # source guard, format check, analysis, and tests
+npm run client:run:macos  # launch against an isolated development home
 ```
 
-The native sidecar binaries this client embeds are delivered by the
+The native sidecar this client embeds is delivered by the
 [LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI) component repository —
-this repository no longer carries the Rust workspace that produces them.
-The Android and iOS implementations live in the sibling
+this repository does not carry the Rust workspace that produces it. To develop
+against a local LicoUp-CLI checkout instead, set `LICOUP_CLI_BIN` to your
+built `licoup` binary. The Android and iOS implementations live in the sibling
 [LicoUp-Android](https://github.com/LicoLand/LicoUp-Android) and
 [LicoUp-iOS](https://github.com/LicoLand/LicoUp-iOS) repositories.
 
 > [!NOTE]
-> `0.3.0` is an unreleased delivery candidate (`tools/client-version.json`);
-> `v0.2.1` is the latest published GitHub Release. On desktop targets,
-> `macos-arm64` client shell is `supported` (`devices` is `preview`), while
-> agent conversation adapters are currently `unverified` (`0/13` verified,
-> send disabled) pending real CLI verification. Check [Status](docs/STATUS.md)
-> and the [compatibility matrix](docs/COMPATIBILITY.md) before relying on a
+> The `macos-arm64` client shell is `supported`; the `devices` peer-transfer
+> module is a `preview`. Packaged agent conversation adapters are presently
+> `unverified` (0/13 verified, send disabled) until real CLI verification
+> evidence is recorded. Check [Status](docs/STATUS.md) before relying on a
 > platform or feature.
 
 ## Perspective
@@ -73,10 +87,12 @@ Building a distributed collaboration network for the agentic era — where human
 
 | Capability | Description |
 | --- | --- |
-| **Multi-Agent Collaboration** | Connect agents across devices and endpoints into one collaborative network where your workflow and others' naturally converge. |
-| **Extending Agents** | Discover, customize, and add extensions to enhance agent capabilities, reduce operational cost, and maximize the value of every token. |
-| **Seamless Chat with Agents** | Bring agents into any conversation on demand. They join as visible participants, pick up context, and assist in place. |
-| **Customized Workflow** | Acativa is a strategy generator for your way of working: one-shot pipelines, branching flows, or self-looping agent cycles that keep iterating toward the goal. Bind each role's agent, model, and reasoning effort, authorize the exact revision, and let the conversation run it. |
+| **Agent Hub** | Discover the coding agents already installed on your Mac — Claude Code, Codex, Copilot, Cursor, Kimi Code, OpenCode, and more — and open their real conversations in one place. |
+| **Unified Conversations** | One canonical backend for one-to-one and group sessions: agents join as visible participants, pick up shared context, and their history stays yours. |
+| **Model Gateway** | Route model traffic through the local gateway, with provider keys held in the Keychain under a single biometric custody. |
+| **Token Usage Analytics** | Per-agent and per-model usage and quota insight, so every token is accounted for. |
+| **Custom Workflows** | Acativa is a strategy generator for your way of working: one-shot pipelines, branching flows, or self-looping agent cycles that keep iterating toward the goal. Bind each role's agent, model, and reasoning effort, authorize the exact revision, and let the conversation run it. |
+| **Skills and MCP** | Discover local skills, resources, and MCP servers and put them to work for your agents. |
 | **Privacy and Security** | Sensitive runtime data stays on the device; default scenarios do not upload plaintext. Peer transfers are end-to-end encrypted before they leave the sender, and no protected content leaves the client without explicit approval, unless you choose Telegram or another external messenger as a trusted channel — details in [Privacy concerns](#privacy-concerns). |
 
 ## Privacy concerns
@@ -120,21 +136,9 @@ For peer transfers, protected content leaves the client only as an
 end-to-end-encrypted transfer you authorized to another client, unless you
 choose Telegram or another external messenger as a trusted channel.
 
-## Documentation
-
-| Topic | English | Simplified Chinese |
-| --- | --- | --- |
-| Index | [Documentation index](docs/README.md) | — |
-| Domain language | [Context](CONTEXT.md) | — |
-| Current status | [Status](docs/STATUS.md) | [当前状态](docs/STATUS.zh-CN.md) |
-| User guide | [User guide](docs/functionality/USER-GUIDE.md) | [用户指南](docs/functionality/USER-GUIDE.zh-CN.md) |
-| Architecture | [Architecture](docs/architecture/README.md) | [架构](docs/architecture/README.zh-CN.md) |
-| Federation transport | [Lico Arc candidate station adapter](docs/protocols/licoarc-station-adapter.md) | [Lico Arc 候选通讯站 Adapter](docs/protocols/licoarc-station-adapter.zh-CN.md) |
-| Compatibility | [Compatibility](docs/COMPATIBILITY.md) | [兼容性](docs/COMPATIBILITY.zh-CN.md) |
-| Release packages | [Release packages](docs/RELEASE-PACKAGES.md) | [发布包结构](docs/RELEASE-PACKAGES.zh-CN.md) |
-| Security | [Security](SECURITY.md) | [安全](SECURITY.zh-CN.md) |
-| Contributing | [Contributing](CONTRIBUTING.md) | [参与贡献](CONTRIBUTING.zh-CN.md) |
+---
 
 [Product definition](PRODUCT.md) · [Changelog](CHANGELOG.md) ·
-[Code of conduct](CODE_OF_CONDUCT.md) · Licensed under
-[`AGPL-3.0-or-later`](LICENSE)
+[Status](docs/STATUS.md) · [Security](SECURITY.md) ·
+[Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) ·
+Licensed under [`AGPL-3.0-or-later`](LICENSE)

@@ -7,7 +7,7 @@
 
 [UI-INTERACTIONS.json](UI-INTERACTIONS.json) 是行为依据：用户看见什么、在那里能做什么、
 操作后应该看见什么。不包含 Flutter key、controller 名称、RPC 或后端状态。
-[Flutter 适配层](../../apps/desktop/test/ui_state_machine/flutter_adapter.dart) 负责映射当前
+Flutter 适配层负责映射当前
 控件和可见内容。内部重构更新适配层；有意改变产品行为时，评审并更新模型。
 
 按钮选中不等于跳转成功，必须看到目标内容。例如：群聊返回上一级时，左侧恢复父列表，
@@ -89,9 +89,3 @@ controller 的变化推断正确目标，也不得把错误跳转写进模型来
 | 职责 | 文件 |
 | --- | --- |
 | 用户状态、动作、预期目标 | [UI-INTERACTIONS.json](UI-INTERACTIONS.json) |
-| 模型检查与转换遍历，不导入 Flutter 或应用代码 | [model.dart](../../apps/desktop/test/ui_state_machine/model.dart) |
-| 点击、输入、滚动及可见结果 | [flutter_adapter.dart](../../apps/desktop/test/ui_state_machine/flutter_adapter.dart) |
-| 生产界面夹具、随机选择、重放及帧采样 | [runner.dart](../../apps/desktop/test/ui_state_machine/runner.dart) |
-| 本机命令与可读报告 | [client-ui-state-machine.mjs](../../tools/scripts/client-ui-state-machine.mjs) |
-| 功能入口 | [Widget tests](../../apps/desktop/test/ui_state_machine/ui_state_machine_test.dart) |
-| 真实引擎入口 | [Integration test](../../apps/desktop/integration_test/ui_state_machine_test.dart) |

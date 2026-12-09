@@ -3,7 +3,7 @@
 English (normative) · [简体中文](USER-GUIDE.zh-CN.md) · [Documentation](../README.md) · [Project](../../README.md)
 
 LicoUp is an early alpha client. Check the
-[compatibility matrix](../COMPATIBILITY.md) before using a platform or
+[current status](../STATUS.md) before using a platform or
 feature for important work.
 
 ## Start the client

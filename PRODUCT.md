@@ -5,14 +5,14 @@
 | **Normative Version** | English (Normative) | Authoritative product goals & design philosophy |
 | **Localization** | [简体中文](PRODUCT.zh-CN.md) | Localized Chinese projection |
 | **Current Status** | [docs/STATUS.md](docs/STATUS.md) | Current implementation facts and release evidence |
-| **Compatibility Matrix** | [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) | Platform and 13-agent support matrix |
+| **Adapter Readiness** | [tools/agent-conversation-readiness.json](tools/agent-conversation-readiness.json) | Generated 13-agent conversation readiness matrix |
 | **Domain Vocabulary** | [CONTEXT.md](CONTEXT.md) | Unified domain vocabulary definitions |
 | **Architecture Root** | [docs/architecture/README.md](docs/architecture/README.md) | 4-tier client architecture overview |
 | **Repository Home** | [README.md](README.md) | Repository landing page |
 
 LicoUp is an open-source, local-first human-agent conversation client.
 
-Its durable destination is one secure conversation experience in which people and visible agents participate under user-controlled identity, approval, disclosure, and local-effect boundaries. Infrastructure, providers, cryptography, and execution details remain inspectable without becoming the primary navigation. Current implementation, verification, release, support, and operation facts are recorded only in [`docs/STATUS.md`](docs/STATUS.md) and the generated [`docs/COMPATIBILITY.md`](docs/COMPATIBILITY.md). Repository vocabulary is defined in [`CONTEXT.md`](CONTEXT.md).
+Its durable destination is one secure conversation experience in which people and visible agents participate under user-controlled identity, approval, disclosure, and local-effect boundaries. Infrastructure, providers, cryptography, and execution details remain inspectable without becoming the primary navigation. Current implementation, verification, release, support, and operation facts are recorded only in [`docs/STATUS.md`](docs/STATUS.md), with adapter readiness in [`tools/agent-conversation-readiness.json`](tools/agent-conversation-readiness.json). Repository vocabulary is defined in [`CONTEXT.md`](CONTEXT.md).
 
 ## Design Philosophy
 

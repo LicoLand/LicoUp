@@ -3,7 +3,7 @@
 [English（规范版本）](USER-GUIDE.md) · 简体中文（本地化） · [文档索引](../README.md) · [项目首页](../../README.zh-CN.md)
 
 LicoUp 仍处于早期 Alpha 阶段。在重要场景中使用某个平台或功能前，请先查看
-[兼容性状态](../COMPATIBILITY.zh-CN.md)。
+[当前状态](../STATUS.zh-CN.md)。
 
 ## 启动客户端
 

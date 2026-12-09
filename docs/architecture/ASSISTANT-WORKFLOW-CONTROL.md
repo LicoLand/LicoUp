@@ -7,7 +7,6 @@
 | Conversation | [Conversation domain](CONVERSATION-DOMAIN.md) | History, Membership and turn identity |
 | Continuity | [Continuous Assistant](CONTINUOUS-ASSISTANT.md) | Long-lived Assistant responsibilities |
 | Existing Graph | [Acativa](../functionality/ACATIVA.md) | Current workflow format and execution contract |
-| Migration | [Client update and state migration](CLIENT-UPDATE-AND-STATE-MIGRATION.md) | Independent CLI, data conversion and client admission |
 | Agent backend | [Agent adapters](AGENT-ADAPTERS-ARCHITECTURE.md) | Actual native capabilities and original conversation |
 | Current evidence | [Status](../STATUS.md) | Implemented and verified behavior |
 
@@ -341,7 +340,7 @@ resources while an update candidate is staged. An incompatible candidate waits
 for controlled handoff rather than replacing live resources or taking ownership.
 
 The standalone migration CLI participates in this refactor under its
-[existing migration contract](CLIENT-UPDATE-AND-STATE-MIGRATION.md). It needs a
+existing migration contract. It needs a
 consistent source: request maintenance/drain through the same control path,
 wait for actual safe ownership release, then acquire the data-root lock and
 convert stores. It can operate without an installed client and ships any

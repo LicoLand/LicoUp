@@ -5,9 +5,9 @@ English (normative) · [简体中文](STATUS.zh-CN.md) ·
 
 This document is the authority for current LicoUp intent, implementation,
 verification, release, support, and hosted-operation status. Repository
-vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). Generated platform and
-adapter support details remain authoritative in
-[`COMPATIBILITY.md`](COMPATIBILITY.md).
+vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). Generated adapter
+readiness details remain authoritative in
+[`tools/agent-conversation-readiness.json`](../tools/agent-conversation-readiness.json).
 
 ## Intent
 
@@ -61,12 +61,11 @@ hosted operation.
   them.
 - The candidate outer-envelope acceptance does not promote Devices sessions
   into a stable compatibility surface.
-- The current generated adapter matrix (`tools/agent-conversation-readiness.json`,
-  projected in `COMPATIBILITY.md`) reports `0/13` adapters verified: all 13
-  packaged adapters are currently `unverified` with send disabled
-  (`sendEnabled: false`), even where adapter implementations are present in
-  source, until real CLI verification proof is recorded. Exact current rows
-  remain owned by `COMPATIBILITY.md`.
+- The current generated adapter matrix (`tools/agent-conversation-readiness.json`)
+  reports `0/13` adapters verified: all 13 packaged adapters are currently
+  `unverified` with send disabled (`sendEnabled: false`), even where adapter
+  implementations are present in source, until real CLI verification proof is
+  recorded. Exact current rows remain owned by that file.
 - A bounded real-station acceptance used two freshly initialized endpoints
   with separate client state, the candidate Lico Arc bundle, and an actual
   BadTower process. It verified a protected command and authenticated result
@@ -81,23 +80,23 @@ hosted operation.
 
 | Dimension or channel | Status |
 | --- | --- |
-| Product version metadata | `0.3.0` (build 3), owned by `tools/client-version.json` |
-| Next governed release | `0.3.0`, unreleased delivery candidate; its `CHANGELOG.md` entry is unreleased |
-| Archived release history | `CHANGELOG.md` records the unreleased `0.3.0` entry above published entries; `git tag -l` lists `v0.1.0`, `v0.1.1`, `v0.1.2`, `v0.2.0`, and `v0.2.1`; the last published release is `v0.2.1` (2026-09-11) |
-| GitHub Release publication | `v0.2.1` (2026-09-11); no `v0.3.0` tag exists |
+| Product version metadata | `0.3.1` (build 4), owned by `tools/client-version.json` |
+| Current governed release | `0.3.1`; its `CHANGELOG.md` entry records the delivery |
+| Archived release history | `CHANGELOG.md` records the `0.3.1` entry above the earlier `0.3.0` and `0.2.x` entries |
+| GitHub Release publication | `v0.3.1` (2026-12-10) |
 | Platform-store publication | not claimed |
 
-The `0.3.0` version metadata and its CHANGELOG entry record the planned next
-release, not a publication. A build target or GitHub Release eligibility
+Version metadata and its CHANGELOG entry record the delivery, not each
+channel's publication. A build target or GitHub Release eligibility
 flag is not publication. Each platform build, physical/device verification,
 GitHub Release, and store channel is an independent claim.
 
 ## Support
 
-- Platform and adapter support is limited to the exact generated rows in
-  `COMPATIBILITY.md` (currently `macos-arm64` client `supported` and `devices`
-  `preview`, other available desktop build targets `preview`, and
-  `windows-arm64` `unverified`; `0/13` agent adapters verified).
+- Platform and adapter support is limited to the exact generated adapter rows
+  in `tools/agent-conversation-readiness.json` and the governed platform
+  release planes (currently `macos-arm64` client shell `supported`, `devices`
+  `preview`; `0/13` agent adapters verified).
 - `supported` means the named current checks accept that target; it does not
   mean distribution or store readiness.
 - `preview` means the capability is changing and is not a stable

@@ -5,7 +5,7 @@
 | **规范版本** | [English (Normative)](README.md) | 架构事实英文规范 |
 | **产品定义** | [PRODUCT.zh-CN.md](../../PRODUCT.zh-CN.md) | 长期产品目标、设计理念与产品承诺 |
 | **当前状态** | [STATUS.zh-CN.md](../STATUS.zh-CN.md) | 当前实现状态与发布证据 |
-| **兼容性矩阵** | [COMPATIBILITY.zh-CN.md](../COMPATIBILITY.zh-CN.md) | 平台与智能体支持度（由运行时适配器注册表投影） |
+| **适配器 Readiness** | [agent-conversation-readiness.json](../../tools/agent-conversation-readiness.json) | 生成的智能体对话 readiness 矩阵 |
 | **领域词汇** | [CONTEXT.md](../../CONTEXT.md) | 统一领域词汇与定义 |
 | **文档索引** | [docs/README.md](../README.md) | 完整文档索引目录 |
 | **持续 Assistant** | [CONTINUOUS-ASSISTANT.zh-CN.md](CONTINUOUS-ASSISTANT.zh-CN.md) | 持续协作目标语义；当前事实见 STATUS |

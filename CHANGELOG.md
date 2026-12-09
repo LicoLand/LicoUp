@@ -4,6 +4,18 @@ This file records notable public changes to LicoUp. Product and package
 versions are owned by `tools/client-version.json` and the synchronized package
 manifests.
 
+## 0.3.1 — 2026-12-10
+
+- The desktop client now talks to the native core over standard JSON-RPC 2.0
+  on `licoup serve --stdio`, retiring the legacy bridge surface. The macOS
+  window chrome converges on a unified toolbar titlebar across desktop, card,
+  and plain layouts.
+- Resource, skill, and MCP discovery share one CLI gateway scan, the Token
+  Usage segmented control no longer overflows, and passive model catalogs stay
+  available as fallbacks.
+- In-app update manifests are bound to the exact authorized release.
+- The embedded LicoUp-CLI sidecar is pinned to `0.3.2`.
+
 ## 0.3.0 — 2026-09-14
 
 - Added the Orbital theme style in Dark and Light on a deep-black, silver and

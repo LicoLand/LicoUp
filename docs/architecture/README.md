@@ -6,7 +6,7 @@
 | **Localization** | [简体中文](README.zh-CN.md) | Localized Chinese projection |
 | **Product Goal** | [PRODUCT.md](../../PRODUCT.md) | Durable product goal, design philosophy, and promises |
 | **Current Status** | [STATUS.md](../STATUS.md) | Current implementation facts and release evidence |
-| **Compatibility Matrix** | [COMPATIBILITY.md](../COMPATIBILITY.md) | Platform and agent support matrix (projected from the runtime adapter registry) |
+| **Adapter Readiness** | [agent-conversation-readiness.json](../../tools/agent-conversation-readiness.json) | Generated agent conversation readiness matrix |
 | **Domain Vocabulary** | [CONTEXT.md](../../CONTEXT.md) | Unified domain vocabulary definitions |
 | **Documentation Index** | [docs/README.md](../README.md) | Complete documentation table of contents |
 | **Continuous Assistant** | [CONTINUOUS-ASSISTANT.md](CONTINUOUS-ASSISTANT.md) | Target continuity semantics; current facts stay in STATUS |

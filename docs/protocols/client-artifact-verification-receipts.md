@@ -1,6 +1,6 @@
 # Client Artifact Consumer Verification Receipts
 
-[Documentation](../README.md) · [Canonical schema](../../tools/scripts/config/client-artifact-verification-receipts-report.schema.json)
+[Documentation](../README.md)
 
 This document describes the public receipt format and its verification boundary.
 The schema and release tooling are authoritative; this document does not define
@@ -79,10 +79,9 @@ result without another authorization; an uncertain mutation is observed before
 any retry. Conflict, ambiguity, a changed required-check set, or a changed
 public asset blocks the job. A public Release is never modified in place.
 
-The canonical output schema is
-`tools/scripts/config/client-artifact-verification-receipts-report.schema.json`.
-It excludes absolute paths, runtime or device identity, device model, signing
-identity, key material, certificates, and raw command output.
+The canonical output schema excludes absolute paths, runtime or device
+identity, device model, signing identity, key material, certificates, and raw
+command output.
 
 The final acceptance reducer runs the artifact producers before its explicit
 generic-evidence DAG. Every generic producer receives the same closure
