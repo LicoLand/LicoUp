@@ -289,7 +289,7 @@ mixin AgentConversationSessionController
       if (!_canApplyAgentBrowseRequest(agentId, sequence)) {
         return false;
       }
-      final previous = conversationSessionsByAgent[agentId] ?? const [];
+      final previous = conversationSessionsByAgent[agentId] ?? const <Never>[];
       final refreshedNativeSessionId = refreshed.nativeSessionId.trim();
       final previousExact = previous
           .where(
@@ -333,6 +333,10 @@ mixin AgentConversationSessionController
     }
   }
 
+  final _inFlightSessionPages = <String, Future<ConversationSessionPage>>{};
+  final _inFlightSessionProgress =
+      <String, List<ConversationSessionProgressCallback>>{};
+
   Future<ConversationSessionPage> readConversationSessionPage(
     String agentId, {
     String sessionId = '',
@@ -341,7 +345,7 @@ mixin AgentConversationSessionController
     String messageBefore = '',
     int? messageLimit,
     ConversationSessionProgressCallback? onProgress,
-  }) async {
+  }) {
     final bind = _historyBindFor(agentId);
     // The sidebar hands over the display id, while the native reader matches
     // the stable native session id. Resolving against the local catalog keeps
@@ -352,6 +356,62 @@ mixin AgentConversationSessionController
     final effectiveMessageLimit = resolvedSessionId.isEmpty
         ? messageLimit
         : messageLimit ?? _conversationMessagePageSize;
+    // Concurrent readers of the exact same page share one native stream:
+    // every additional caller would otherwise spawn its own licoup child
+    // process holding the full session catalog in memory.
+    final key =
+        '$agentId|$resolvedSessionId|$offset|$pageSize|$messageBefore'
+        '|${effectiveMessageLimit ?? ""}'
+        '|${bind.runtimeConnection.isEmpty ? "" : bind.workingDirectory}';
+    final inFlight = _inFlightSessionPages[key];
+    if (inFlight != null) {
+      if (onProgress != null) {
+        (_inFlightSessionProgress[key] ??= []).add(onProgress);
+      }
+      return inFlight;
+    }
+    if (onProgress != null) {
+      (_inFlightSessionProgress[key] ??= []).add(onProgress);
+    }
+    late final Future<ConversationSessionPage> future;
+    future =
+        _readConversationSessionPageExclusive(
+          agentId,
+          sessionId: sessionId,
+          resolvedSessionId: resolvedSessionId,
+          offset: offset,
+          pageSize: pageSize,
+          messageBefore: messageBefore,
+          effectiveMessageLimit: effectiveMessageLimit,
+          bind: bind,
+          onProgress: (page) {
+            for (final callback in List.of(
+              _inFlightSessionProgress[key] ?? const [],
+            )) {
+              callback(page);
+            }
+          },
+        ).whenComplete(() {
+          if (identical(_inFlightSessionPages[key], future)) {
+            _inFlightSessionPages.remove(key);
+            _inFlightSessionProgress.remove(key);
+          }
+        });
+    _inFlightSessionPages[key] = future;
+    return future;
+  }
+
+  Future<ConversationSessionPage> _readConversationSessionPageExclusive(
+    String agentId, {
+    required String sessionId,
+    required String resolvedSessionId,
+    required int offset,
+    required int pageSize,
+    required String messageBefore,
+    required int? effectiveMessageLimit,
+    required AgentDispatchBind bind,
+    ConversationSessionProgressCallback? onProgress,
+  }) async {
     try {
       final streamedByIdentity = <String, AgentConversationSession>{};
       var hasMore = false;
@@ -542,7 +602,8 @@ mixin AgentConversationSessionController
       final selectedId = selectedConversationSessionId.trim();
       if (selectedId.isEmpty) return false;
       if (selectedId == preferred) return true;
-      for (final session in conversationSessionsByAgent[agentId] ?? const []) {
+      for (final session
+          in conversationSessionsByAgent[agentId] ?? const <Never>[]) {
         if (session.id != selectedId) continue;
         final nativeId = session.nativeSessionId.trim();
         return nativeId.isNotEmpty && nativeId == preferred;
@@ -591,7 +652,7 @@ mixin AgentConversationSessionController
             ? page
             : ConversationSessionPage(
                 sessions: mergeConversationSessionsByUpdatedAt(
-                  conversationSessionsByAgent[agentId] ?? const [],
+                  conversationSessionsByAgent[agentId] ?? const <Never>[],
                   page.sessions,
                 ),
                 hasMore: conversationSessionsHasMoreByAgent[agentId] ?? false,
@@ -882,7 +943,7 @@ mixin AgentConversationSessionController
       }
       return;
     }
-    final previous = conversationSessionsByAgent[agentId] ?? const [];
+    final previous = conversationSessionsByAgent[agentId] ?? const <Never>[];
     final next = <AgentConversationSession>[
       for (final session in previous)
         if (session.nativeSessionId.trim() ==
@@ -1344,7 +1405,7 @@ mixin AgentConversationSessionController
       return;
     }
     currentViewRestoreSessionId = '';
-    final sessions = conversationSessionsByAgent[agentId] ?? const [];
+    final sessions = conversationSessionsByAgent[agentId] ?? const <Never>[];
     AgentConversationSession? restored;
     for (final session in sessions) {
       if (session.id == restoreSessionId ||

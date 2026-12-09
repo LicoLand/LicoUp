@@ -46,7 +46,12 @@ void main() {
 
     Object? caught;
     try {
-      await executor.execute(const ['state', 'admit', '/tmp/example-x']);
+      await executor.execute(const [
+        'state',
+        'get',
+        '--collection',
+        'settings',
+      ]);
     } on Object catch (error) {
       caught = error;
     }

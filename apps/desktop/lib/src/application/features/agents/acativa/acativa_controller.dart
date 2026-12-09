@@ -61,6 +61,54 @@ final class AcativaController extends ApplicationStateOwner {
     await _inspect();
   });
 
+  /// Delete one imported strategy definition through the native store, then
+  /// reload the catalog so the selector never offers the removed revision.
+  Future<void> deleteDefinition(String revision) => _guard(() async {
+    final target = revision.trim();
+    if (target.isEmpty) return;
+    await _gateway.execute({
+      'action': 'strategy.definition.delete',
+      'revisionDigest': target,
+    });
+    if (_selectedRevision == target) {
+      _selectedRevision = '';
+      _inspection = null;
+    }
+    await _refreshCatalog();
+    await _inspectSelectedOrClear();
+  });
+
+  /// Rename one role slot's display title inside the persisted strategy.
+  Future<void> renameSlot(String revision, String slotId, String title) =>
+      _guard(() async {
+        if (revision.trim().isEmpty ||
+            slotId.trim().isEmpty ||
+            title.trim().isEmpty) {
+          return;
+        }
+        await _gateway.execute({
+          'action': 'strategy.definition.rename-slot',
+          'revisionDigest': revision.trim(),
+          'slotId': slotId.trim(),
+          'title': title.trim(),
+        });
+        await _refreshCatalog();
+        await _inspectSelectedOrClear();
+      });
+
+  /// Remove one role slot, its bound states and its bindings from the
+  /// persisted strategy definition.
+  Future<void> deleteSlot(String revision, String slotId) => _guard(() async {
+    if (revision.trim().isEmpty || slotId.trim().isEmpty) return;
+    await _gateway.execute({
+      'action': 'strategy.definition.delete-slot',
+      'revisionDigest': revision.trim(),
+      'slotId': slotId.trim(),
+    });
+    await _refreshCatalog();
+    await _inspectSelectedOrClear();
+  });
+
   Future<void> saveActorBindings(Map<String, List<AcativaBinding>> bindings) =>
       _guard(() async {
         final inspection = _inspection;

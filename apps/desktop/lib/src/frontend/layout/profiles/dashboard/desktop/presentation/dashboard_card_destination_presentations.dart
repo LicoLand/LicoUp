@@ -7,6 +7,7 @@ import 'package:licoup/src/frontend/layout/profiles/dashboard/desktop/tokens/das
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/shared/ui/conversation_material_scope.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
+import 'package:licoup/src/frontend/shared/messaging/messaging_sidebar_column.dart';
 
 /// Destinations whose body sits flush on the clear window veil inside the
 /// chromeless main content region. These use a transparent canvas; they do
@@ -108,8 +109,12 @@ final class DashboardDesktopAgentsPresentation
     // One floating pane card over the shell ground — smoke glass over the
     // galaxy in dark, the light card fill with its hairline in light.
     const inset = MessagingDesktopMetrics.conversationListCardInset;
+    final onRight =
+        MessagingSidebarSideScope.maybeOf(context)?.onRight ?? false;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(inset, inset, 0, inset),
+      padding: onRight
+          ? const EdgeInsets.fromLTRB(0, inset, inset, inset)
+          : const EdgeInsets.fromLTRB(inset, inset, 0, inset),
       child: LicoPaneCard(
         key: key,
         navGlass: true,

@@ -20,6 +20,7 @@ final class ConversationQueuedTurn {
     required this.model,
     required this.reasoningEffort,
     this.licoProfile = '',
+    this.permissionMode = '',
     this.conversationOwnerAgentId = '',
     this.participantLabel = '',
     this.participantRole = '',
@@ -42,6 +43,10 @@ final class ConversationQueuedTurn {
   final String model;
   final String reasoningEffort;
   final String licoProfile;
+
+  /// The exact native permission mode the user selected in the composer.
+  /// Empty keeps the agent's default interactive behavior.
+  final String permissionMode;
   final String conversationOwnerAgentId;
   final String participantLabel;
   final String participantRole;
@@ -84,6 +89,7 @@ final class ConversationQueuedTurn {
       model: model,
       reasoningEffort: reasoningEffort,
       licoProfile: licoProfile,
+      permissionMode: permissionMode,
       conversationOwnerAgentId: conversationOwnerAgentId,
       participantLabel: participantLabel,
       participantRole: participantRole,

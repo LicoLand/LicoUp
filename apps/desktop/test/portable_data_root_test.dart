@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 
 void main() {
   test(
-    'creates and updates workspace manifest in override directory',
+    'creates and reuses the workspace manifest in override directory',
     () async {
       final directory = await Directory.systemTemp.createTemp(
         'lico-workspace-override-',
@@ -30,7 +30,7 @@ void main() {
       expect(refreshed.schemaVersion, manifest.schemaVersion);
       expect(refreshed.appId, manifest.appId);
       expect(refreshed.workspaceId, manifest.workspaceId);
-      expect(refreshed.updatedAt.compareTo(manifest.updatedAt), greaterThan(0));
+      expect(refreshed.updatedAt, manifest.updatedAt);
     },
   );
 

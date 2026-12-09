@@ -12,6 +12,11 @@ void main() {
       ClientStateGetRequest(collection: ClientStateCollection.settings),
     );
     expect(get.collection, ClientStateCollection.settings);
+    expect(get.document.schemaVersion, _futureSettings['schemaVersion']);
+    expect(get.document.content, {
+      'items': _futureSettings['items'],
+      'extra': _futureSettings['extra'],
+    });
     expect(transport.methods, ['state.get']);
 
     final set = await actions.set(
@@ -22,10 +27,45 @@ void main() {
     );
     expect(set.collection, ClientStateCollection.settings);
     expect(set.activity.type, 'state.collection.saved');
+    expect(set.activity.schemaVersion, 'v0.0.2:schema:definition-2');
     expect(transport.methods, ['state.get', 'state.set']);
   });
 
-  test('generated decoder produces a bounded typed failure', () {
+  test('state document round-trips a future version and unknown fields', () {
+    final document = ClientStateDocument.fromJson(_futureSettings);
+
+    expect(document.schemaVersion, '99.99.99');
+    expect(document.content['extra'], {'nested': true});
+    expect(document.content['items'], _futureSettings['items']);
+    expect(document.toJson(), _futureSettings);
+  });
+
+  test('state document and activity still require a nonblank version', () {
+    const activity = {
+      'eventId': 'activity-test',
+      'type': 'state.collection.saved',
+      'target': 'settings',
+      'createdAt': 'test-time',
+    };
+    for (final version in [null, 42, '', '  \t']) {
+      expect(
+        () => ClientStateDocument.fromJson({
+          ..._futureSettings,
+          'schemaVersion': version,
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => ClientStateActivity.fromJson({
+          ...activity,
+          'schemaVersion': version,
+        }),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test('state decoder produces a bounded typed failure', () {
     final failure = ClientStateFailure.fromJson(const <String, Object?>{
       'code': 'invalid_collection',
     });
@@ -33,6 +73,10 @@ void main() {
     expect(failure.toJson(), const <String, Object>{
       'code': 'invalid_collection',
     });
+    expect(
+      ClientStateFailure.fromJson({'code': 'migration_lock_unavailable'}).code,
+      ClientStateFailureCode.unknown,
+    );
   });
 
   test('typed state gateway translates transport failures', () async {
@@ -55,6 +99,17 @@ void main() {
   });
 }
 
+const _futureSettings = <String, Object?>{
+  'schemaVersion': '99.99.99',
+  'collection': 'settings',
+  'items': [
+    {
+      'unknownField': [1, 2, 3],
+    },
+  ],
+  'extra': {'nested': true},
+};
+
 class _StateTransport implements NativeStdioRpcTransport {
   final methods = <String>[];
 
@@ -65,24 +120,19 @@ class _StateTransport implements NativeStdioRpcTransport {
   ) async {
     methods.add(method);
     final collection = params['collection'];
-    final document = <String, Object?>{
-      'schemaVersion': 'v0.0.1:schema:definition-1',
-      'collection': collection,
-      'items': const <Object?>[],
-    };
     if (method == 'state.get') {
       return <String, dynamic>{
         'ok': true,
         'collection': collection,
-        'document': document,
+        'document': _futureSettings,
       };
     }
     return <String, dynamic>{
       'ok': true,
       'collection': collection,
-      'document': document,
+      'document': params['document'],
       'activity': <String, Object?>{
-        'schemaVersion': 'v0.0.1:schema:definition-1',
+        'schemaVersion': 'v0.0.2:schema:definition-2',
         'eventId': 'activity-test',
         'type': 'state.collection.saved',
         'target': collection,

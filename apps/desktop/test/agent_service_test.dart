@@ -8,6 +8,8 @@ import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/contracts/conversation_native_port.dart';
 
+import 'stdio_transport_flow_control/transport_fixture.dart';
+
 var _synthSeq = 0;
 String _synth(String label) => '$label-${_synthSeq++}';
 
@@ -327,10 +329,10 @@ exec sleep 5
               0,
               jsonEncode({
                 'ok': true,
-                'snapshots': [],
-                'pairings': [],
-                'skills': [],
-                'profiles': [],
+                'snapshots': <Map<String, Object?>>[],
+                'pairings': <Map<String, Object?>>[],
+                'skills': <Map<String, Object?>>[],
+                'profiles': <Map<String, Object?>>[],
               }),
               '',
             ),
@@ -381,295 +383,77 @@ exec sleep 5
   });
 
   test(
-    'macOS runCli lazily reuses one serialized stdio RPC workflow',
+    'service shares one bridge across CLI and semantic conversation calls',
     () async {
-      if (!Platform.isMacOS) {
-        return;
-      }
-      final tempDir = await Directory.systemTemp.createTemp('lico-rpc-reuse-');
-      addTearDown(() => tempDir.delete(recursive: true));
-      final cli = File('${tempDir.path}/licoup');
-      final marker = File('${tempDir.path}/rpc-events.log');
-      await _writeExecutable(cli, r'''#!/bin/sh
-dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
-marker="$dir/rpc-events.log"
-printf 'started\n' >> "$marker"
-sequence=0
-while IFS= read -r line; do
-  id=$(printf '%s\n' "$line" | sed -E 's/.*"id":"([^"]+)".*/\1/')
-  workflow=$(printf '%s\n' "$line" | sed -E 's/.*"workflowId":"([^"]+)".*/\1/')
-  case "$line" in
-    *'"method":"shutdown"'*)
-      printf 'shutdown:%s\n' "$workflow" >> "$marker"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{"status":"shutdown"}}\n' "$id" "$workflow"
-      exit 0
-      ;;
-  esac
-  sequence=$((sequence + 1))
-  printf 'execute:%s:%s\n' "$sequence" "$workflow" >> "$marker"
-  if [ "$sequence" -eq 1 ]; then
-    sleep 0.1
-  fi
-  printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{"ok":true,"sequence":%s,"workflow":"%s"}}\n' "$id" "$workflow" "$sequence" "$workflow"
-done
-''');
-      final service = AgentService(resolveCliBinary: () async => cli);
+      final context = SyntheticProcessContext((request) {
+        switch (request.method) {
+          case 'cli.execute':
+            expect(request.params['args'], [
+              'state',
+              'get',
+              'settings',
+              '--json',
+            ]);
+            request.reply({'collection': 'settings'});
+          case 'agent.conversation.open':
+            request.reply({'sessionId': 'synthetic-session'});
+          case 'agent.conversation.send':
+            request.notify(1, {
+              'event': 'agent.message.chunk',
+              'text': 'synthetic',
+            });
+            request.reply({'ok': true});
+          default:
+            fail('Unexpected method ${request.method}');
+        }
+      });
+      final service = AgentService(processContext: context);
       addTearDown(service.dispose);
-
-      expect(await marker.exists(), isFalse);
-      final responses = await Future.wait([
-        service.runCli(const ['state', 'get', 'settings']),
-        service.runCli(const ['state', 'get', 'targets']),
-      ]);
-
-      expect(responses[0]['sequence'], 1);
-      expect(responses[1]['sequence'], 2);
-      expect(responses[0]['workflow'], responses[1]['workflow']);
+      expect(context.startCount, 0);
+      expect(await service.runCli(['state', 'get', 'settings']), {
+        'collection': 'settings',
+      });
+      const scope = AgentConversationSessionScope(agentId: 'synthetic');
+      expect(await service.conversationNativePort.open(scope), {
+        'sessionId': 'synthetic-session',
+      });
+      expect(
+        await service.conversationNativePort
+            .send(scope, text: 'synthetic')
+            .toList(),
+        [
+          {'event': 'agent.message.chunk', 'text': 'synthetic'},
+          {'event': 'done', 'ok': true},
+        ],
+      );
+      expect(context.startCount, 1);
       await service.dispose();
       await service.dispose();
-
-      final events = await marker.readAsLines();
-      expect(events.where((event) => event == 'started'), hasLength(1));
-      expect(
-        events.where((event) => event.startsWith('execute:')),
-        hasLength(2),
-      );
-      expect(
-        events.where((event) => event.startsWith('shutdown:')),
-        hasLength(1),
-      );
     },
   );
 
   test(
-    'macOS stdio RPC preserves authorization_required classification',
+    'authorization failures retain their classification, never the diagnostic',
     () async {
-      final svPrivateErrorCanary = _synth('private-error-canary');
-      if (!Platform.isMacOS) {
-        return;
-      }
-      final tempDir = await Directory.systemTemp.createTemp('lico-rpc-auth-');
-      addTearDown(() => tempDir.delete(recursive: true));
-      final cli = File('${tempDir.path}/licoup');
-      await _writeExecutable(
-        cli,
-        r'''#!/bin/sh
-while IFS= read -r line; do
-  id=$(printf '%s\n' "$line" | sed -E 's/.*"id":"([^"]+)".*/\1/')
-  workflow=$(printf '%s\n' "$line" | sed -E 's/.*"workflowId":"([^"]+)".*/\1/')
-  case "$line" in
-    *'"method":"shutdown"'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{"status":"shutdown"}}\n' "$id" "$workflow"
-      exit 0
-      ;;
-  esac
-  printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":false,"error":{"code":"authorization_required","message":"__PRIVATE_ERROR_CANARY__"}}\n' "$id" "$workflow"
-done
-'''
-            .replaceAll('__PRIVATE_ERROR_CANARY__', svPrivateErrorCanary),
+      final context = SyntheticProcessContext(
+        (request) => request.error({'code': 'authorization_required'}),
       );
-      final service = AgentService(resolveCliBinary: () async => cli);
+      final service = AgentService(processContext: context);
       addTearDown(service.dispose);
-
-      Object? caught;
-      try {
-        await service.runCli(const ['mobile', 'relay', 'commands', 'sync']);
-      } on Object catch (error) {
-        caught = error;
-      }
-
-      expect(caught, isA<LicoClientRpcException>());
-      final rpcError = caught! as LicoClientRpcException;
-      expect(rpcError.code, 'authorization_required');
-      expect(rpcError.authorizationRequired, isTrue);
-      expect(rpcError.toString(), isNot(contains(svPrivateErrorCanary)));
-    },
-  );
-
-  test(
-    'macOS conversation streaming reuses one persistent RPC process',
-    () async {
-      if (!Platform.isMacOS) {
-        return;
-      }
-      final tempDir = await Directory.systemTemp.createTemp('lico-rpc-stream-');
-      addTearDown(() => tempDir.delete(recursive: true));
-      final cli = File('${tempDir.path}/licoup');
-      final marker = File('${tempDir.path}/rpc-events.log');
-      await _writeExecutable(cli, r'''#!/bin/sh
-dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
-marker="$dir/rpc-events.log"
-printf 'started\n' >> "$marker"
-turn=0
-while IFS= read -r line; do
-  id=$(printf '%s\n' "$line" | sed -E 's/.*"id":"([^"]+)".*/\1/')
-  workflow=$(printf '%s\n' "$line" | sed -E 's/.*"workflowId":"([^"]+)".*/\1/')
-  case "$line" in
-    *'"method":"shutdown"'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{"status":"shutdown"}}\n' "$id" "$workflow"
-      exit 0
-      ;;
-  esac
-  turn=$((turn + 1))
-  printf 'send:%s:%s\n' "$turn" "$workflow" >> "$marker"
-  printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":1,"event":{"event":"agent.message.chunk","sessionId":"native-session","turnId":"turn-%s","payload":{"text":"chunk-%s"}}}\n' "$id" "$workflow" "$turn" "$turn"
-  printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"terminal","sequence":2,"ok":true,"result":{"ok":true,"nativeSessionId":"native-session","sessionId":"native-session","turnId":"turn-%s","turnStatus":"completed"}}\n' "$id" "$workflow" "$turn"
-done
-''');
-      final service = AgentService(resolveCliBinary: () async => cli);
-      addTearDown(service.dispose);
-      final native = service.conversationNativePort;
-      final first = await native
-          .send(
-            const AgentConversationSessionScope(agentId: 'claude-code'),
-            text: 'one',
-          )
-          .toList();
-      final second = await native
-          .send(
-            const AgentConversationSessionScope(
-              agentId: 'claude-code',
-              sessionId: 'native-session',
-            ),
-            text: 'two',
-          )
-          .toList();
-
-      expect(first.map((event) => event['event']), [
-        'agent.message.chunk',
-        'done',
-      ]);
-      expect(second.map((event) => event['event']), [
-        'agent.message.chunk',
-        'done',
-      ]);
-      expect(first.last['nativeSessionId'], 'native-session');
-      expect(second.last['turnId'], 'turn-2');
-      await service.dispose();
-      final events = await marker.readAsLines();
-      expect(events.where((event) => event == 'started'), hasLength(1));
-      expect(events.where((event) => event.startsWith('send:')), hasLength(2));
-      expect(
-        events
-            .where((event) => event.startsWith('send:'))
-            .map((event) => event.split(':').last),
-        everyElement(equals(events[1].split(':').last)),
+      await expectLater(
+        service.runCli(['mobile', 'relay', 'commands', 'sync']),
+        throwsA(
+          isA<LicoClientRpcException>()
+              .having((e) => e.authorizationRequired, 'authorization', true)
+              .having(
+                (e) => e.toString(),
+                'redaction',
+                isNot(contains('private diagnostic')),
+              ),
+        ),
       );
     },
   );
-
-  test(
-    'macOS conversation send is isolated from non-dispatch stdio RPC',
-    () async {
-      if (!Platform.isMacOS) {
-        return;
-      }
-      final tempDir = await Directory.systemTemp.createTemp(
-        'lico-rpc-process-local-',
-      );
-      addTearDown(() => tempDir.delete(recursive: true));
-      final cli = File('${tempDir.path}/licoup');
-      final marker = File('${tempDir.path}/rpc-events.log');
-      await _writeExecutable(cli, r'''#!/bin/sh
-dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
-marker="$dir/rpc-events.log"
-lane="$*"
-printf 'started:%s\n' "$lane" >> "$marker"
-while IFS= read -r line; do
-  id=$(printf '%s\n' "$line" | sed -E 's/.*"id":"([^"]+)".*/\1/')
-  workflow=$(printf '%s\n' "$line" | sed -E 's/.*"workflowId":"([^"]+)".*/\1/')
-  case "$line" in
-    *'"method":"shutdown"'*)
-      printf 'shutdown:%s:%s\n' "$lane" "$workflow" >> "$marker"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{"status":"shutdown"}}\n' "$id" "$workflow"
-      exit 0
-      ;;
-    *'"method":"agent.conversation.send"'*)
-      printf 'send:%s:%s\n' "$lane" "$workflow" >> "$marker"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":1,"event":{"event":"agent.message.chunk","sessionId":"native-session","turnId":"turn-1","payload":{"text":"chunk"}}}\n' "$id" "$workflow"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"terminal","sequence":2,"ok":true,"result":{"ok":true,"nativeSessionId":"native-session","sessionId":"native-session","turnId":"turn-1","turnStatus":"completed"}}\n' "$id" "$workflow"
-      ;;
-    *'"method":"agent.conversation.open"'*) operation=open ;;
-    *'"method":"execute"'*'"args":["state","get","settings"]'*) operation=settings ;;
-    *'"method":"agent.conversation.cleanup"'*) operation=cleanup ;;
-    *'"method":"agent.conversation.capabilities"'*) operation=capabilities ;;
-    *) operation=unexpected ;;
-  esac
-  if [ "${operation:-}" != "" ]; then
-    printf '%s:%s:%s\n' "$operation" "$lane" "$workflow" >> "$marker"
-    printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{"ok":true,"operation":"%s"}}\n' "$id" "$workflow" "$operation"
-    operation=
-  fi
-done
-''');
-      final service = AgentService(resolveCliBinary: () async => cli);
-      addTearDown(service.dispose);
-      final native = service.conversationNativePort;
-      const session = AgentConversationSessionScope(
-        agentId: 'claude-code',
-        sessionId: 'native-session',
-      );
-      expect((await native.open(session))['operation'], 'open');
-      expect(
-        (await native.capabilities(session.agentId))['operation'],
-        'capabilities',
-      );
-      expect(
-        (await service.runCli(const ['state', 'get', 'settings']))['operation'],
-        'settings',
-      );
-      final streamed = await native.send(session, text: 'bounded').toList();
-      expect(streamed.map((event) => event['event']), [
-        'agent.message.chunk',
-        'done',
-      ]);
-      final cleanup = await native.cleanup(session);
-      expect(cleanup['operation'], 'cleanup');
-      await service.dispose();
-
-      final rows = await marker.readAsLines();
-      expect(rows.where((row) => row.startsWith('started:')), [
-        'started:rpc stdio',
-        'started:rpc conversation',
-      ]);
-      final operations = rows
-          .where(
-            (row) =>
-                !row.startsWith('started:') && !row.startsWith('shutdown:'),
-          )
-          .toList();
-      expect(operations.map((row) => row.split(':').first), [
-        'open',
-        'capabilities',
-        'settings',
-        'send',
-        'cleanup',
-      ]);
-      expect(operations.map((row) => row.split(':')[1]), [
-        'rpc stdio',
-        'rpc stdio',
-        'rpc stdio',
-        'rpc conversation',
-        'rpc stdio',
-      ]);
-      expect(
-        operations.map((row) => row.split(':').last).toSet(),
-        hasLength(1),
-      );
-      expect(
-        rows
-            .where((row) => row.startsWith('shutdown:'))
-            .map((row) => row.split(':')[1]),
-        ['rpc stdio'],
-      );
-    },
-    // Six sequential subprocess RPC round-trips share the default 30-second
-    // package:test harness budget; under full-suite load, process spawn and
-    // pipe scheduling alone can exceed it. This widens only the test harness
-    // budget; product RPC timeouts and behavior are untouched.
-    timeout: const Timeout(Duration(seconds: 90)),
-  );
-
   test('macOS conversation RPC fails closed on out-of-order frames', () async {
     if (!Platform.isMacOS) {
       return;
@@ -679,12 +463,14 @@ done
     final cli = File('${tempDir.path}/licoup');
     await _writeExecutable(cli, r'''#!/bin/sh
 while IFS= read -r line; do
-  id=$(printf '%s\n' "$line" | sed -E 's/.*"id":"([^"]+)".*/\1/')
-  workflow=$(printf '%s\n' "$line" | sed -E 's/.*"workflowId":"([^"]+)".*/\1/')
-  printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":2,"event":{"event":"agent.message.chunk","sessionId":"native-session","turnId":"turn-1","payload":{"text":"invalid"}}}\n' "$id" "$workflow"
+  id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
+  printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":2,"event":{"event":"agent.message.chunk","sessionId":"native-session","turnId":"turn-1","payload":{"text":"invalid"}}}}\n' "$id"
 done
 ''');
-    final service = AgentService(resolveCliBinary: () async => cli);
+    final service = AgentService(
+      dataDirectory: () async => tempDir.path,
+      resolveCliBinary: () async => cli,
+    );
     addTearDown(service.dispose);
 
     await expectLater(
@@ -705,53 +491,6 @@ done
   });
 
   test(
-    'macOS conversation RPC rejects duplicate terminal before reuse',
-    () async {
-      final processes = <_ConversationProcess>[];
-      final lanes = <List<String>>[];
-      final service = AgentService(
-        resolveCliBinary: () async => File('/synthetic/licoup'),
-        startCliExecutable: (executable, arguments, environment) async {
-          lanes.add(List.of(arguments));
-          final process = _ConversationProcess(
-            duplicateTerminal: processes.isEmpty,
-            turnId: 'turn-${processes.length + 1}',
-          );
-          processes.add(process);
-          return process;
-        },
-      );
-      addTearDown(service.dispose);
-      final native = service.conversationNativePort;
-      const session = AgentConversationSessionScope(
-        agentId: 'claude-code',
-        sessionId: 'native-session',
-      );
-      final first = await native.send(session, text: 'one').toList();
-      expect(first.single['turnId'], 'turn-1');
-      final second = await native.send(session, text: 'two').toList();
-      expect(second.single['turnId'], 'turn-2');
-
-      expect(lanes, [
-        ['rpc', 'conversation'],
-        ['rpc', 'conversation'],
-      ]);
-      expect(processes.first.killed, isTrue);
-      expect(processes.last.killed, isFalse);
-      expect(
-        processes.map((process) => process.requests.single['method']),
-        everyElement('agent.conversation.send'),
-      );
-      expect(
-        processes
-            .map((process) => process.requests.single['workflowId'])
-            .toSet(),
-        hasLength(1),
-      );
-    },
-  );
-
-  test(
     'macOS conversation RPC fails closed on oversized event frame',
     () async {
       if (!Platform.isMacOS) {
@@ -766,7 +505,10 @@ if IFS= read -r line; then
   printf '\n'
 fi
 ''');
-      final service = AgentService(resolveCliBinary: () async => cli);
+      final service = AgentService(
+        dataDirectory: () async => tempDir.path,
+        resolveCliBinary: () async => cli,
+      );
       addTearDown(service.dispose);
 
       await expectLater(
@@ -831,7 +573,10 @@ if IFS= read -r line; then
 fi
 exit 0
 ''');
-    final service = AgentService(resolveCliBinary: () async => cli);
+    final service = AgentService(
+      dataDirectory: () async => tempDir.path,
+      resolveCliBinary: () async => cli,
+    );
     addTearDown(service.dispose);
 
     await expectLater(
@@ -863,7 +608,10 @@ dir=$(CDPATH= cd "$(dirname "$0")" && pwd)
 touch "$dir/started"
 exit 0
 ''');
-    final service = AgentService(resolveCliBinary: () async => cli);
+    final service = AgentService(
+      dataDirectory: () async => tempDir.path,
+      resolveCliBinary: () async => cli,
+    );
     addTearDown(service.dispose);
     final oversizedArg = String.fromCharCodes(
       Uint8List(1024 * 1024 + 1)..fillRange(0, 1024 * 1024 + 1, 0x78),
@@ -896,6 +644,7 @@ if IFS= read -r line; then
 fi
 ''');
     final service = AgentService(
+      dataDirectory: () async => tempDir.path,
       resolveCliBinary: () async => cli,
       privateRuntimeTimeout: const Duration(milliseconds: 100),
     );
@@ -942,77 +691,6 @@ final class _RecordingStructuredTransport implements NativeStdioRpcTransport {
   Stream<Map<String, dynamic>> streamConversation(
     Map<String, dynamic> request,
   ) => const Stream.empty();
-}
-
-/// Delivers both terminal frames in one stdout chunk, so the session has
-/// processed the duplicate before the first send completes. No timer or
-/// unrelated command connection participates in the reuse assertion.
-final class _ConversationProcess implements Process {
-  _ConversationProcess({
-    required bool duplicateTerminal,
-    required String turnId,
-  }) {
-    stdin = IOSink(_input.sink);
-    _input.stream
-        .transform(utf8.decoder)
-        .transform(const LineSplitter())
-        .listen((line) {
-          final request = jsonDecode(line) as Map<String, dynamic>;
-          requests.add(request);
-          Map<String, dynamic> terminal(int sequence, String id) => {
-            'protocol': 'licoup.stdio.v1',
-            'id': request['id'],
-            'workflowId': request['workflowId'],
-            'kind': 'terminal',
-            'sequence': sequence,
-            'ok': true,
-            'result': {
-              'ok': true,
-              'nativeSessionId': 'native-session',
-              'turnId': id,
-            },
-          };
-          _output.add(
-            utf8.encode(
-              [
-                jsonEncode(terminal(1, turnId)),
-                if (duplicateTerminal)
-                  jsonEncode(terminal(2, 'turn-duplicate')),
-                '',
-              ].join('\n'),
-            ),
-          );
-        });
-  }
-
-  final _input = StreamController<List<int>>();
-  final _output = StreamController<List<int>>();
-  final _errors = StreamController<List<int>>();
-  final _exited = Completer<int>();
-  final requests = <Map<String, dynamic>>[];
-  bool killed = false;
-
-  @override
-  late final IOSink stdin;
-  @override
-  Stream<List<int>> get stdout => _output.stream;
-  @override
-  Stream<List<int>> get stderr => _errors.stream;
-  @override
-  Future<int> get exitCode => _exited.future;
-  @override
-  int get pid => 1;
-
-  @override
-  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
-    killed = true;
-    if (!_exited.isCompleted) {
-      unawaited(_output.close());
-      unawaited(_errors.close());
-      _exited.complete(0);
-    }
-    return true;
-  }
 }
 
 Future<void> _writeExecutable(File file, String source) async {

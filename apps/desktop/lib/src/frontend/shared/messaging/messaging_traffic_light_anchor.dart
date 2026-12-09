@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/shared/client_platform_ports.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_sidebar_drag_handle.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 
 /// Invisible anchor that reserves the native traffic-light cluster zone at a
@@ -61,9 +62,29 @@ final class _MessagingTrafficLightAnchorState
     WidgetsBinding.instance.addPostFrameCallback((_) => _report());
   }
 
+  void _onSidebarSideChanged() {
+    // Flipping the sidebar remounts or moves the anchor in the same frame;
+    // re-report so the native cluster never lingers at the stale position.
+    _reported = null;
+    _scheduleReport();
+  }
+
   @override
   void initState() {
     super.initState();
+    LicoSidebarSideNotifier.instance.addListener(_onSidebarSideChanged);
+    _scheduleReport();
+  }
+
+  @override
+  void dispose() {
+    LicoSidebarSideNotifier.instance.removeListener(_onSidebarSideChanged);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant MessagingTrafficLightAnchor oldWidget) {
+    super.didUpdateWidget(oldWidget);
     _scheduleReport();
   }
 
@@ -113,4 +134,28 @@ final class MessagingTrafficLightSuppression extends InheritedWidget {
   @override
   bool updateShouldNotify(MessagingTrafficLightSuppression oldWidget) =>
       oldWidget.reservedExtent != reservedExtent;
+}
+
+/// Leading clearance scope published while the traffic-light cluster sits at
+/// the detail card's top-left (Card layout with the sidebar pinned right).
+/// Header rows inside the detail read [maybeOf] and pad their leading edge
+/// so titles never slide under the native lights.
+final class MessagingTrafficLightLeadingClearance extends InheritedWidget {
+  const MessagingTrafficLightLeadingClearance({
+    super.key,
+    this.leadingExtent = MessagingDesktopMetrics.trafficLightAnchorExtent,
+    required super.child,
+  });
+
+  final double leadingExtent;
+
+  static MessagingTrafficLightLeadingClearance? maybeOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<
+            MessagingTrafficLightLeadingClearance
+          >();
+
+  @override
+  bool updateShouldNotify(MessagingTrafficLightLeadingClearance oldWidget) =>
+      oldWidget.leadingExtent != leadingExtent;
 }

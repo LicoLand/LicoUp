@@ -170,7 +170,7 @@ void main() {
   test('an unknown admission decision never unlocks maintenance', () {
     final admission = ClientUpdateAdmission.fromJson({
       'decision': 'something-new',
-      'blockers': const [],
+      'blockers': const <Map<String, Object?>>[],
     });
 
     expect(admission.observed, isFalse);

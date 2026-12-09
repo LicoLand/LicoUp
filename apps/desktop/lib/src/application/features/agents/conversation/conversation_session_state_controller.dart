@@ -49,14 +49,15 @@ mixin AgentConversationSessionStateController
     bool notifyChanges = true,
     bool clearLiveProjectionFromProviderReadback = true,
   }) {
-    final previous = conversationSessionsByAgent[agentId] ?? const [];
+    final previous = conversationSessionsByAgent[agentId] ?? const <Never>[];
     final previousSelected = selectedConversationAgentId == agentId
         ? selectedConversationSession
         : null;
     var next = replaceAll || !page.hasMore
         ? page.sessions
         : conversationReconcileSessionHead(previous, page.sessions);
-    final durable = committedConversationTurnsByAgent[agentId] ?? const [];
+    final durable =
+        committedConversationTurnsByAgent[agentId] ?? const <Never>[];
     if (durable.isNotEmpty) {
       next = mergeConversationSessionsByUpdatedAt(durable, next);
       next = _conversationPreserveSummarizedTitles(durable, next);
@@ -463,7 +464,7 @@ mixin AgentConversationSessionStateController
       }
     }
     for (final session
-        in committedConversationTurnsByAgent[agentId] ?? const []) {
+        in committedConversationTurnsByAgent[agentId] ?? const <Never>[]) {
       if (session.id == projectionId) {
         return session.nativeSessionId.trim();
       }

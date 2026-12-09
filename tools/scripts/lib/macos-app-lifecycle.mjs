@@ -131,6 +131,15 @@ export function installMacosApplication(
     if (manifestRoot) {
       ports.mkdir(path.dirname(installedMetadata));
       ports.move(path.join(staging, "metadata"), installedMetadata);
+    } else {
+      // No manifest ships with this install: retire the legacy metadata tree
+      // wholesale so an empty package-metadata shell cannot linger.
+      const metadataParent = path.join(installDir, "package-metadata");
+      if (ports.exists(metadataParent)) {
+        const entries = ports.directoryEntries(metadataParent)
+          .filter((entry) => entry !== ".DS_Store");
+        if (entries.length === 0) ports.remove(metadataParent);
+      }
     }
     for (const app of current.installed) {
       if (ports.canonicalPath(app) !== ports.canonicalPath(installedAppPath)) {
@@ -152,7 +161,7 @@ export function installMacosApplication(
       unregisteredApplications: current.registrations.length,
     };
   } finally {
-    ports.remove(staging);
+    ports.removeEphemeral(staging);
   }
 }
 
@@ -260,13 +269,13 @@ function quitRunning(apps) {
 function stopConversationHosts() {
   // The durable conversation host survives app replacement while it holds the
   // shared state root's owner lock; a next-generation binary then finds the
-  // root wedged and every send fails as transport_failed. Any `licoup-cli rpc
+  // root wedged and every send fails as transport_failed. Any `licoup rpc
   // conversation-host` on this machine serves that same state root, so the
   // install retires them all and lets the next launch spawn a fresh host.
   const pids = capture("/bin/ps", ["-axo", "pid=,args="])
     .split(/\r?\n/u).flatMap((line) => {
       const match = /^\s*(\d+)\s+(.+)$/u.exec(line);
-      return match && /\blicoup-cli\s+rpc\s+conversation-host\b/u.test(match[2])
+      return match && /\blicoup(?:-cli)?\s+rpc\s+conversation-host\b/u.test(match[2])
         ? [Number(match[1])]
         : [];
     });
@@ -288,7 +297,15 @@ export function createMacosAppPorts() {
     stopConversationHosts,
     mkdir: (root) => mkdirSync(root, { recursive: true }),
     makeTempDirectory: (root) => mkdtempSync(path.join(root, ".licoup-install-")),
-    remove: (target) => rmSync(target, { recursive: true, force: true }),
+    // Replaced bundles and legacy metadata belong in macOS Trash, never in a
+    // permanent delete: the operator can recover a wrongly retired install.
+    remove: (target) => {
+      if (!existsSync(target) &&
+        !(lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink() || false)) return;
+      if (spawnSync("/usr/bin/trash", [target], { stdio: "ignore" }).status === 0) return;
+      fail("macos_install_trash_failed", "macos-install-replace-destination");
+    },
+    removeEphemeral: (target) => rmSync(target, { recursive: true, force: true }),
     move: renameSync,
     copyTree: (source, target) => cpSync(source, target, { recursive: true, dereference: false, verbatimSymlinks: true }),
     unregister: (apps) => {

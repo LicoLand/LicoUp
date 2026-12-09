@@ -170,6 +170,10 @@ final class ModelsSemanticController extends ApplicationStateOwner {
     }
     return _execute(
       () async {
+        final beforeIds = _authorization.inventoryEntries
+            .map((entry) => entry['id'] as String?)
+            .whereType<String>()
+            .toSet();
         final result = await _runner.runCliWithStdin(
           const [
             'llm-gateway',
@@ -186,6 +190,29 @@ final class ModelsSemanticController extends ApplicationStateOwner {
           }),
         );
         _authorization.adoptInventory(result);
+        // Hot-reload: a freshly created key authorizes straight into the live
+        // gateway and refreshes its model inventory, so adding a key never
+        // needs a manual restart or a second toggle click. A refusal is only
+        // ignored where the credential vault itself is unsupported.
+        String? createdId;
+        for (final entry in _authorization.inventoryEntries) {
+          final id = entry['id'] as String?;
+          if (id != null && !beforeIds.contains(id)) {
+            createdId = id;
+            break;
+          }
+        }
+        if (createdId != null) {
+          final authorized = await _authorization.authorizeCredential(
+            _runner,
+            createdId,
+          );
+          if (!authorized && _authorization.vaultSupported) {
+            throw _credentialAuthorizationFailure();
+          }
+        }
+        await _authorization.refreshInventory(_runner);
+        await _lifecycle.pollNow();
       },
       failureCode: 'credential_create_failed',
       traceId: traceId,

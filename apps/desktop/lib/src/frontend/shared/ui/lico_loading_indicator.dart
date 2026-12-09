@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/shared/ui/lico_loading_effect.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_quarter_ring_spinner.dart';
 
 /// Small loading feedback shared by first-page conversation and usage reads.
 /// Reduced motion keeps a static arc without scheduling decorative frames.
@@ -34,8 +35,9 @@ class LicoLoadingIndicator extends StatelessWidget {
                 !MediaQuery.disableAnimationsOf(context),
             child: value == null && effect != null
                 ? effect.indicatorBuilder(context, size, strokeWidth, color)
-                : CircularProgressIndicator(
+                : LicoQuarterRingSpinner(
                     value: value,
+                    size: size,
                     strokeWidth: strokeWidth,
                     color: color,
                   ),

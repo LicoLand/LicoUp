@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:flutter/material.dart';
 
 import 'package:presentation_contract/presentation_contract.dart';
@@ -105,6 +106,9 @@ final class _TerminalCommandCardState extends State<TerminalCommandCard> {
           ),
         ListTile(
           key: const Key('terminal-command-row'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(LicoRadius.chip),
+          ),
           contentPadding: EdgeInsets.zero,
           dense: true,
           title: const Text('licoup'),

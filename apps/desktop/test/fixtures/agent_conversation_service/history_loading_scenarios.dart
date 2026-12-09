@@ -110,7 +110,7 @@ void registerAgentConversationHistoryLoadingScenarios() {
         return ProcessResult(
           0,
           0,
-          jsonEncode({'ok': true, 'sessions': []}),
+          jsonEncode({'ok': true, 'sessions': <Map<String, Object?>>[]}),
           '',
         );
       },

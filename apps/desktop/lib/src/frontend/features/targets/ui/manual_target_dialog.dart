@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
+import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/directory_path_field.dart';
 import 'package:licoup/src/presentation/targets/targets_projection.dart';
@@ -92,21 +94,18 @@ class _ManualTargetDialogState extends State<ManualTargetDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DropdownButtonFormField<String>(
-                  key: const Key('manual-target-kind'),
-                  initialValue: _target,
-                  decoration: InputDecoration(labelText: strings.target),
-                  items: [
+                _ManualTargetSelectField(
+                  selectKey: const Key('manual-target-kind'),
+                  label: strings.target,
+                  value: _target,
+                  options: [
                     for (final option in widget.options)
-                      DropdownMenuItem(
+                      ApplePopupSelectOption(
                         value: option.id,
-                        child: Text(option.label),
+                        label: option.label,
                       ),
                   ],
                   onChanged: (value) {
-                    if (value == null) {
-                      return;
-                    }
                     setState(() {
                       final previousTarget = _target;
                       _target = value;
@@ -122,27 +121,22 @@ class _ManualTargetDialogState extends State<ManualTargetDialog> {
                 const SizedBox(height: 12),
                 KeyedSubtree(
                   key: const Key('manual-target-location'),
-                  child: DropdownButtonFormField<String>(
-                    key: ValueKey('manual-target-location-$_target'),
-                    initialValue: _location,
-                    decoration: InputDecoration(
-                      labelText: strings.targetLocation,
-                    ),
-                    items: [
-                      DropdownMenuItem(
+                  child: _ManualTargetSelectField(
+                    selectKey: ValueKey('manual-target-location-$_target'),
+                    label: strings.targetLocation,
+                    value: _location,
+                    options: [
+                      ApplePopupSelectOption(
                         value: 'local',
-                        child: Text(strings.localMachine),
+                        label: strings.localMachine,
                       ),
                       if (_supportsVirtualMachine)
-                        DropdownMenuItem(
+                        ApplePopupSelectOption(
                           value: 'virtual-machine',
-                          child: Text(strings.virtualMachine),
+                          label: strings.virtualMachine,
                         ),
                     ],
                     onChanged: (value) {
-                      if (value == null) {
-                        return;
-                      }
                       setState(() {
                         _location = value;
                         if (_usesVirtualMachine &&
@@ -334,5 +328,44 @@ class _ManualTargetDialogState extends State<ManualTargetDialog> {
       return;
     }
     await opener(path);
+  }
+}
+
+/// One uniformly-styled select row in the manual-target dialog: a small
+/// muted caption above the shared Apple popup control.
+final class _ManualTargetSelectField extends StatelessWidget {
+  const _ManualTargetSelectField({
+    required this.selectKey,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final Key selectKey;
+  final String label;
+  final String? value;
+  final List<ApplePopupSelectOption<String>> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: colors.textMuted)),
+        const SizedBox(height: 4),
+        ApplePopupSelect<String>(
+          key: selectKey,
+          value: value,
+          isExpanded: true,
+          dense: true,
+          options: options,
+          onChanged: onChanged,
+        ),
+      ],
+    );
   }
 }

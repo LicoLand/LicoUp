@@ -4,7 +4,7 @@ import 'package:licoup/src/application/features/agents/conversation/agent_conver
     show
         conversationSessionLoadFailedSelectionId,
         conversationSessionReadbackPendingSelectionId;
-import 'package:licoup/src/application/features/agents/agent_product_names.dart';
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 import 'package:licoup/src/application/features/agents/policy/conversation_refresh_policy.dart';
 import 'package:licoup/src/application/features/agents/workspace/agent_workspace_coordinator.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';

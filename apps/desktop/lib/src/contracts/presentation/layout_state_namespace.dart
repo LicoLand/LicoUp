@@ -23,6 +23,13 @@ abstract final class LayoutStateChannels {
     'agents-sidebar',
     LayoutStateValueKind.paneExtent,
   );
+
+  /// Conversation sidebar placement: tab index 0 pins it left, 1 pins it
+  /// right. Profiles that fix the sidebar never declare nor write it.
+  static const agentsSidebarSide = LayoutStateChannel(
+    'agents-sidebar-side',
+    LayoutStateValueKind.tab,
+  );
   static const settingsScroll = LayoutStateChannel(
     'settings-scroll',
     LayoutStateValueKind.scroll,

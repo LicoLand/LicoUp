@@ -206,7 +206,7 @@ AgentUsageReport syntheticWorkflowUsageReport({
         },
       ],
     },
-    'warnings': const [],
+    'warnings': const <Map<String, Object?>>[],
   });
 }
 
@@ -288,8 +288,8 @@ AgentUsageReport formalNamingUsageReport() {
         confidence: 'high',
       ),
       AgentUsageAgentSummary(
-        agentId: 'cursor',
-        label: 'Cursor',
+        agentId: 'claude-code',
+        label: 'Claude Code',
         status: 'detected',
         history: {
           'totalTokens': 75,
@@ -297,7 +297,7 @@ AgentUsageReport formalNamingUsageReport() {
             {
               'date': dayKeyForOffset(-1),
               'totalTokens': 75,
-              'modelUsage': {'cursor-auto': 75},
+              'modelUsage': {'claude-auto': 75},
             },
           ],
         },

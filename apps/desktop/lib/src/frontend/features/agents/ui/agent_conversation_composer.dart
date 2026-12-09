@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:licoup/src/contracts/target_candidate.dart';
-import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/contracts/presentation/work_control_models.dart';
 import 'package:licoup/src/frontend/features/runtime_control/work_stop_indicator.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_display_names.dart';
@@ -596,51 +595,66 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
       tooltip: canCancel ? strings.cancel : strings.send,
     );
     final fieldBody = floating
-        ? Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
-                  child: textInput,
-                ),
-                Row(
-                  key: const Key('agent-conversation-composer-toolbar'),
+        ? LayoutBuilder(
+            builder: (context, footerConstraints) => ComposerCompactScope(
+              compact: footerConstraints.maxWidth < 480,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (widget.leading != null) widget.leading!,
-                    if (widget.onAttach != null)
-                      LicoIconButton(
-                        key: const Key('agent-conversation-composer-attach'),
-                        icon: const Icon(Icons.attach_file_rounded),
-                        tooltip: strings.attachments,
-                        size: LicoIconButtonSize.compact,
-                        onPressed: interactive ? widget.onAttach : null,
-                      ),
-                    MessagingStickerButton(
-                      enabled: interactive,
-                      onSendSticker: _sendSticker,
-                      onInsertEmoji: _insertEmoji,
-                      recent: _recentStickerEntries,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
+                      child: textInput,
                     ),
-                    if (widget.mentionTargets.isNotEmpty)
-                      LicoIconButton(
-                        key: const Key('agent-conversation-composer-mention'),
-                        icon: const Icon(Icons.alternate_email_rounded),
-                        tooltip: strings.mention,
-                        size: LicoIconButtonSize.compact,
-                        onPressed: interactive ? _insertMentionCaret : null,
-                      ),
-                    const Spacer(),
-                    if (widget.fieldTrailing != null) ...[
-                      widget.fieldTrailing!,
-                      const SizedBox(width: 8),
-                    ],
-                    send,
+                    Row(
+                      key: const Key('agent-conversation-composer-toolbar'),
+                      children: [
+                        if (widget.leading != null) widget.leading!,
+                        if (widget.onAttach != null)
+                          LicoIconButton(
+                            key: const Key(
+                              'agent-conversation-composer-attach',
+                            ),
+                            icon: const Icon(Icons.attach_file_rounded),
+                            tooltip: strings.attachments,
+                            size: LicoIconButtonSize.compact,
+                            onPressed: interactive ? widget.onAttach : null,
+                          ),
+                        MessagingStickerButton(
+                          enabled: interactive,
+                          onSendSticker: _sendSticker,
+                          onInsertEmoji: _insertEmoji,
+                          recent: _recentStickerEntries,
+                        ),
+                        if (widget.mentionTargets.isNotEmpty)
+                          LicoIconButton(
+                            key: const Key(
+                              'agent-conversation-composer-mention',
+                            ),
+                            icon: const Icon(Icons.alternate_email_rounded),
+                            tooltip: strings.mention,
+                            size: LicoIconButtonSize.compact,
+                            onPressed: interactive ? _insertMentionCaret : null,
+                          ),
+                        if (widget.fieldTrailing != null) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: widget.fieldTrailing!,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ] else
+                          const Spacer(),
+                        send,
+                      ],
+                    ),
                   ],
                 ),
-              ],
+              ),
             ),
           )
         : Padding(
@@ -687,10 +701,7 @@ class _RuntimeMessageComposerState extends State<RuntimeMessageComposer> {
             child: MessagingConversationOverlayGlass(
               borderRadius: radius,
               focused: _focused && interactive,
-              readabilityVeil: true,
-              veilFill: (colors.isDark
-                  ? LicoPaneGlass.contentInnerCardFill
-                  : colors.surfaceLow),
+              frostedPopover: true,
               drawRim: !activity,
               child: fieldBody,
             ),
@@ -1037,4 +1048,27 @@ class InactiveRuntimeMessageComposer extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Published by the floating composer's footer row while width is tight, so
+/// the permission capsule collapses to an icon-only pill and long model
+/// labels yield space to the send button.
+final class ComposerCompactScope extends InheritedWidget {
+  const ComposerCompactScope({
+    super.key,
+    required this.compact,
+    required super.child,
+  });
+
+  final bool compact;
+
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<ComposerCompactScope>()
+          ?.compact ??
+      false;
+
+  @override
+  bool updateShouldNotify(ComposerCompactScope oldWidget) =>
+      oldWidget.compact != compact;
 }

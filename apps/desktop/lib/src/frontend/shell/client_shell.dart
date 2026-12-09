@@ -1,4 +1,3 @@
-import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -105,18 +104,12 @@ class _ClientShellState extends State<ClientShell>
                   ProjectionBuilder<NavigationProjection, NavigationProjection>(
                     source: widget.binding.navigation,
                     select: _navigationProjection,
-                    builder: (context, navigation) =>
-                        ProjectionBuilder<StatusProjection, StatusProjection>(
-                          source: widget.binding.status,
-                          select: _statusProjection,
-                          builder: (context, status) => _buildLayoutHost(
-                            context,
-                            environment,
-                            selection,
-                            navigation,
-                            status,
-                          ),
-                        ),
+                    builder: (context, navigation) => _buildLayoutHost(
+                      context,
+                      environment,
+                      selection,
+                      navigation,
+                    ),
                   ),
             );
           },
@@ -130,7 +123,6 @@ class _ClientShellState extends State<ClientShell>
     LayoutEnvironment environment,
     LayoutSelectionState selection,
     NavigationProjection navigation,
-    StatusProjection status,
   ) {
     final colors = context.licoColors;
     return widget.renderer.wrapShellContent(
@@ -151,7 +143,6 @@ class _ClientShellState extends State<ClientShell>
           content: this,
           focusCoordinator: _focusCoordinator,
           primaryFocusTarget: LayoutFocusTargets.primaryLandmark,
-          loadingBuilder: (context) => _startupLoading(context, status),
           palette: layoutPaletteFromColors(colors),
           chrome: _layoutChrome,
         ),
@@ -203,46 +194,3 @@ LayoutSelectionState _layoutProjection(LayoutProjection value) =>
     value.selection;
 
 NavigationProjection _navigationProjection(NavigationProjection value) => value;
-
-StatusProjection _statusProjection(StatusProjection value) => value;
-
-Widget _startupLoading(BuildContext context, StatusProjection status) {
-  // No layout surface exists before storage admission. Keep both progress
-  // and terminal bootstrap errors readable in a transparent native window.
-  return ColoredBox(
-    key: const Key('client-startup-surface'),
-    color: Theme.of(context).colorScheme.surface.withValues(alpha: 1),
-    child: _startupContent(context, status),
-  );
-}
-
-Widget _startupContent(BuildContext context, StatusProjection status) {
-  if (status.errorCode.isEmpty) {
-    return const Center(child: LicoLoadingIndicator());
-  }
-  final locale = LicoStrings.of(context);
-  final message = locale.isChinese
-      ? status.messageChinese
-      : status.messageEnglish;
-  return Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            status.errorCode,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      ),
-    ),
-  );
-}

@@ -5,6 +5,8 @@
 //   - long-press drag reorders the 功能 list and the order survives a remount
 // Golden PNGs double as the visual-verification evidence for these bullets.
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,10 +50,32 @@ void main() {
       // byte-identical record of the classic Dashboard arrangement.
       layoutStyleId: BuiltInLayoutSpec.dashboardCardStyleId,
     );
-    addTearDown(fixture.controller.dispose);
+    addTearDown(fixture.dispose);
     final store = _GoldenOrderStore();
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    // Freeze the frame now. PNG encoding and comparator file I/O belong on the
+    // real event loop, not between gestures driven by the fake widget clock.
+    Future<void> capture(String path) async {
+      final element = tester.element(
+        find.byKey(const Key('dashboard-interaction-repaint')),
+      );
+      final image = (await tester.runAsync<ui.Image>(
+        () => captureImage(element),
+      ))!;
+      addTearDown(() async {
+        try {
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          await expectLater(
+            bytes!.buffer.asUint8List(),
+            matchesGoldenFile(path),
+          );
+        } finally {
+          image.dispose();
+        }
+      });
+    }
 
     Future<void> pumpApp() async {
       await tester.pumpWidget(
@@ -74,9 +98,9 @@ void main() {
     // The 功能 list shows the four visible entries in order.
     const frozenOrder = <String>[
       'agentHub',
+      'statsPanel',
       'modelGateway',
       'devices',
-      'statsPanel',
     ];
     double? previousDy;
     for (final id in frozenOrder) {
@@ -100,10 +124,7 @@ void main() {
       find.byKey(const Key('models-panel-licoup-keys-layout-v3-gateway-first')),
       findsNothing,
     );
-    await expectLater(
-      find.byKey(const Key('dashboard-interaction-repaint')),
-      matchesGoldenFile('goldens/dashboard_devices_surface.png'),
-    );
+    await capture('goldens/dashboard_devices_surface.png');
 
     // Model gateway retains its own destination.
     await tester.tap(
@@ -118,10 +139,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const Key('models-panel-chat-channels')), findsNothing);
-    await expectLater(
-      find.byKey(const Key('dashboard-interaction-repaint')),
-      matchesGoldenFile('goldens/dashboard_models_gateway_pane.png'),
-    );
+    await capture('goldens/dashboard_models_gateway_pane.png');
 
     // Long-press drag reorders the 功能 list vertically: one short move drops
     // the first row one slot down. (The production shell runs live timers,
@@ -132,32 +150,30 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(firstRow));
     await tester.pump(kLongPressTimeout + const Duration(milliseconds: 30));
     await gesture.moveBy(const Offset(0, 40));
-    await tester.pumpAndSettle();
+    // The dark workspace animates even when the list has finished moving.
+    // Advance the reorder animation, not every scheduled workspace frame.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await gesture.up();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 120));
     expect(store._stored, [
-      'modelGateway',
-      'agentHub',
-      'devices',
       'statsPanel',
+      'agentHub',
+      'modelGateway',
+      'devices',
     ]);
-    await expectLater(
-      find.byKey(const Key('dashboard-interaction-repaint')),
-      matchesGoldenFile('goldens/dashboard_features_reordered.png'),
-    );
+    await capture('goldens/dashboard_features_reordered.png');
 
     // A fresh mount restores the custom order.
     await pumpApp();
     double dyOf(String id) =>
         tester.getTopLeft(find.byKey(Key('messaging-sidebar-list-$id'))).dy;
-    expect(dyOf('modelGateway'), lessThan(dyOf('agentHub')));
-    expect(dyOf('agentHub'), lessThan(dyOf('devices')));
-    expect(dyOf('devices'), lessThan(dyOf('statsPanel')));
-    await expectLater(
-      find.byKey(const Key('dashboard-interaction-repaint')),
-      matchesGoldenFile('goldens/dashboard_features_reorder_restored.png'),
-    );
+    expect(dyOf('statsPanel'), lessThan(dyOf('agentHub')));
+    expect(dyOf('agentHub'), lessThan(dyOf('modelGateway')));
+    expect(dyOf('modelGateway'), lessThan(dyOf('devices')));
+    await capture('goldens/dashboard_features_reorder_restored.png');
     expect(tester.takeException(), isNull);
   });
 }

@@ -157,6 +157,26 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
           trace,
           reasonCode: 'acativa_selection_failed',
         );
+      case RenameAcativaRoleSlot(:final revision, :final slotId, :final title):
+        _run(
+          () =>
+              _acativa.renameSlot(revision.trim(), slotId.trim(), title.trim()),
+          trace,
+          reasonCode: 'acativa_slot_rename_failed',
+        );
+      case DeleteAcativaRoleSlot(:final revision, :final slotId):
+        _run(
+          () => _acativa.deleteSlot(revision.trim(), slotId.trim()),
+          trace,
+          reasonCode: 'acativa_slot_delete_failed',
+        );
+      case DeleteAcativaDefinition(:final revision):
+        if (revision.trim().isEmpty) return;
+        _run(
+          () => _acativa.deleteDefinition(revision.trim()),
+          trace,
+          reasonCode: 'acativa_definition_delete_failed',
+        );
       case SaveAcativaActorBindings(:final assignments):
         _run(
           () async {
@@ -327,7 +347,7 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
     String nativeSessionId,
   ) {
     final sessions =
-        _controller.conversationSessionsByAgent[agentId] ?? const [];
+        _controller.conversationSessionsByAgent[agentId] ?? const <Never>[];
     final normalizedId = sessionId.trim();
     for (final session in sessions) {
       if (session.id == normalizedId) return session.id;
@@ -346,7 +366,8 @@ final class _AgentsIntents implements IntentSink<AgentsIntent> {
   Future<void> _refreshSelectedModelCatalogs() {
     final projection = _projection.current.acativa;
     final agentIds = <String>{
-      for (final assignment in projection.inspection?.assignments ?? const [])
+      for (final assignment
+          in projection.inspection?.assignments ?? const <Never>[])
         if (assignment.agentId.trim().isNotEmpty) assignment.agentId.trim(),
       if (projection.assistant.agentId.trim().isNotEmpty)
         projection.assistant.agentId.trim(),

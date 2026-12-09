@@ -19,8 +19,10 @@ class NativeCommandActions {
   final NativeCommandExecutor _concurrentCommandExecutor;
   final AgentCommandRunner? _privateRunner;
 
+  // Offline fallback only — the live CLI `targets catalog` is the single
+  // source of truth for scan membership. Retired agents (`lico-agent`,
+  // `cursor`, kimi Desktop) never appear here.
   static const List<String> packagedScanTargetIds = [
-    'lico-agent',
     'openclaw',
     'claude-code',
     'codex',
@@ -29,14 +31,14 @@ class NativeCommandActions {
     'opencode',
     'copilot',
     'kilo-code',
-    'cursor',
     'hermes',
     'kimi-code',
     'grok',
     'command-code',
-
     'pi',
     'deepseek-harness',
+    'devin',
+    'factory',
   ];
 
   Future<List<Map<String, dynamic>>> listSnapshots({String target = ''}) async {
@@ -202,7 +204,7 @@ class NativeCommandActions {
       return const [];
     }
     return (output['candidates'] as List)
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map(
           (candidate) =>
               TargetCandidate.fromJson(Map<String, dynamic>.from(candidate)),
@@ -256,7 +258,8 @@ class NativeCommandActions {
       ]);
     }
     return TargetScanBatch([
-      for (final raw in (output['results'] as List).whereType<Map>())
+      for (final raw
+          in (output['results'] as List).whereType<Map<dynamic, dynamic>>())
         _targetScanSlot(Map<String, dynamic>.from(raw)),
     ]);
   }

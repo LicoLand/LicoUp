@@ -311,6 +311,9 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
       case SelectConversationReasoningEffort(:final effort):
         _controller.selectConversationReasoningEffort(effort);
         _projection.publishLocalChange(trace: trace);
+      case SelectConversationPermissionMode(:final mode):
+        _controller.selectConversationPermissionMode(mode);
+        _projection.publishLocalChange(trace: trace);
       case SelectConversationLicoProfile(:final profile):
         _controller.selectConversationLicoProfile(profile);
         _projection.publishLocalChange(trace: trace);

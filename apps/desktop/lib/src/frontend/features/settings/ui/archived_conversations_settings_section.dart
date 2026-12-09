@@ -38,7 +38,10 @@ class ArchivedConversationsSettingsSection extends StatefulWidget {
 class _ArchivedConversationsSettingsSectionState
     extends State<ArchivedConversationsSettingsSection> {
   final _searchController = TextEditingController();
+  static const int archivedConversationsPageSize = 10;
+
   final _restoringIds = <String>{};
+  int _pageIndex = 0;
   final _pendingRestoreTitles = <String, String>{};
   StreamSubscription<SettingsEffect>? _restoreSubscription;
 
@@ -83,7 +86,11 @@ class _ArchivedConversationsSettingsSectionState
   }
 
   void _handleSearchChanged() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        _pageIndex = 0;
+      });
+    }
   }
 
   void _restore(ArchivedConversationProjection conversation) {
@@ -124,6 +131,20 @@ class _ArchivedConversationsSettingsSectionState
                         conversation.title.toLowerCase().contains(query),
                   )
                   .toList(growable: false);
+        final totalPages = visible.isEmpty
+            ? 1
+            : (visible.length + archivedConversationsPageSize - 1) ~/
+                  archivedConversationsPageSize;
+        if (_pageIndex >= totalPages) {
+          _pageIndex = totalPages - 1;
+        }
+        final safePage = _pageIndex.clamp(0, totalPages - 1);
+        final pageStart = safePage * archivedConversationsPageSize;
+        final pageEnd =
+            (pageStart + archivedConversationsPageSize) > visible.length
+            ? visible.length
+            : pageStart + archivedConversationsPageSize;
+        final pageItems = visible.sublist(pageStart, pageEnd);
         final notice = projection.notice;
         final failureStage =
             notice?.id.startsWith('settings-conversation-') == true
@@ -236,28 +257,101 @@ class _ArchivedConversationsSettingsSectionState
                         children: [
                           for (
                             var index = 0;
-                            index < visible.length;
+                            index < pageItems.length;
                             index++
                           ) ...[
                             _ArchivedConversationRow(
-                              conversation: visible[index],
+                              conversation: pageItems[index],
                               restoring: _restoringIds.contains(
-                                visible[index].id,
+                                pageItems[index].id,
                               ),
-                              onRestore: () => _restore(visible[index]),
+                              onRestore: () => _restore(pageItems[index]),
                             ),
-                            if (index != visible.length - 1)
+                            if (index != pageItems.length - 1)
                               Divider(height: 1, color: colors.line),
                           ],
                         ],
                       ),
                     ),
+                  if (!projection.loading && totalPages > 1) ...[
+                    const SizedBox(height: LicoContentSpacing.compact),
+                    _ArchivedConversationsPaginationBar(
+                      key: const Key('archived-conversations-pagination'),
+                      safePage: safePage,
+                      totalPages: totalPages,
+                      totalCount: visible.length,
+                      onPrevious: safePage > 0
+                          ? () => setState(() {
+                              _pageIndex = safePage - 1;
+                            })
+                          : null,
+                      onNext: safePage < totalPages - 1
+                          ? () => setState(() {
+                              _pageIndex = safePage + 1;
+                            })
+                          : null,
+                    ),
+                  ],
                 ],
               ),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+class _ArchivedConversationsPaginationBar extends StatelessWidget {
+  const _ArchivedConversationsPaginationBar({
+    super.key,
+    required this.safePage,
+    required this.totalPages,
+    required this.totalCount,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int safePage;
+  final int totalPages;
+  final int totalCount;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LicoStrings.of(context);
+    final colors = context.licoColors;
+    final labelStyle = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: colors.textSecondary);
+    return Row(
+      children: [
+        TextButton.icon(
+          key: const Key('archived-conversations-prev'),
+          onPressed: onPrevious,
+          icon: const Icon(Icons.chevron_left, size: 18),
+          label: Text(strings.archivedConversationsPreviousPage),
+        ),
+        const Spacer(),
+        Text(
+          strings.archivedConversationsPageLabel(safePage + 1, totalPages),
+          style: labelStyle,
+        ),
+        const SizedBox(width: LicoContentSpacing.compact),
+        Text(
+          strings.archivedConversationsTotalCount(totalCount),
+          style: labelStyle?.copyWith(color: colors.textMuted),
+        ),
+        const Spacer(),
+        TextButton.icon(
+          key: const Key('archived-conversations-next'),
+          onPressed: onNext,
+          icon: const Icon(Icons.chevron_right, size: 18),
+          label: Text(strings.archivedConversationsNextPage),
+          iconAlignment: IconAlignment.end,
+        ),
+      ],
     );
   }
 }

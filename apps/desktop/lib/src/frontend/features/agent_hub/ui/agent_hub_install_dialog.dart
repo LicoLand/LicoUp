@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
+import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/agent_hub/agent_hub_projection.dart';
 
 typedef AgentHubInstallSelection = ({String channelId, String version});
@@ -136,45 +138,33 @@ final class _AgentHubInstallDialogState extends State<_AgentHubInstallDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DropdownButtonFormField<String>(
-          key: const Key('agent-hub-install-channel'),
-          initialValue: channels.any((channel) => channel.id == _channelId)
+        _InstallSelectField(
+          selectKey: const Key('agent-hub-install-channel'),
+          label: strings.agentHubPackageManager,
+          value: channels.any((channel) => channel.id == _channelId)
               ? _channelId
               : null,
-          decoration: InputDecoration(
-            labelText: strings.agentHubPackageManager,
-          ),
-          items: [
+          options: [
             for (final channel in channels)
-              DropdownMenuItem(
+              ApplePopupSelectOption(
                 value: channel.id,
-                child: Text(channel.chipLabel),
+                label: channel.chipLabel,
               ),
           ],
-          onChanged: (value) {
-            if (value == null) {
-              return;
-            }
-            setState(() => _channelId = value);
-          },
+          onChanged: (value) => setState(() => _channelId = value),
         ),
         const SizedBox(height: 14),
-        DropdownButtonFormField<String>(
-          key: const Key('agent-hub-install-version'),
-          initialValue: _version,
-          decoration: InputDecoration(labelText: strings.agentHubVersion),
-          items: [
-            DropdownMenuItem(
+        _InstallSelectField(
+          selectKey: const Key('agent-hub-install-version'),
+          label: strings.agentHubVersion,
+          value: _version,
+          options: [
+            ApplePopupSelectOption(
               value: 'latest',
-              child: Text(strings.agentHubLatest),
+              label: strings.agentHubLatest,
             ),
           ],
-          onChanged: (value) {
-            if (value == null) {
-              return;
-            }
-            setState(() => _version = value);
-          },
+          onChanged: (value) => setState(() => _version = value),
         ),
         const SizedBox(height: 14),
         _InstallPreviewField(
@@ -223,6 +213,45 @@ final class _AgentHubInstallDialogState extends State<_AgentHubInstallDialog> {
         Text(
           strings.agentHubInstallProgressHint,
           style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}
+
+/// One uniformly-styled select row in the install dialog: a small muted
+/// caption above the shared Apple popup control.
+final class _InstallSelectField extends StatelessWidget {
+  const _InstallSelectField({
+    required this.selectKey,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final Key selectKey;
+  final String label;
+  final String? value;
+  final List<ApplePopupSelectOption<String>> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: colors.textMuted)),
+        const SizedBox(height: 4),
+        ApplePopupSelect<String>(
+          key: selectKey,
+          value: value,
+          isExpanded: true,
+          dense: true,
+          options: options,
+          onChanged: onChanged,
         ),
       ],
     );

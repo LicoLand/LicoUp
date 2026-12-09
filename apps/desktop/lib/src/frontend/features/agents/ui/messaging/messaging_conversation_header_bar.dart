@@ -9,6 +9,7 @@ import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_ground.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
+import 'package:licoup/src/frontend/shared/messaging/messaging_traffic_light_anchor.dart';
 
 /// Default height of the flat conversation header; presentations may
 /// declare `conversationHeaderBarExtent` (Desktop: 52).
@@ -114,7 +115,17 @@ final class MessagingConversationHeaderBar extends StatelessWidget {
       child: ColoredBox(
         color: fill,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          // While the native lights sit inside this detail card (sidebar
+          // pinned right), the identity capsule yields the cluster zone.
+          padding: EdgeInsets.only(
+            left:
+                18 +
+                (MessagingTrafficLightLeadingClearance.maybeOf(
+                      context,
+                    )?.leadingExtent ??
+                    0),
+            right: 18,
+          ),
           child: Row(
             children: [
               Expanded(

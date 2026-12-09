@@ -225,7 +225,7 @@ final class CanonicalGroupBindingFixture {
   CanonicalConversationProjection get canonical {
     final selected = controller.selectedConversation;
     final memberships = <String, ClientConversationMembership>{
-      for (final membership in selected?.memberships ?? const [])
+      for (final membership in selected?.memberships ?? const <Never>[])
         membership.id: membership,
     };
     // Mirrors the production producer: an attributed failure renders only on
@@ -963,22 +963,22 @@ class _CanonicalGroupConversationPaneFixtureState
       }
       _strategyConversationId = conversationId;
       _strategyRevision = revision;
-      _fixture.strategyProfiles =
-          List<AcativaAssignmentProjection>.unmodifiable([
-            for (final slot in inspection.slots.where(
-              (slot) => slot.kind == 'actor',
-            ))
-              for (final binding in inspection.bindings[slot.id] ?? const [])
-                if (binding.valueId.trim().isNotEmpty)
-                  AcativaAssignmentProjection(
-                    slotId: binding.slotId,
-                    ordinal: binding.ordinal,
-                    agentId: binding.valueId.trim(),
-                    modelId: binding.model.trim(),
-                    reasoningEffort: binding.reasoningEffort.trim(),
-                    revision: binding.revision,
-                  ),
-          ]);
+      _fixture
+          .strategyProfiles = List<AcativaAssignmentProjection>.unmodifiable([
+        for (final slot in inspection.slots.where(
+          (slot) => slot.kind == 'actor',
+        ))
+          for (final binding in inspection.bindings[slot.id] ?? const <Never>[])
+            if (binding.valueId.trim().isNotEmpty)
+              AcativaAssignmentProjection(
+                slotId: binding.slotId,
+                ordinal: binding.ordinal,
+                agentId: binding.valueId.trim(),
+                modelId: binding.model.trim(),
+                reasoningEffort: binding.reasoningEffort.trim(),
+                revision: binding.revision,
+              ),
+      ]);
       _fixture._schedulePublish();
     } on Object {
       // Keep the persisted revision visible and retry on the next semantic
@@ -1067,6 +1067,8 @@ final class _ConversationIntents implements IntentSink<ConversationIntent> {
       case SelectConversationModel():
         break;
       case SelectConversationReasoningEffort():
+        break;
+      case SelectConversationPermissionMode():
         break;
       case SelectConversationLicoProfile():
         break;

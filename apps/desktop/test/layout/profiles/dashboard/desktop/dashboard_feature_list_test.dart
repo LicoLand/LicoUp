@@ -152,20 +152,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.lastSaved, isNotNull);
-    expect(store.lastSaved!.first, 'modelGateway');
+    expect(store.lastSaved!.first, 'statsPanel');
     expect(store.lastSaved!, [
-      'modelGateway',
-      'devices',
-      'agentHub',
       'statsPanel',
+      'modelGateway',
+      'agentHub',
+      'devices',
     ]);
 
     // A remount restores the reordered list from the store.
     await _pumpFeatureList(tester, store: store, selections: selections);
     double dyOf(String id) =>
         tester.getTopLeft(find.byKey(Key('messaging-sidebar-list-$id'))).dy;
-    expect(dyOf('modelGateway'), lessThan(dyOf('devices')));
-    expect(dyOf('devices'), lessThan(dyOf('agentHub')));
+    expect(dyOf('statsPanel'), lessThan(dyOf('modelGateway')));
+    expect(dyOf('modelGateway'), lessThan(dyOf('agentHub')));
+    expect(dyOf('agentHub'), lessThan(dyOf('devices')));
     expect(tester.takeException(), isNull);
   });
 

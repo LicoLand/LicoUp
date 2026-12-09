@@ -31,6 +31,17 @@ void main() {
       expect(find.byType(LicoLoadingIndicator), findsOneWidget);
       expect(find.text('正在加载中'), findsOneWidget);
       expect(find.text('暂无用量报表'), findsNothing);
+      // Chart-first: the frame, controls and coordinate grid render before
+      // any data arrives.
+      expect(find.byType(AgentUsageCharts), findsOneWidget);
+      expect(find.byType(AgentUsageWaveOverview), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
+      for (var index = 0; index < 3; index++) {
+        expect(
+          find.byKey(ValueKey('agent-usage-bar-skeleton-$index')),
+          findsNothing,
+        );
+      }
 
       service.reportGate.complete();
       await tester.pump();
@@ -63,7 +74,9 @@ void main() {
       await tester.pumpWidget(
         _app(AgentUsagePanel(binding: monitoring.binding)),
       );
-      expect(find.byType(AgentUsageLoadingState), findsOneWidget);
+      expect(find.byType(AgentUsageLoadingState), findsNothing);
+      expect(find.byType(AgentUsageCharts), findsOneWidget);
+      expect(find.byType(AgentUsageWaveOverview), findsOneWidget);
       service.reportGate.complete();
       await tester.pump();
       expect(controller.agentUsageController.loading, isTrue);
@@ -101,6 +114,11 @@ void main() {
       expect(find.text('用量加载失败，请刷新重试'), findsOneWidget);
       expect(find.text('暂无用量报表'), findsNothing);
       expect(find.byKey(const Key('agent-usage-refresh')), findsOneWidget);
+      // Frame-first: the chart frame and its controls stay mounted behind
+      // the inline failure instead of collapsing to a blank pane.
+      expect(find.byType(AgentUsageCharts), findsOneWidget);
+      expect(find.byType(AgentUsageWaveOverview), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -124,7 +142,7 @@ void main() {
   });
 
   testWidgets(
-    'an unavailable native source is represented once while real warnings remain',
+    'an unavailable native source stays hidden while real warnings remain',
     (tester) async {
       AgentUsageReport report(List<String> warnings) =>
           AgentUsageReport.fromAgents(
@@ -153,7 +171,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.text('Unavailable'), findsNothing);
+      expect(find.text('Antigravity'), findsNothing);
       expect(find.text('Unrecognized usage warning'), findsNothing);
       await tester.pumpWidget(
         _app(
@@ -174,7 +193,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Unavailable'), findsOneWidget);
+      expect(find.text('Unavailable'), findsNothing);
       expect(find.textContaining('Native history scan failed'), findsOneWidget);
       expect(
         find.textContaining('prior usage totals are preserved'),

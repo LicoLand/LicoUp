@@ -21,7 +21,7 @@ AgentUsageReport _report({String? parserRevision}) =>
       'generatedAt': DateTime.now().toUtc().toIso8601String(),
       'window': {'days': 90},
       'summary': {'totalTokens': 120, 'agentCount': 1},
-      'agents': [],
+      'agents': <Map<String, Object?>>[],
     });
 
 void main() {
@@ -272,7 +272,7 @@ void main() {
       final report = AgentUsageReport.fromAgents(
         generatedAt: '2026-09-13T00:00:00Z',
         agents: [
-          for (final agentId in ['codex', 'cursor'])
+          for (final agentId in ['codex', 'copilot'])
             AgentUsageAgentSummary(
               agentId: agentId,
               label: agentId,
@@ -309,7 +309,7 @@ void main() {
       final timeline = buildAgentUsageTimelineData(
         report,
         AgentUsageChartGrouping.model,
-        {'codex', 'cursor'},
+        {'codex', 'copilot'},
         anchor: DateTime(2026, 9, 13),
       );
       expect(timeline.seriesTotals, {

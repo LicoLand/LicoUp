@@ -61,6 +61,7 @@ class _DevicesEnrollCardState extends State<DevicesEnrollCard> {
   final _station = TextEditingController();
   final _invitation = TextEditingController();
   final _ca = TextEditingController();
+  bool _caExpanded = false;
 
   @override
   void dispose() {
@@ -126,22 +127,52 @@ class _DevicesEnrollCardState extends State<DevicesEnrollCard> {
               ),
             ),
             const SizedBox(height: 10),
-            TextField(
-              key: const Key('devices-enroll-ca'),
-              controller: _ca,
-              enabled: enabled,
-              autocorrect: false,
-              enableSuggestions: false,
-              minLines: 2,
-              maxLines: 6,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.verified_user_outlined),
-                labelText: strings.devicesCaPem,
-                hintText: '-----BEGIN CERTIFICATE-----',
-                alignLabelWithHint: true,
+            InkWell(
+              key: const Key('devices-enroll-ca-toggle'),
+              onTap: enabled
+                  ? () => setState(() => _caExpanded = !_caExpanded)
+                  : null,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                child: Row(
+                  children: [
+                    const Icon(Icons.verified_user_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        strings.devicesCaPem,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Icon(
+                      _caExpanded ? Icons.expand_more : Icons.chevron_right,
+                      size: 18,
+                    ),
+                  ],
+                ),
               ),
             ),
+            if (_caExpanded) ...[
+              const SizedBox(height: 6),
+              TextField(
+                key: const Key('devices-enroll-ca'),
+                controller: _ca,
+                enabled: enabled,
+                autocorrect: false,
+                enableSuggestions: false,
+                minLines: 1,
+                maxLines: 6,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.verified_user_outlined),
+                  labelText: strings.devicesCaPem,
+                  hintText: '-----BEGIN CERTIFICATE-----',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerRight,

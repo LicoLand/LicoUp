@@ -102,7 +102,7 @@ class _Gateway implements SkillUsageGateway {
       'windowDays': days,
       'totalInvocations': 4,
       'allTimeInvocations': 4,
-      'bySkill': const [],
+      'bySkill': const <Map<String, Object?>>[],
       'totalsBySkill': const [
         {'skillId': 'review', 'count': 4},
       ],

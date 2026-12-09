@@ -619,10 +619,13 @@ final class ComposerProjection {
     this.defaultReasoningEffort = '',
     this.workingDirectory = '',
     this.workingDirectorySelectable = false,
+    Iterable<String> permissionModeOptions = const <String>[],
+    this.selectedPermissionMode = '',
   }) : modelOptions = immutablePresentationList(modelOptions),
        reasoningEffortOptions = immutablePresentationList(
          reasoningEffortOptions,
-       );
+       ),
+       permissionModeOptions = immutablePresentationList(permissionModeOptions);
 
   final String conversationId;
   final String draft;
@@ -636,6 +639,8 @@ final class ComposerProjection {
   final String defaultReasoningEffort;
   final String workingDirectory;
   final bool workingDirectorySelectable;
+  final List<String> permissionModeOptions;
+  final String selectedPermissionMode;
 
   @override
   bool operator ==(Object other) =>
@@ -655,7 +660,12 @@ final class ComposerProjection {
           other.selectedReasoningEffort == selectedReasoningEffort &&
           other.defaultReasoningEffort == defaultReasoningEffort &&
           other.workingDirectory == workingDirectory &&
-          other.workingDirectorySelectable == workingDirectorySelectable;
+          other.workingDirectorySelectable == workingDirectorySelectable &&
+          samePresentationList(
+            other.permissionModeOptions,
+            permissionModeOptions,
+          ) &&
+          other.selectedPermissionMode == selectedPermissionMode;
 
   @override
   int get hashCode => Object.hashAll([
@@ -671,6 +681,8 @@ final class ComposerProjection {
     defaultReasoningEffort,
     workingDirectory,
     workingDirectorySelectable,
+    Object.hashAll(permissionModeOptions),
+    selectedPermissionMode,
   ]);
 }
 

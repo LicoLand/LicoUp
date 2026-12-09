@@ -49,6 +49,7 @@ Future<void> pumpParticipantFlowTest(
   bool assistantActive = false,
   double viewportHeight = 600,
   ConversationMarkdownPreparation? preparation,
+  TargetCandidate? target,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(800, viewportHeight);
@@ -76,15 +77,17 @@ Future<void> pumpParticipantFlowTest(
             child: MessagingParticipantFlow(
               items: newestFirst,
               adapter: AgentRenderAdapter.fallback(),
-              target: TargetCandidate(
-                target: 'codex',
-                label: 'Codex',
-                kind: 'cli',
-                status: 'detected',
-                configured: true,
-                confidence: 1,
-                adapterStatus: 'implemented',
-              ),
+              target:
+                  target ??
+                  TargetCandidate(
+                    target: 'codex',
+                    label: 'Codex',
+                    kind: 'cli',
+                    status: 'detected',
+                    configured: true,
+                    confidence: 1,
+                    adapterStatus: 'implemented',
+                  ),
               participantTargets: participantTargets,
               participantRuntimeProfiles: participantRuntimeProfiles,
               assistantActive: assistantActive,

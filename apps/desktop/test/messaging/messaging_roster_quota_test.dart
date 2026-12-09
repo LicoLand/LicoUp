@@ -486,7 +486,7 @@ void main() {
         () => ProviderQuotaSnapshotReport.fromJson({
           'schemaVersion': 'v0.0.1:other-1',
           'generatedAt': '',
-          'snapshots': const [],
+          'snapshots': const <Map<String, Object?>>[],
         }),
         throwsFormatException,
       );

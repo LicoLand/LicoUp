@@ -34,7 +34,9 @@ final class AgentUsageWaveChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0 || timeline.isEmpty) return;
+    if (size.width <= 0 || size.height <= 0 || timeline.snapshots.isEmpty) {
+      return;
+    }
     final chartWidth = math.max(
       1.0,
       size.width - agentUsageChartLeftPadding - agentUsageChartRightPadding,
@@ -44,22 +46,33 @@ final class AgentUsageWaveChartPainter extends CustomPainter {
       size.height - agentUsageChartTopPadding - agentUsageChartBottomPadding,
     );
     final baseline = agentUsageChartTopPadding + chartHeight;
-    final maxValue = math.max(1.0, timeline.maxStackTotal);
+    // Ten percent of headroom keeps spline peaks and control-point overshoot
+    // inside the plot instead of clipping off the top edge.
+    final maxValue = math.max(1.0, timeline.maxStackTotal * 1.1);
 
     _paintGrid(canvas, size, chartHeight, baseline);
     _paintValueLabels(canvas, chartHeight, baseline, maxValue);
 
     final xPositions = _xPositions(chartWidth);
-    if (xPositions.length == 1) {
-      _paintSingleStack(
-        canvas,
-        xPositions.single,
-        baseline,
-        chartHeight,
-        maxValue,
-      );
-    } else {
-      _paintStackedAreas(
+    if (!timeline.isEmpty) {
+      if (xPositions.length == 1) {
+        _paintSingleStack(
+          canvas,
+          xPositions.single,
+          baseline,
+          chartHeight,
+          maxValue,
+        );
+      } else {
+        _paintStackedAreas(
+          canvas,
+          xPositions: xPositions,
+          baseline: baseline,
+          chartHeight: chartHeight,
+          maxValue: maxValue,
+        );
+      }
+      _paintHoverIndicator(
         canvas,
         xPositions: xPositions,
         baseline: baseline,
@@ -67,13 +80,6 @@ final class AgentUsageWaveChartPainter extends CustomPainter {
         maxValue: maxValue,
       );
     }
-    _paintHoverIndicator(
-      canvas,
-      xPositions: xPositions,
-      baseline: baseline,
-      chartHeight: chartHeight,
-      maxValue: maxValue,
-    );
     _paintXAxisLabels(canvas, size, xPositions, baseline + 8);
   }
 
@@ -455,7 +461,8 @@ final class AgentUsageWaveChartPainter extends CustomPainter {
     double maxValue,
   ) {
     final gutterRight = agentUsageChartLeftPadding - _gutterGap;
-    for (final fraction in _valueFractions) {
+    final fractions = timeline.isEmpty ? const [0.0] : _valueFractions;
+    for (final fraction in fractions) {
       final value = maxValue * fraction;
       final label = value <= 0 ? '0' : formatCompactAgentUsageNumber(value);
       final painter = _labelPainter(label)..layout(maxWidth: gutterRight);

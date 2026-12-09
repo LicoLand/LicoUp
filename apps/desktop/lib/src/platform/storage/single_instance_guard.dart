@@ -41,44 +41,39 @@ class SingleInstanceGuard {
   }
 
   /// Claims the instance lock. Returns null when another running client owns
-  /// it or when the lock cannot be established safely.
+  /// it. Storage errors propagate to the caller without admitting writes.
   static Future<SingleInstanceGuard?> tryAcquire(File lockFile) async {
     final lockKey = p.normalize(p.absolute(lockFile.path));
     if (!_processLocks.add(lockKey)) {
       return null;
     }
-    final guard = await _claim(lockFile, lockKey);
-    if (guard == null) {
+    try {
+      final guard = await _claim(lockFile, lockKey);
+      if (guard == null) _processLocks.remove(lockKey);
+      return guard;
+    } catch (_) {
       _processLocks.remove(lockKey);
+      rethrow;
     }
-    return guard;
   }
 
   static Future<SingleInstanceGuard?> _claim(
     File lockFile,
     String lockKey,
   ) async {
-    try {
-      await lockFile.parent.create(recursive: true);
-    } on FileSystemException {
-      return null;
-    }
+    await lockFile.parent.create(recursive: true);
     final posixLock = _PosixFileLock.resolve();
     if (posixLock != null) {
       final fd = posixLock.tryAcquire(lockFile.path);
       return fd == null ? null : SingleInstanceGuard._(lockKey, posixFd: fd);
     }
-    final RandomAccessFile handle;
-    try {
-      handle = await lockFile.open(mode: FileMode.append);
-    } on FileSystemException {
-      return null;
-    }
+    final handle = await lockFile.open(mode: FileMode.append);
     try {
       await handle.lock(FileLock.exclusive);
-    } on FileSystemException {
+    } on FileSystemException catch (error) {
       await handle.close();
-      return null;
+      if ([11, 33, 35].contains(error.osError?.errorCode)) return null;
+      rethrow;
     }
     return SingleInstanceGuard._(lockKey, handle: handle);
   }
@@ -121,6 +116,8 @@ class SingleInstanceGuard {
 
 typedef _NativeOpen = Int32 Function(Pointer<Utf8>, Int32, VarArgs<(Int32,)>);
 typedef _NativeFlock = Int32 Function(Int32, Int32);
+typedef _NativeErrno = Pointer<Int32> Function();
+typedef _DartErrno = Pointer<Int32> Function();
 typedef _NativeClose = Int32 Function(Int32);
 typedef _DartOpen = int Function(Pointer<Utf8>, int, int);
 typedef _DartFlock = int Function(int, int);
@@ -135,7 +132,7 @@ typedef _DartClose = int Function(int);
 /// lock file with `O_CLOEXEC` drops the descriptor from each child's table at
 /// exec time; only the owning process can ever hold the lock.
 final class _PosixFileLock {
-  _PosixFileLock._(this._open, this._flock, this._close);
+  _PosixFileLock._(this._open, this._flock, this._close, this._errno);
 
   static _PosixFileLock? _resolved;
   static bool _resolutionAttempted = false;
@@ -156,6 +153,9 @@ final class _PosixFileLock {
         lib.lookupFunction<_NativeOpen, _DartOpen>('open'),
         lib.lookupFunction<_NativeFlock, _DartFlock>('flock'),
         lib.lookupFunction<_NativeClose, _DartClose>('close'),
+        lib.lookupFunction<_NativeErrno, _DartErrno>(
+          Platform.isMacOS ? '__error' : '__errno_location',
+        ),
       );
     } on ArgumentError {
       return null;
@@ -165,6 +165,7 @@ final class _PosixFileLock {
   final _DartOpen _open;
   final _DartFlock _flock;
   final _DartClose _close;
+  final _DartErrno _errno;
 
   static const int _oWronly = 0x0001;
   static const int _lockExclusiveNonBlocking = 0x02 | 0x04; // LOCK_EX|LOCK_NB
@@ -184,10 +185,18 @@ final class _PosixFileLock {
         _oWronly | _oCreat | _oCloexec,
         0x1A4, // 0644
       );
-      if (fd < 0) return null;
+      if (fd < 0) {
+        throw FileSystemException(
+          "Cannot open instance lock",
+          path,
+          OSError("open", _errno().value),
+        );
+      }
       if (_flock(fd, _lockExclusiveNonBlocking) != 0) {
+        final error = OSError("flock", _errno().value);
         _close(fd);
-        return null;
+        if (error.errorCode == (Platform.isMacOS ? 35 : 11)) return null;
+        throw FileSystemException("Cannot claim instance lock", path, error);
       }
       return fd;
     } finally {

@@ -76,7 +76,12 @@ void registerAgentUsageModelShareScenarios() {
     'usage names models formally and excludes the generic VS Code host',
     (tester) async {
       final controller = ClientController(agentService: UsageAgentService())
-        ..scannedTargets = testTargets(['code', 'codex', 'cursor', 'kimi-code'])
+        ..scannedTargets = testTargets([
+          'code',
+          'codex',
+          'claude-code',
+          'kimi-code',
+        ])
         ..agentUsageReport = formalNamingUsageReport();
       final monitoring = MonitoringBindingFixture(controller);
       addTearDown(() async {
@@ -108,7 +113,7 @@ void registerAgentUsageModelShareScenarios() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: tokenShare, matching: find.text('Cursor')),
+        find.descendant(of: tokenShare, matching: find.text('Claude Code')),
         findsOneWidget,
       );
       expect(

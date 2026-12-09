@@ -1,4 +1,5 @@
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:flutter/material.dart';
 
 import 'package:presentation_contract/presentation_contract.dart';
@@ -117,11 +118,9 @@ final class _StartupAutostartCardState extends State<StartupAutostartCard> {
               ],
               const SizedBox(height: LicoContentSpacing.item),
               _SectionLabel(label: strings.startupDesktopClientSection),
-              SwitchListTile.adaptive(
+              _RoundedSettingToggleRow(
                 key: const Key('startup-desktop-autostart'),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(strings.startupDesktopClientAutostart),
+                title: strings.startupDesktopClientAutostart,
                 value: projection.desktopEnabled,
                 onChanged: !enabled
                     ? null
@@ -135,15 +134,10 @@ final class _StartupAutostartCardState extends State<StartupAutostartCard> {
               ),
               Padding(
                 padding: const EdgeInsets.only(left: 12),
-                child: SwitchListTile.adaptive(
+                child: _RoundedSettingToggleRow(
                   key: const Key('startup-desktop-silent'),
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: Text(strings.startupSilentStart),
-                  subtitle: Text(
-                    strings.startupSilentStartHint,
-                    style: TextStyle(color: colors.textMuted, fontSize: 11),
-                  ),
+                  title: strings.startupSilentStart,
+                  subtitle: strings.startupSilentStartHint,
                   value: projection.desktopSilent,
                   onChanged: !enabled || !projection.desktopEnabled
                       ? null
@@ -158,15 +152,10 @@ final class _StartupAutostartCardState extends State<StartupAutostartCard> {
               ),
               const SizedBox(height: LicoContentSpacing.item),
               _SectionLabel(label: strings.startupBackgroundSection),
-              SwitchListTile.adaptive(
+              _RoundedSettingToggleRow(
                 key: const Key('startup-gateway-autostart'),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: const Text('LLM Gateway'),
-                subtitle: Text(
-                  strings.startupGatewayHint,
-                  style: TextStyle(color: colors.textMuted, fontSize: 11),
-                ),
+                title: 'LLM Gateway',
+                subtitle: strings.startupGatewayHint,
                 value: projection.gatewayEnabled,
                 onChanged: !enabled
                     ? null
@@ -177,15 +166,10 @@ final class _StartupAutostartCardState extends State<StartupAutostartCard> {
                         ),
                       ),
               ),
-              SwitchListTile.adaptive(
+              _RoundedSettingToggleRow(
                 key: const Key('startup-mcp-autostart'),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(strings.startupLocalMcpServices),
-                subtitle: Text(
-                  strings.startupLocalMcpHint,
-                  style: TextStyle(color: colors.textMuted, fontSize: 11),
-                ),
+                title: strings.startupLocalMcpServices,
+                subtitle: strings.startupLocalMcpHint,
                 value: projection.mcpEnabled,
                 onChanged: !enabled
                     ? null
@@ -203,6 +187,77 @@ final class _StartupAutostartCardState extends State<StartupAutostartCard> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One settings toggle row: title and optional subtitle on the left, a
+/// compact macOS-proportioned switch on the right, inside a rounded hover
+/// highlight that matches the card's own corner scale. Tapping anywhere on
+/// the row flips the switch, exactly like a system settings row.
+final class _RoundedSettingToggleRow extends StatelessWidget {
+  const _RoundedSettingToggleRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(LicoRadius.chip),
+        hoverColor: colors.text.withValues(alpha: 0.05),
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: onChanged == null
+                            ? colors.textMuted
+                            : colors.text,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: TextStyle(color: colors.textMuted, fontSize: 11),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Transform.scale(
+                scale: 0.78,
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  height: 24,
+                  child: Switch.adaptive(value: value, onChanged: onChanged),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -2,7 +2,7 @@ import 'package:licoup/src/frontend/l10n/lico_strings_base.dart';
 
 /// Interface strings of the Devices surface.
 extension LicoStringsDevices on LicoStrings {
-  String get devices => localized('devices', isChinese ? '设备' : 'Devices');
+  String get devices => localized('devices', isChinese ? '网络联机' : 'Network');
   String get devicesLegacyPairingNotice => localized(
     'devicesLegacyPairingNotice',
     isChinese

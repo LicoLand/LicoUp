@@ -152,22 +152,26 @@ final class StdioConversationNativePort
   Stream<Map<String, dynamic>> _stream(
     ConversationProtocolMethod method,
     Map<String, dynamic> params,
-  ) async* {
-    _requireDesktop();
-    try {
-      await for (final event in _transport.streamConversation({
-        ...params,
-        '_rpcOperation': method.wireName.substring(
-          'agent.conversation.'.length,
+  ) {
+    if (!_desktopRuntime) {
+      return Stream.error(
+        const NativeConversationException(
+          'local_conversation_runtime_unavailable',
         ),
-      })) {
-        yield event;
-      }
-    } on LicoClientRpcException catch (error) {
-      throw NativeConversationException(error.code);
-    } on Object {
-      throw const NativeConversationException('transport_failed');
+      );
     }
+    return _transport
+        .streamConversation({
+          ...params,
+          '_rpcOperation': method.wireName.substring(
+            'agent.conversation.'.length,
+          ),
+        })
+        .handleError((Object error) {
+          throw NativeConversationException(
+            error is LicoClientRpcException ? error.code : 'transport_failed',
+          );
+        });
   }
 
   void _requireDesktop() {

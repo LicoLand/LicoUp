@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:licoup/src/contracts/agent_hub.dart';
@@ -78,17 +79,32 @@ final class UnwiredAgentHubEngine implements AgentHubEnginePort {
 /// Consumes one native catalog snapshot for discovery facts. Does not scan
 /// per card in Dart. Confirmation tokens stay in this engine; argv is never
 /// copied into UI results.
+/// Reads the persisted catalog document, or null when none was stored.
+typedef AgentHubCatalogCacheRead = Future<Map<String, dynamic>?> Function();
+
+/// Writes one settled catalog document for a later cold open.
+typedef AgentHubCatalogCacheWrite =
+    Future<void> Function(Map<String, dynamic> raw);
+
 final class NativeAgentHubEngine implements AgentHubEnginePort {
-  NativeAgentHubEngine({required AgentHubNativeInvoke invoke})
-    : _invoke = invoke;
+  NativeAgentHubEngine({
+    required AgentHubNativeInvoke invoke,
+    AgentHubCatalogCacheRead? readCachedCatalog,
+    AgentHubCatalogCacheWrite? writeCachedCatalog,
+  }) : _invoke = invoke,
+       _readCachedCatalog = readCachedCatalog,
+       _writeCachedCatalog = writeCachedCatalog;
 
   final AgentHubNativeInvoke _invoke;
+  final AgentHubCatalogCacheRead? _readCachedCatalog;
+  final AgentHubCatalogCacheWrite? _writeCachedCatalog;
   final List<Map<String, dynamic>> _discovery = [];
   final Map<String, String> _confirmations = {};
   final Set<String> _confirmed = {};
   final Map<String, String> _plannedChannels = {};
   final Map<String, String> _plannedVersions = {};
   AgentHubCatalogSnapshot? _cachedCatalog;
+  bool _restoreAttempted = false;
 
   @override
   AgentHubCatalogSnapshot? get cachedCatalog => _cachedCatalog;
@@ -109,6 +125,9 @@ final class NativeAgentHubEngine implements AgentHubEnginePort {
       ]);
       final snapshot = _ingestCatalog(raw, merge: id.isNotEmpty);
       if (snapshot.ok) {
+        if (id.isEmpty && snapshot.recipes.isNotEmpty) {
+          unawaited(_persistCatalog(raw));
+        }
         return snapshot;
       }
       return _cachedOr(snapshot);
@@ -127,6 +146,41 @@ final class NativeAgentHubEngine implements AgentHubEnginePort {
       scanGeneration: cached.scanGeneration,
       ok: false,
     );
+  }
+
+  /// Restore the last settled catalog the previous session persisted, so a
+  /// cold open renders the cached cards before any live probe finishes. A
+  /// missing or unreadable cache is not an error: the first live scan simply
+  /// runs without one. Restoring never writes back to the store.
+  Future<AgentHubCatalogSnapshot?> restorePersistedCatalog() async {
+    final cached = _cachedCatalog;
+    if (cached != null) return cached;
+    if (_restoreAttempted) return null;
+    _restoreAttempted = true;
+    final read = _readCachedCatalog;
+    if (read == null) return null;
+    try {
+      final document = await read();
+      if (document == null || document['cards'] is! List) return null;
+      final snapshot = _ingestCatalog(document);
+      return snapshot.recipes.isEmpty ? null : snapshot;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Persist one settled full-catalog scan through the same invoke lane the
+  /// catalog itself arrives on. The cache is a convenience, never a
+  /// requirement: any write failure is silent and the next scan settles its
+  /// own copy.
+  Future<void> _persistCatalog(Map<String, dynamic> raw) async {
+    final write = _writeCachedCatalog;
+    if (write == null) return;
+    try {
+      await write(raw);
+    } on Object {
+      // Best-effort cache write; the next scan settles its own copy.
+    }
   }
 
   Map<String, dynamic> _livePayload() => <String, dynamic>{'liveLookup': true};
@@ -398,7 +452,7 @@ final class NativeAgentHubEngine implements AgentHubEnginePort {
       return const AgentHubCatalogSnapshot(recipes: [], ok: false);
     }
     final incoming = cards
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map(
           (card) =>
               AgentHubRecipe.fromNativeCard(Map<String, dynamic>.from(card)),
@@ -522,7 +576,7 @@ final class NativeAgentHubEngine implements AgentHubEnginePort {
       return const [];
     }
     return raw
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((event) => (event['phase'] as String? ?? '').trim())
         .where((phase) => phase.isNotEmpty)
         .toList();

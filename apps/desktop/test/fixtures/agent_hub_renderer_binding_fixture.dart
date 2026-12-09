@@ -32,7 +32,7 @@ final class AgentHubRendererBindingFixture {
   Future<void> _handleIntent(AgentHubIntent intent) async {
     switch (intent) {
       case RefreshAgentHub():
-        await _owner.refresh();
+        await _owner.refresh(force: true);
       case PlanAgentHubEntryInstall(
         :final entryId,
         :final channelId,

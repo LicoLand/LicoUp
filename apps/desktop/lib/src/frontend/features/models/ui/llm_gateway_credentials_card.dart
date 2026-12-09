@@ -1,3 +1,5 @@
+import 'package:licoup/src/application/features/models/controller/llm_provider_labels.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'dart:async';
@@ -12,6 +14,47 @@ import 'package:licoup/src/presentation/models/models_projection.dart';
 import 'package:licoup/src/presentation/presentation_semantics.dart';
 
 const _validityDayOptions = [7, 30, 60, 90, 180, 365];
+
+/// One uniformly-styled select row in the credential dialogs: a small muted
+/// caption above the shared Apple popup control.
+final class _CredentialSelectField<T> extends StatelessWidget {
+  const _CredentialSelectField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.menuMaxHeight = 320,
+  });
+
+  final String label;
+  final T? value;
+  final List<ApplePopupSelectOption<T>> options;
+  final ValueChanged<T> onChanged;
+  final double menuMaxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: TextStyle(fontSize: 12, color: colors.textMuted)),
+        const SizedBox(height: 4),
+        ApplePopupSelect<T>(
+          value: value,
+          isExpanded: true,
+          dense: true,
+          menuMaxHeight: menuMaxHeight,
+          options: options,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+}
+
 const _authorizeToggleWidth = 52.0;
 const _rowActionsWidth = 88.0;
 
@@ -536,11 +579,10 @@ final class _AuthorizeSwitch extends StatelessWidget {
   }
 }
 
-String _providerLabel(String provider) => switch (provider) {
-  'deepseek' => 'DeepSeek',
-  'kilo' => 'Kilo',
-  _ => 'Kimi',
-};
+String _providerLabel(String provider) {
+  final resolved = llmProviderDisplayName(provider);
+  return resolved.isEmpty ? provider : resolved;
+}
 
 final class _NewCredentialInput {
   _NewCredentialInput({
@@ -590,17 +632,42 @@ final class _NewCredentialDialogState extends State<_NewCredentialDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            DropdownButtonFormField<String>(
-              initialValue: _provider,
-              decoration: InputDecoration(
-                labelText: chinese ? '模型服务商' : 'Provider',
-              ),
-              items: const [
-                DropdownMenuItem(value: 'kimi', child: Text('Kimi')),
-                DropdownMenuItem(value: 'deepseek', child: Text('DeepSeek')),
-                DropdownMenuItem(value: 'kilo', child: Text('Kilo')),
+            _CredentialSelectField<String>(
+              label: chinese ? '模型服务商' : 'Provider',
+              value: _provider,
+              menuMaxHeight: 360,
+              options: [
+                ApplePopupSelectOption(value: 'kimi', label: 'Kimi'),
+                ApplePopupSelectOption(value: 'deepseek', label: 'DeepSeek'),
+                ApplePopupSelectOption(value: 'kilo', label: 'Kilo'),
+                ApplePopupSelectOption(value: 'openai', label: 'OpenAI'),
+                ApplePopupSelectOption(value: 'anthropic', label: 'Anthropic'),
+                ApplePopupSelectOption(value: 'google', label: 'Google Gemini'),
+                ApplePopupSelectOption(value: 'xai', label: 'xAI'),
+                ApplePopupSelectOption(value: 'mistral', label: 'Mistral'),
+                ApplePopupSelectOption(value: 'zai', label: 'Z.ai'),
+                ApplePopupSelectOption(value: 'qwen', label: 'Qwen'),
+                ApplePopupSelectOption(value: 'minimax', label: 'MiniMax'),
+                ApplePopupSelectOption(value: 'cohere', label: 'Cohere'),
+                ApplePopupSelectOption(value: 'stepfun', label: 'StepFun'),
+                ApplePopupSelectOption(value: 'xiaomi', label: 'Xiaomi MiMo'),
+                ApplePopupSelectOption(value: 'upstage', label: 'Upstage'),
+                ApplePopupSelectOption(
+                  value: 'perplexity',
+                  label: 'Perplexity',
+                ),
+                ApplePopupSelectOption(value: 'nova', label: 'Amazon Nova'),
+                ApplePopupSelectOption(value: 'baidu', label: 'Baidu ERNIE'),
+                ApplePopupSelectOption(
+                  value: 'volcengine',
+                  label: 'ByteDance Seed',
+                ),
+                ApplePopupSelectOption(
+                  value: 'tencent',
+                  label: 'Tencent Hunyuan',
+                ),
               ],
-              onChanged: (value) => _provider = value ?? 'kimi',
+              onChanged: (value) => setState(() => _provider = value),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -620,20 +687,19 @@ final class _NewCredentialDialogState extends State<_NewCredentialDialog> {
               decoration: const InputDecoration(labelText: 'API Key'),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
+            _CredentialSelectField<int>(
               key: const ValueKey<String>('new-key-validity'),
-              initialValue: _leaseDays,
-              decoration: InputDecoration(
-                labelText: chinese ? '存储有效期' : 'Storage period',
-              ),
-              items: [
+              label: chinese ? '存储有效期' : 'Storage period',
+              value: _leaseDays,
+              menuMaxHeight: 360,
+              options: [
                 for (final days in _validityDayOptions)
-                  DropdownMenuItem(
+                  ApplePopupSelectOption(
                     value: days,
-                    child: Text('$days ${chinese ? '天' : 'days'}'),
+                    label: '$days ${chinese ? '天' : 'days'}',
                   ),
               ],
-              onChanged: (value) => _leaseDays = value ?? 30,
+              onChanged: (value) => setState(() => _leaseDays = value),
             ),
           ],
         ),
@@ -720,30 +786,28 @@ final class _EditCredentialDialogState extends State<_EditCredentialDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<int?>(
+            _CredentialSelectField<int>(
               key: const ValueKey<String>('edit-key-extend'),
-              initialValue: _extendDays,
-              decoration: InputDecoration(
-                labelText: _hasExpiry
-                    ? (chinese ? '延长有效期' : 'Extend validity')
-                    : (chinese ? '设置有效期' : 'Set validity'),
-              ),
-              items: [
-                DropdownMenuItem(
-                  value: null,
-                  child: Text(chinese ? '不修改' : 'Keep unchanged'),
+              label: _hasExpiry
+                  ? (chinese ? '延长有效期' : 'Extend validity')
+                  : (chinese ? '设置有效期' : 'Set validity'),
+              value: _extendDays ?? -1,
+              menuMaxHeight: 360,
+              options: [
+                ApplePopupSelectOption(
+                  value: -1,
+                  label: chinese ? '不修改' : 'Keep unchanged',
                 ),
                 for (final days in _validityDayOptions)
-                  DropdownMenuItem(
+                  ApplePopupSelectOption(
                     value: days,
-                    child: Text(
-                      _hasExpiry
-                          ? '+$days ${chinese ? '天' : 'days'}'
-                          : '$days ${chinese ? '天' : 'days'}',
-                    ),
+                    label: _hasExpiry
+                        ? '+$days ${chinese ? '天' : 'days'}'
+                        : '$days ${chinese ? '天' : 'days'}',
                   ),
               ],
-              onChanged: (value) => _extendDays = value,
+              onChanged: (value) =>
+                  setState(() => _extendDays = value < 0 ? null : value),
             ),
           ],
         ),

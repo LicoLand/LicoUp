@@ -1,5 +1,3 @@
-import 'dart:async' show Zone;
-
 import 'package:licoup/src/contracts/conversation_profile.dart';
 import 'package:licoup/src/contracts/presentation/desktop_dock_layout.dart';
 import 'package:licoup/src/frontend/shared/dashboard_feature_order_store.dart';
@@ -48,11 +46,6 @@ final class PlatformDashboardFeatureOrderStoreAdapter
 /// Adapts the platform file-backed unread-cursor store onto the
 /// renderer-facing port and refreshes the last-known seed after every
 /// completed load or save.
-///
-/// The durable read and write run in the root zone: the sidebar fires them
-/// unawaited, so they must complete against the real event loop even when the
-/// caller's zone (a widget test's fake-async zone, for example) never drains
-/// another microtask.
 final class PlatformMessagingUnreadCursorStoreAdapter
     extends MessagingUnreadCursorStore {
   const PlatformMessagingUnreadCursorStoreAdapter([
@@ -63,7 +56,7 @@ final class PlatformMessagingUnreadCursorStoreAdapter
 
   @override
   Future<MessagingUnreadCursorSnapshot?> load(Object portableData) =>
-      Zone.root.run(() => _impl.load(portableData)).then((document) {
+      _impl.load(portableData).then((document) {
         if (document == null) {
           return null;
         }
@@ -75,20 +68,16 @@ final class PlatformMessagingUnreadCursorStoreAdapter
       });
 
   @override
-  Future<void> save(Object portableData, Map<String, int> cursors) =>
-      // The whole chain stays inside the root zone: a fake-async caller's
-      // await may never resume, so the stale-write verdict must be decided
-      // where the durable write actually runs.
-      Zone.root.run(() async {
-        try {
-          MessagingUnreadCursorStore.lastKnownCursors = await _impl.save(
-            portableData,
-            cursors,
-          );
-        } catch (error) {
-          if (!_isStaleWriteAfterClose(error)) rethrow;
-        }
-      });
+  Future<void> save(Object portableData, Map<String, int> cursors) async {
+    try {
+      MessagingUnreadCursorStore.lastKnownCursors = await _impl.save(
+        portableData,
+        cursors,
+      );
+    } catch (error) {
+      if (!_isStaleWriteAfterClose(error)) rethrow;
+    }
+  }
 }
 
 /// The shared late-write verdict for fire-and-forget stores: a save still in
@@ -102,11 +91,6 @@ bool _isStaleWriteAfterClose(Object error) =>
 /// Adapts the platform file-backed self-mascot identity store onto the
 /// renderer-facing port and refreshes the last-known id after every
 /// completed load or save.
-///
-/// The durable read and write run in the root zone: hydration and the
-/// persist-on-change listener fire unawaited, so they must complete against
-/// the real event loop even when the caller's zone (a widget test's
-/// fake-async zone, for example) never drains another microtask.
 final class PlatformSelfMascotStoreAdapter extends SelfMascotStore {
   const PlatformSelfMascotStoreAdapter([
     this._impl = const PlatformSelfMascotIdentityStore(),
@@ -116,7 +100,7 @@ final class PlatformSelfMascotStoreAdapter extends SelfMascotStore {
 
   @override
   Future<String?> load(Object portableData) =>
-      Zone.root.run(() => _impl.load(portableData)).then((id) {
+      _impl.load(portableData).then((id) {
         if (id != null) {
           SelfMascotStore.lastKnownId = id;
         }
@@ -124,24 +108,17 @@ final class PlatformSelfMascotStoreAdapter extends SelfMascotStore {
       });
 
   @override
-  Future<void> save(Object portableData, String mascotId) => Zone.root.run(
-    () async {
-      try {
-        SelfMascotStore.lastKnownId = await _impl.save(portableData, mascotId);
-      } catch (error) {
-        if (!_isStaleWriteAfterClose(error)) rethrow;
-      }
-    },
-  );
+  Future<void> save(Object portableData, String mascotId) async {
+    try {
+      SelfMascotStore.lastKnownId = await _impl.save(portableData, mascotId);
+    } catch (error) {
+      if (!_isStaleWriteAfterClose(error)) rethrow;
+    }
+  }
 }
 
 /// Adapts the platform file-backed conversation-profile store onto the
 /// renderer-facing port.
-///
-/// The durable read and write run in the root zone: hydration and the
-/// persist-on-change listener fire unawaited, so they must complete against
-/// the real event loop even when the caller's zone never drains another
-/// microtask.
 final class PlatformConversationProfileStoreAdapter
     extends ConversationProfileStore {
   const PlatformConversationProfileStoreAdapter([
@@ -152,17 +129,19 @@ final class PlatformConversationProfileStoreAdapter
 
   @override
   Future<List<ConversationProfile>> load(Object portableData) =>
-      Zone.root.run(() => _impl.load(portableData));
+      _impl.load(portableData);
 
   @override
-  Future<void> save(Object portableData, List<ConversationProfile> profiles) =>
-      Zone.root.run(() async {
-        try {
-          await _impl.save(portableData, profiles);
-        } catch (error) {
-          if (!_isStaleWriteAfterClose(error)) rethrow;
-        }
-      });
+  Future<void> save(
+    Object portableData,
+    List<ConversationProfile> profiles,
+  ) async {
+    try {
+      await _impl.save(portableData, profiles);
+    } catch (error) {
+      if (!_isStaleWriteAfterClose(error)) rethrow;
+    }
+  }
 }
 
 /// Adapts the platform file-backed dock layout store onto the

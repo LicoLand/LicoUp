@@ -1,3 +1,5 @@
+import 'package:licoup/src/frontend/shared/ui/lico_quarter_ring_spinner.dart';
+
 import 'pane_test_harness.dart';
 
 void main() {
@@ -31,6 +33,6 @@ void main() {
 
     expect(newConversationCount, 1);
     expect(archiveCount, 0);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LicoQuarterRingSpinner), findsOneWidget);
   });
 }

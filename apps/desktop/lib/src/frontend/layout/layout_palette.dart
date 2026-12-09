@@ -148,8 +148,16 @@ final class LayoutPalette {
 /// the result on-theme.
 Color licoDeepViolet(Color accent, {required double lightness}) {
   final hsl = HSLColor.fromColor(accent);
-  final saturation = (hsl.saturation * 2.4 + 0.18).clamp(0.0, 1.0);
-  return hsl.withSaturation(saturation).withLightness(lightness).toColor();
+  // Shift blue-indigo lavender accents (~252 deg) gently toward true royal
+  // amethyst purple (~266 deg) with controlled saturation so user bubbles
+  // read as cohesive rich purple rather than neon electric blue.
+  final hue = (hsl.hue >= 230 && hsl.hue < 264) ? 266.0 : hsl.hue;
+  final saturation = (hsl.saturation * 0.65 + 0.28).clamp(0.45, 0.62);
+  return hsl
+      .withHue(hue)
+      .withSaturation(saturation)
+      .withLightness(lightness)
+      .toColor();
 }
 
 final class LayoutPaletteScope extends InheritedWidget {

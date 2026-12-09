@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('usage formatters cover bounded numeric presentation', () {
-    expect(formatAgentUsageNumber(0), '-');
+    expect(formatAgentUsageNumber(0), '0');
     expect(formatAgentUsageNumber(1250), '1.3K');
     expect(formatAgentUsageNumber(2300000), '2.3M');
     expect(formatAgentUsageNumber(942000000), '942M');

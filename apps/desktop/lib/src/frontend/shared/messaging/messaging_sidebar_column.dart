@@ -7,6 +7,7 @@ import 'package:licoup/src/contracts/presentation/layout_state_namespace.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/frontend/layout/layout_scope.dart';
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
+import 'package:licoup/src/frontend/shared/messaging/messaging_traffic_light_anchor.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 
 /// Shell-owned sidebar width. Stays mounted across destination switches so
@@ -131,12 +132,18 @@ final class MessagingSidebarColumn extends StatelessWidget {
     required this.detail,
     this.sidebarCollapsed = false,
     this.presentation,
+    this.sidebarOnRight = false,
   });
 
   final Widget sidebar;
   final Widget detail;
   final bool sidebarCollapsed;
   final LayoutAgentsPresentation? presentation;
+
+  /// When true the sidebar pins to the window's trailing edge: the detail
+  /// leads, the resize handle overlays the detail's trailing edge, and the
+  /// drag delta inverts so geometry math stays leading-edge oriented.
+  final bool sidebarOnRight;
 
   @override
   Widget build(BuildContext context) {
@@ -182,30 +189,90 @@ final class MessagingSidebarColumn extends StatelessWidget {
               maxSidebarWidth,
             )
             .toDouble();
-        return Row(
-          key: const Key('messaging-sidebar-split'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!sidebarCollapsed)
-              resolvedPresentation.frameSidebar(
-                context,
+        final cardInset = resolvedPresentation.sidebarOuterHorizontalExtent;
+        final isCardSplit = cardInset > 0;
+        return MessagingSidebarSideScope(
+          onRight: sidebarOnRight,
+          child: Builder(
+            builder: (scopedContext) {
+              final sidebarCard = resolvedPresentation.frameSidebar(
+                scopedContext,
                 key: const Key('messaging-sidebar-column-card'),
                 child: SizedBox(
                   key: const Key('messaging-sidebar-column'),
                   width: width,
-                  child: sidebar,
+                  // A right-pinned sidebar never hosts the native traffic lights:
+                  // they stay at the window's top-left, anchored inside the
+                  // left-most card.
+                  child: sidebarOnRight
+                      ? MessagingTrafficLightSuppression(
+                          reservedExtent: 0,
+                          child: sidebar,
+                        )
+                      : sidebar,
                 ),
-              ),
-            Expanded(
-              child: _MessagingSidebarResizeHandle(
-                width: MessagingDesktopMetrics.conversationListDividerWidth,
-                enabled: !sidebarCollapsed,
-                onDragDelta: (delta) =>
-                    geometry?.onResize(delta, maxSidebarWidth, width),
-                child: detail,
-              ),
-            ),
-          ],
+              );
+              final detailWithLights = sidebarOnRight
+                  ? Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        MessagingTrafficLightLeadingClearance(child: detail),
+                        Positioned(
+                          top: cardInset,
+                          left: cardInset,
+                          child: const MessagingTrafficLightAnchor(),
+                        ),
+                      ],
+                    )
+                  : detail;
+              final detailSlab = Expanded(
+                child: isCardSplit
+                    ? detailWithLights
+                    : _MessagingSidebarResizeHandle(
+                        width: MessagingDesktopMetrics
+                            .conversationListDividerWidth,
+                        enabled: !sidebarCollapsed,
+                        trailingEdge: sidebarOnRight,
+                        onDragDelta: (delta) => geometry?.onResize(
+                          sidebarOnRight ? -delta : delta,
+                          maxSidebarWidth,
+                          width,
+                        ),
+                        child: detailWithLights,
+                      ),
+              );
+              final gapHandle = isCardSplit && !sidebarCollapsed
+                  ? MouseRegion(
+                      cursor: SystemMouseCursors.resizeLeftRight,
+                      child: GestureDetector(
+                        key: const Key('messaging-sidebar-resize-handle'),
+                        behavior: HitTestBehavior.opaque,
+                        onHorizontalDragUpdate: (details) => geometry?.onResize(
+                          sidebarOnRight ? -details.delta.dx : details.delta.dx,
+                          maxSidebarWidth,
+                          width,
+                        ),
+                        child: SizedBox(width: cardInset),
+                      ),
+                    )
+                  : null;
+              return Row(
+                key: const Key('messaging-sidebar-split'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (sidebarOnRight) ...[
+                    detailSlab,
+                    ?gapHandle,
+                    if (!sidebarCollapsed) sidebarCard,
+                  ] else ...[
+                    if (!sidebarCollapsed) sidebarCard,
+                    ?gapHandle,
+                    detailSlab,
+                  ],
+                ],
+              );
+            },
+          ),
         );
       },
     );
@@ -218,9 +285,11 @@ final class _MessagingSidebarResizeHandle extends StatelessWidget {
     required this.enabled,
     required this.onDragDelta,
     required this.child,
+    this.trailingEdge = false,
   });
 
   final double width;
+  final bool trailingEdge;
 
   final bool enabled;
   final ValueChanged<double>? onDragDelta;
@@ -235,7 +304,8 @@ final class _MessagingSidebarResizeHandle extends StatelessWidget {
       children: [
         child,
         Positioned(
-          left: 0,
+          left: trailingEdge ? null : 0,
+          right: trailingEdge ? 0 : null,
           top: 0,
           bottom: 0,
           child: MouseRegion(
@@ -252,4 +322,23 @@ final class _MessagingSidebarResizeHandle extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Exposes the column's sidebar placement to presentation frame builders so
+/// floating-card padding can mirror to the window edge the sidebar pins to.
+final class MessagingSidebarSideScope extends InheritedWidget {
+  const MessagingSidebarSideScope({
+    super.key,
+    required this.onRight,
+    required super.child,
+  });
+
+  final bool onRight;
+
+  static MessagingSidebarSideScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MessagingSidebarSideScope>();
+
+  @override
+  bool updateShouldNotify(MessagingSidebarSideScope oldWidget) =>
+      oldWidget.onRight != onRight;
 }

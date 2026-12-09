@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/features/agents/ui/conversation_execution_entry.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_composer.dart';
@@ -275,6 +276,7 @@ class _AgentConversationActivePaneState
                     state.workingDirectory.trim().isNotEmpty) ||
                 state.modelOptions.isNotEmpty ||
                 state.reasoningEffortOptions.isNotEmpty ||
+                state.permissionModeOptions.isNotEmpty ||
                 licoProfileCapsule != null)) ||
         state.composerFlywheel != null;
     // Bottom edge of the header overlay in transcript coordinates: the
@@ -388,6 +390,11 @@ class _AgentConversationActivePaneState
                     selectedReasoningEffort: state.selectedReasoningEffort,
                     defaultReasoningEffort: state.defaultReasoningEffort,
                     onReasoningEffortChanged: actions.onReasoningEffortChanged,
+                    permissionModeOptions: state.permissionModeOptions,
+                    selectedPermissionMode: state.selectedPermissionMode,
+                    onPermissionModeChanged: actions.onPermissionModeChanged,
+                    fusionLeadModels: state.target.fusionLeadModels,
+                    fusionSidekickModels: state.target.fusionSidekickModels,
                     licoProfileCapsule: licoProfileCapsule,
                     assistantCapsule: state.composerAssistantCapsule,
                     flywheel: state.composerFlywheel,
@@ -431,6 +438,11 @@ class _AgentConversationActivePaneState
                 selectedReasoningEffort: state.selectedReasoningEffort,
                 defaultReasoningEffort: state.defaultReasoningEffort,
                 onReasoningEffortChanged: actions.onReasoningEffortChanged,
+                permissionModeOptions: state.permissionModeOptions,
+                selectedPermissionMode: state.selectedPermissionMode,
+                onPermissionModeChanged: actions.onPermissionModeChanged,
+                fusionLeadModels: state.target.fusionLeadModels,
+                fusionSidekickModels: state.target.fusionSidekickModels,
                 licoProfileCapsule: licoProfileCapsule,
                 assistantCapsule: state.composerAssistantCapsule,
                 flywheel: state.composerFlywheel,
@@ -532,6 +544,11 @@ class _AgentConversationActivePaneState
               selectedReasoningEffort: state.selectedReasoningEffort,
               defaultReasoningEffort: state.defaultReasoningEffort,
               onReasoningEffortChanged: actions.onReasoningEffortChanged,
+              permissionModeOptions: state.permissionModeOptions,
+              selectedPermissionMode: state.selectedPermissionMode,
+              onPermissionModeChanged: actions.onPermissionModeChanged,
+              fusionLeadModels: state.target.fusionLeadModels,
+              fusionSidekickModels: state.target.fusionSidekickModels,
               licoProfileCapsule: licoProfileCapsule,
               assistantCapsule: state.composerAssistantCapsule,
               flywheel: state.composerFlywheel,
@@ -984,13 +1001,10 @@ class _ConversationSendResolvingRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(
-              strokeWidth: 1.8,
-              color: colors.textMuted,
-            ),
+          LicoLoadingIndicator(
+            size: 12,
+            strokeWidth: 1.8,
+            color: colors.textMuted,
           ),
           const SizedBox(width: 7),
           Expanded(

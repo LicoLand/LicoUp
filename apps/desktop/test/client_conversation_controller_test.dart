@@ -1012,7 +1012,7 @@ final class _ConversationRunner implements ClientConversationNativePort {
       for (var index = 0; index < members.length; index += 1) {
         final member = Map<String, dynamic>.from(members[index] as Map);
         final principal = Map<String, dynamic>.from(
-          (member['principal'] ?? const {}) as Map,
+          (member['principal'] ?? const <String, Object?>{}) as Map,
         );
         addedMemberships.add(
           _membership(

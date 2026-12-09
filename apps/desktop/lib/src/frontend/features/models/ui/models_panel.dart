@@ -99,6 +99,7 @@ final class ModelsPanel extends StatelessWidget {
                 phase: projection.phase,
                 notice: projection.notice,
                 intents: binding.intents,
+                hasCredentials: projection.credentials.isNotEmpty,
                 belowDivider: LlmGatewayCredentialsCard(
                   credentials: projection.credentials,
                   migrationPending: projection.credentialMigrationPending,

@@ -145,7 +145,7 @@ void main() {
           content: const FixtureDestinationContent(),
           focusCoordinator: LayoutFocusCoordinator(),
           primaryFocusTarget: 'primary-landmark',
-          loadingBuilder: (_) => const SizedBox(),
+
           palette: fixtureLayoutPalette,
           chrome: chrome,
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/contracts/target_candidate.dart';
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -56,15 +57,17 @@ String messagingAgentBubbleGlowKey(TargetCandidate? candidate) {
   if (candidate == null) {
     return '';
   }
-  final target = candidate.target.trim().toLowerCase();
-  if (_agentBubbleGlowColors.containsKey(target) ||
-      _agentBubbleGlowRainbowKeys.contains(target)) {
-    return target;
-  }
-  final id = candidate.id.trim().toLowerCase();
-  if (_agentBubbleGlowColors.containsKey(id) ||
-      _agentBubbleGlowRainbowKeys.contains(id)) {
-    return id;
+  for (final key in [
+    canonicalAgentBrandKey(candidate.target),
+    canonicalAgentBrandKey(candidate.id),
+    candidate.target.trim().toLowerCase(),
+    candidate.id.trim().toLowerCase(),
+  ]) {
+    if (key != null &&
+        (_agentBubbleGlowColors.containsKey(key) ||
+            _agentBubbleGlowRainbowKeys.contains(key))) {
+      return key;
+    }
   }
   return '';
 }

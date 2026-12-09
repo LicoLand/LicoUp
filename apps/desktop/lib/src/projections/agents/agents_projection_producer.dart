@@ -244,7 +244,7 @@ final class AgentsProjectionProducer
       allowedOperations: inspection.allowedOperations,
       assignments: [
         for (final slot in inspection.slots)
-          for (final binding in inspection.bindings[slot.id] ?? const [])
+          for (final binding in inspection.bindings[slot.id] ?? const <Never>[])
             AcativaAssignmentProjection(
               slotId: binding.slotId,
               ordinal: binding.ordinal,

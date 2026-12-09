@@ -15,29 +15,15 @@ final class ShellInteractionWorkload {
   /// Registered interactions in declaration order.
   final List<ShellInteractionWorkloadEntry> interactions;
 
-  /// Reads the registered definition from the repository root that owns the
-  /// running test, walking up from the current directory.
+  /// Reads the budget fixture owned by these Flutter widget tests.
   factory ShellInteractionWorkload.load() {
-    var directory = Directory.current;
-    while (true) {
-      final file = File(
-        '${directory.path}/tools/development/performance/'
-        'shell-interaction-workloads.json',
-      );
-      if (file.existsSync()) {
-        return ShellInteractionWorkload.parse(
-          jsonDecode(file.readAsStringSync()) as Map<String, dynamic>,
-        );
-      }
-      final parent = directory.parent;
-      if (parent.path == directory.path) {
-        throw StateError(
-          'Run from the repository: the registered shell interactions workload '
-          'was not found.',
-        );
-      }
-      directory = parent;
-    }
+    final file = File(
+      'test/presentation/shell_performance_seams/support/'
+      'shell-interaction-workloads.json',
+    );
+    return ShellInteractionWorkload.parse(
+      jsonDecode(file.readAsStringSync()) as Map<String, dynamic>,
+    );
   }
 
   factory ShellInteractionWorkload.parse(Map<String, dynamic> json) {

@@ -9,6 +9,7 @@ final class DailyConversationAgentAssignment {
     this.reasoningEffort = '',
     this.permissionMode = '',
     this.fast = false,
+    this.label = '',
   });
 
   final String id;
@@ -17,6 +18,11 @@ final class DailyConversationAgentAssignment {
   final String reasoningEffort;
   final String permissionMode;
   final bool fast;
+
+  /// User-chosen capsule name; empty falls back to the composed
+  /// `Agent · Model · Effort` label. Renderer-local: the CLI binding schema
+  /// has no label key, so the value lives in the assignment state only.
+  final String label;
 
   bool get configured => agentId.trim().isNotEmpty;
 
@@ -27,6 +33,7 @@ final class DailyConversationAgentAssignment {
     String? reasoningEffort,
     String? permissionMode,
     bool? fast,
+    String? label,
   }) => DailyConversationAgentAssignment(
     id: id ?? this.id,
     agentId: agentId ?? this.agentId,
@@ -34,6 +41,7 @@ final class DailyConversationAgentAssignment {
     reasoningEffort: reasoningEffort ?? this.reasoningEffort,
     permissionMode: permissionMode ?? this.permissionMode,
     fast: fast ?? this.fast,
+    label: label ?? this.label,
   );
 }
 
@@ -257,7 +265,7 @@ String agentOrchestrationDefaultReasoningEffortForModel(
 
 List<Map<String, dynamic>> _modelEntries(Map<String, dynamic> catalog) =>
     switch (catalog['models']) {
-      final Iterable values => [
+      final Iterable<dynamic> values => [
         for (final value in values)
           if (value is Map) Map<String, dynamic>.from(value),
       ],

@@ -422,5 +422,8 @@ List<String> _strings(Object? value) => value is List
     : const <String>[];
 
 List<Map<String, dynamic>> _maps(Object? value) => value is List
-    ? value.whereType<Map>().map(Map<String, dynamic>.from).toList()
+    ? value
+          .whereType<Map<dynamic, dynamic>>()
+          .map(Map<String, dynamic>.from)
+          .toList()
     : const <Map<String, dynamic>>[];

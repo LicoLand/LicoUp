@@ -86,7 +86,7 @@ final class AgentHubFeatureComposition {
     final owner = _controller.agentHubCatalogController;
     switch (intent) {
       case RefreshAgentHub():
-        await owner.refresh();
+        await owner.refresh(force: true);
       case PlanAgentHubEntryInstall(
         :final entryId,
         :final channelId,

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_conversation_overlay_glass.dart';
@@ -22,18 +24,23 @@ Future<void> showMessagingMemberProfile({
   required BuildContext context,
   required Rect anchorRect,
   required Widget card,
+  double sideGap = 10.0,
 }) {
-  return Navigator.of(
-    context,
-    rootNavigator: false,
-  ).push<void>(_MemberProfileRoute(anchorRect: anchorRect, card: card));
+  return Navigator.of(context, rootNavigator: false).push<void>(
+    _MemberProfileRoute(anchorRect: anchorRect, card: card, sideGap: sideGap),
+  );
 }
 
 final class _MemberProfileRoute extends PopupRoute<void> {
-  _MemberProfileRoute({required this.anchorRect, required this.card});
+  _MemberProfileRoute({
+    required this.anchorRect,
+    required this.card,
+    required this.sideGap,
+  });
 
   final Rect anchorRect;
   final Widget card;
+  final double sideGap;
 
   @override
   String? get barrierLabel =>
@@ -59,6 +66,7 @@ final class _MemberProfileRoute extends PopupRoute<void> {
       anchorRect: anchorRect,
       padding: media.padding,
       screenSize: media.size,
+      sideGap: sideGap,
     );
     return CustomSingleChildLayout(
       delegate: delegate,
@@ -85,11 +93,13 @@ final class _MemberProfileLayout extends SingleChildLayoutDelegate {
     required this.anchorRect,
     required this.padding,
     required this.screenSize,
+    this.sideGap = 10.0,
   });
 
   final Rect anchorRect;
   final EdgeInsets padding;
   final Size screenSize;
+  final double sideGap;
 
   /// Pop-in transform origin for [Transform.scale], set during layout.
   Alignment alignment = Alignment.centerRight;
@@ -104,34 +114,33 @@ final class _MemberProfileLayout extends SingleChildLayoutDelegate {
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
-    const pad = 10.0;
     const margin = 6.0;
     final minX = padding.left + margin;
     final maxX = screenSize.width - padding.right - margin;
     final minY = padding.top + margin;
     final maxY = screenSize.height - padding.bottom - margin;
-    final centeredY = anchorRect.center.dy - childSize.height / 2;
+    // Side candidates align the card's top edge flush with the avatar's top
+    // edge instead of centering on it, so a rail avatar near the window top
+    // never pushes the card up across the traffic lights.
     final candidates = <(Offset, Alignment)>[
-      (Offset(anchorRect.right + pad, centeredY), Alignment.centerLeft),
+      (Offset(anchorRect.right + sideGap, anchorRect.top), Alignment.topLeft),
       (
-        Offset(anchorRect.left - childSize.width - pad, centeredY),
-        Alignment.centerRight,
+        Offset(anchorRect.left - childSize.width - sideGap, anchorRect.top),
+        Alignment.topRight,
       ),
       (
-        Offset(anchorRect.left, anchorRect.top - childSize.height - pad),
+        Offset(anchorRect.left, anchorRect.top - childSize.height - sideGap),
         Alignment.bottomLeft,
       ),
-      (Offset(anchorRect.left, anchorRect.bottom + pad), Alignment.topLeft),
+      (Offset(anchorRect.left, anchorRect.bottom + sideGap), Alignment.topLeft),
     ];
     var (offset, origin) = candidates.last;
-    for (final candidate in candidates) {
+    for (final (index, candidate) in candidates.indexed) {
       final (x, y) = (candidate.$1.dx, candidate.$1.dy);
       // Side candidates hug the anchor's right or left edge even when the
-      // centered card would overflow vertically — the clamped Y keeps the
-      // card beside the avatar like the demo's anchored popover.
-      final isSide =
-          candidate.$2 == Alignment.centerLeft ||
-          candidate.$2 == Alignment.centerRight;
+      // card would overflow vertically — the clamped Y keeps the card beside
+      // the avatar like the demo's anchored popover.
+      final isSide = index < 2;
       final effectiveY = isSide
           ? y.clamp(minY, (maxY - childSize.height).clamp(minY, maxY))
           : y;
@@ -207,46 +216,27 @@ final class MessagingMemberProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final textTheme = Theme.of(context).textTheme;
-    final bodyChildren = <Widget>[
-      Row(
-        children: [
-          Flexible(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                color: colors.text,
-              ),
+    final nameRow = Row(
+      children: [
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleLarge?.copyWith(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: colors.text,
             ),
           ),
-          if (tag != null) ...[
-            const SizedBox(width: 8),
-            _MemberProfileTag(label: tag!, assistant: assistantTag),
-          ],
+        ),
+        if (tag != null) ...[
+          const SizedBox(width: 8),
+          _MemberProfileTag(label: tag!, assistant: assistantTag),
         ],
-      ),
-      if (sub != null) ...[
-        const SizedBox(height: 2),
-        Text(
-          sub!,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: textTheme.bodySmall?.copyWith(
-            fontSize: 12,
-            color: colors.textMuted,
-          ),
-        ),
       ],
-      if (statusLabel != null) ...[
-        const SizedBox(height: 9),
-        LicoProfileStatusPill(
-          label: statusLabel!,
-          dotColor: statusDot ?? colors.success,
-        ),
-      ],
+    );
+    final bodyChildren = <Widget>[
       if (description != null && description!.isNotEmpty) ...[
         const SizedBox(height: 10),
         Text(
@@ -302,6 +292,55 @@ final class MessagingMemberProfileCard extends StatelessWidget {
         ),
       ],
     ];
+    final headerRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: continuousHairlineDecoration(
+            borderRadius: BorderRadius.circular(LicoRadius.floating),
+            stroke: colors.line,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(LicoRadius.floating),
+            child: avatar,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              nameRow,
+              if (sub != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  sub!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    fontSize: 12,
+                    color: colors.textMuted,
+                  ),
+                ),
+              ],
+              if (statusLabel != null) ...[
+                const SizedBox(height: 6),
+                LicoProfileStatusPill(
+                  label: statusLabel!,
+                  dotColor: statusDot ?? colors.success,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+    // The header owns the name, sub and status pill; the scrollable body
+    // keeps the remaining sections in their original order.
+    final detailChildren = bodyChildren;
     return MessagingConversationOverlayGlass(
       borderRadius: BorderRadius.circular(20),
       readabilityVeil: true,
@@ -311,25 +350,14 @@ final class MessagingMemberProfileCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: 112,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: 76,
-                    child: LicoProfileCover(),
-                  ),
-                  Positioned(
-                    top: 40,
-                    left: 18,
-                    child: LicoProfileAvatarRing(child: avatar),
-                  ),
-                ],
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+              child: headerRow,
+            ),
+            Divider(
+              height: 1,
+              thickness: 0.5,
+              color: colors.line.withValues(alpha: 0.35),
             ),
             Flexible(
               child: SingleChildScrollView(
@@ -337,7 +365,7 @@ final class MessagingMemberProfileCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
-                  children: bodyChildren,
+                  children: detailChildren,
                 ),
               ),
             ),
@@ -396,7 +424,7 @@ MessagingMemberProfileCard messagingAgentProfileCard({
   final config = _pathTail(target.configPath ?? '');
   return MessagingMemberProfileCard(
     key: Key('member-profile-card-${target.target}'),
-    avatar: MessagingAgentAvatar(target: target, size: 72, iconSize: 44),
+    avatar: MessagingAgentAvatar(target: target, size: 56, iconSize: 32),
     name: name,
     tag: tag,
     assistantTag: assistantTag,
@@ -574,7 +602,7 @@ final class _MessagingSelfProfileCardState
     final strings = LicoStrings.of(context);
     return MessagingMemberProfileCard(
       key: const Key('member-profile-card-self'),
-      avatar: MessagingSelfAvatar(size: 72, mascotId: widget.mascotId),
+      avatar: MessagingSelfAvatar(size: 56, mascotId: widget.mascotId),
       name: widget.displayName,
       statusLabel: strings.memberStatusOnline,
       statusDot: colors.success,
@@ -585,10 +613,8 @@ final class _MessagingSelfProfileCardState
             )
           : null,
       infoRows: [
-        (Icons.monitor_outlined, strings.memberProfileDevice),
-        (Icons.verified_user_outlined, strings.memberProfileIdentity),
+        (Icons.monitor_outlined, strings.memberProfileDevice(_deviceHost())),
       ],
-      note: strings.memberProfileSelfNote,
       actions: [
         if (widget.onMascotChanged != null)
           (
@@ -607,5 +633,17 @@ final class _MessagingSelfProfileCardState
           ),
       ],
     );
+  }
+}
+
+String _deviceHost() {
+  try {
+    final host = Platform.localHostname.trim();
+    if (host.isEmpty) {
+      return 'macOS';
+    }
+    return host.endsWith('.local') ? host.substring(0, host.length - 6) : host;
+  } catch (_) {
+    return 'macOS';
   }
 }

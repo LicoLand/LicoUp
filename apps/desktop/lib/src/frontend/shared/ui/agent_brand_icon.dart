@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import 'package:licoup/src/presentation/agents/agent_product_identity.dart';
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
@@ -25,6 +25,8 @@ const _agentIconAssets = <String, String>{
   'pi': 'assets/agent-icons/pi.svg',
   'grok': 'assets/agent-icons/grok.svg',
   'command-code': 'assets/agent-icons/command-code.svg',
+  'devin': 'assets/agent-icons/devin.svg',
+  'factory': 'assets/agent-icons/factory.svg',
 };
 
 const _agentIconDarkAssets = <String, String>{
@@ -53,9 +55,11 @@ class AgentBrandIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final brightness = Theme.of(context).brightness;
-    final key = _agentIconAssets.containsKey(target.target)
-        ? target.target
-        : (_agentIconAssets.containsKey(target.id) ? target.id : null);
+    final key =
+        canonicalAgentBrandKey(target.target) ??
+        canonicalAgentBrandKey(target.id) ??
+        (_agentIconAssets.containsKey(target.target) ? target.target : null) ??
+        (_agentIconAssets.containsKey(target.id) ? target.id : null);
     final asset = key == null
         ? null
         : (brightness == Brightness.dark
@@ -87,7 +91,7 @@ class AgentBrandIcon extends StatelessWidget {
                     agentProductDisplayName(target.target) ?? target.label,
                 // The GitHub Copilot mark ships monochrome currentColor so it
                 // recolors with the theme; other marks keep brand colors.
-                theme: key == 'copilot'
+                theme: key == 'copilot' || key == 'devin' || key == 'factory'
                     ? SvgTheme(currentColor: colors.text)
                     : null,
               )

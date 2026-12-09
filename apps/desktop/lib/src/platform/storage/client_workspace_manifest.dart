@@ -51,16 +51,6 @@ class ClientWorkspaceManifest {
     );
   }
 
-  ClientWorkspaceManifest touch({DateTime? timestamp}) {
-    return ClientWorkspaceManifest(
-      schemaVersion: schemaVersion,
-      appId: appId,
-      workspaceId: workspaceId,
-      createdAt: createdAt,
-      updatedAt: (timestamp ?? DateTime.now()).toUtc().toIso8601String(),
-    );
-  }
-
   Map<String, dynamic> toJson() {
     return {
       'schemaVersion': schemaVersion,
@@ -91,9 +81,7 @@ class ClientWorkspaceManifestStore {
       if (!_isCompatible(manifest)) {
         throw StateError('client_workspace_manifest_incompatible');
       }
-      final touched = manifest.touch(timestamp: _clock());
-      await _writeJsonAtomically(file, touched.toJson());
-      return touched;
+      return manifest;
     }
 
     final now = _clock().toUtc();
@@ -147,8 +135,14 @@ class ClientWorkspaceManifestStore {
           '.${p.basename(file.path)}.$pid.${_clock().toUtc().microsecondsSinceEpoch}.tmp',
         ),
       );
-      await temp.writeAsString(contents, flush: true);
-      await temp.rename(file.path);
+      try {
+        await temp.writeAsString(contents, flush: true);
+        await temp.rename(file.path);
+      } finally {
+        if (await temp.exists()) {
+          await temp.delete();
+        }
+      }
     } finally {
       try {
         await lockHandle.unlock();

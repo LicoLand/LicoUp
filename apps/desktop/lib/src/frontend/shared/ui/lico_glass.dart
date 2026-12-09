@@ -58,6 +58,7 @@ class LicoGlass extends StatefulWidget {
     this.pressed = false,
     this.chroma = false,
     this.focused = false,
+    this.allowBackdropOverAmbient = false,
     this.focusColor,
     this.focusWidth = 2,
   });
@@ -75,6 +76,11 @@ class LicoGlass extends StatefulWidget {
   final bool pressed;
   final bool chroma;
   final bool focused;
+
+  /// Small interactive popovers (model pickers, placement menus) keep their
+  /// frosted read even over an animated ambient ground: they are compact,
+  /// short-lived, and modal in practice, so the blur cost is negligible.
+  final bool allowBackdropOverAmbient;
   final Color? focusColor;
   final double focusWidth;
 
@@ -202,7 +208,9 @@ class _LicoGlassState extends State<LicoGlass> with TickerProviderStateMixin {
     // re-grounds the wash on the smoke base instead of lifting its alpha
     // (a lifted white wash reads as a grey slab).
     final ambientAnimates =
-        LicoWindowGroundScope.animatesAmbientOf(context) && !highContrast;
+        LicoWindowGroundScope.animatesAmbientOf(context) &&
+        !highContrast &&
+        !widget.allowBackdropOverAmbient;
     final fill = ambientAnimates
         ? Color.alphaBlend(
             widget.fill,

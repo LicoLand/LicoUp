@@ -50,40 +50,45 @@ mixin ClientLifecycleFacade
   @override
   Future<void> loadConversationSessions(String agentId);
 
-  final Set<String> _unavailableFeatureDomains = {};
-
   String portableDataPath = '';
   String portableDataSource = '';
   String portableDataPreviousRootPath = '';
   bool portableDataPreviousRootAvailable = false;
   Future<void> initialize() => initializeWithOptions();
 
-  Future<void> initializeWithOptions({bool runBackgroundSteps = true}) =>
-      lifecycleController.initialize(
-        sequentialSteps: _clientSequentialSteps,
-        backgroundSteps: _clientBackgroundSteps,
-        runBackgroundSteps: runBackgroundSteps,
-        finalStep: ClientBootstrapStep(
-          id: 'client_finalize',
-          action: _finalizeClientInitialization,
+  Future<void> initializeWithOptions({
+    bool runBackgroundSteps = true,
+    void Function()? startPanelHydration,
+  }) {
+    if (lastError.startsWith('client_initialize_failed:')) lastError = '';
+    return lifecycleController.initialize(
+      sequentialSteps: _clientSequentialSteps(startPanelHydration),
+      backgroundSteps: _clientBackgroundSteps,
+      runBackgroundSteps: runBackgroundSteps,
+      finalStep: ClientBootstrapStep(
+        id: 'client_finalize',
+        action: () => _finalizeClientInitialization(
+          awaitEntry: startPanelHydration == null,
         ),
-      );
+      ),
+    );
+  }
 
-  List<ClientBootstrapStep> get _clientSequentialSteps => [
+  List<ClientBootstrapStep> _clientSequentialSteps(
+    void Function()? startPanels,
+  ) => [
     ClientBootstrapStep(
       id: 'client_storage_root',
       action: _resolveClientStorageRoot,
     ),
-    ClientBootstrapStep(
-      id: 'client_state_migration',
-      action: _admitClientStateMigration,
-    ),
-    // Local is the highest-priority startup data target. Native state
-    // admission is its only prerequisite; target-cache hydration can itself
-    // start Agent history/model reads, so it must follow Local's first page.
+    // Local is the highest-priority startup data target; target-cache
+    // hydration can itself start Agent history/model reads, so it must
+    // follow Local's first page.
     ClientBootstrapStep(
       id: 'client_local_conversation',
-      action: _initializeLocalConversation,
+      action: startPanels == null
+          ? _initializeLocalConversation
+          : () async => startPanels(),
     ),
     ClientBootstrapStep(id: 'client_storage', action: _initializeClientStorage),
     ClientBootstrapStep(
@@ -99,10 +104,7 @@ mixin ClientLifecycleFacade
     ClientBootstrapStep(
       id: 'client_target_order',
       requiredForStartup: false,
-      action: () => _loadOptionalFeature(
-        'agent-tab-order',
-        targetController.loadTabOrder,
-      ),
+      action: targetController.loadTabOrder,
     ),
     ClientBootstrapStep(
       id: 'client_target_cache',
@@ -116,12 +118,13 @@ mixin ClientLifecycleFacade
     ClientBootstrapStep(
       id: 'client_skill_preferences',
       requiredForStartup: false,
-      action: () => _loadOptionalFeature(
-        'skill-hub-preferences',
-        _initializeClientSkillPreferences,
-      ),
+      action: _initializeClientSkillPreferences,
     ),
-    ClientBootstrapStep(id: 'client_catalog', action: _initializeClientCatalog),
+    if (startPanels == null)
+      ClientBootstrapStep(
+        id: 'client_catalog',
+        action: _initializeClientCatalog,
+      ),
   ];
 
   List<ClientBootstrapStep> get _clientBackgroundSteps =>
@@ -129,12 +132,12 @@ mixin ClientLifecycleFacade
       ? const []
       : [
           ClientBootstrapStep(
-            id: 'conversation_snapshot_root',
-            action: refreshConversationSnapshotRoot,
+            id: 'previous_root_status',
+            action: _loadPreviousRootStatus,
           ),
           ClientBootstrapStep(
-            id: 'opencode_serve',
-            action: ensureOpencodeServeSilently,
+            id: 'conversation_snapshot_root',
+            action: refreshConversationSnapshotRoot,
           ),
           ClientBootstrapStep(
             id: 'client_update_check',
@@ -156,6 +159,9 @@ mixin ClientLifecycleFacade
     final dataDir = await portableData.dataDirectory();
     portableDataPath = dataDir.path;
     portableDataSource = selection.source.name;
+  }
+
+  Future<void> _loadPreviousRootStatus() async {
     try {
       final status = await agentService.dataHomeStatus();
       portableDataPreviousRootPath = status['previousRootPath'] is String
@@ -168,32 +174,14 @@ mixin ClientLifecycleFacade
       portableDataPreviousRootPath = '';
       portableDataPreviousRootAvailable = false;
     }
-  }
-
-  /// The admission error itself is the diagnostic evidence: the coordinator
-  /// bounds the user-facing report to the stable step id, while the original
-  /// error reaches only the sanitized local diagnostic channel.
-  Future<void> _admitClientStateMigration() async {
-    final admission = await agentService.admitClientStateMigration(
-      portableDataPath,
-    );
-    _unavailableFeatureDomains
-      ..clear()
-      ..addAll(
-        (admission['unavailableFeatureDomainIds'] as List? ?? const [])
-            .whereType<String>(),
-      );
+    if (!lifecycleProjection.disposed) notifyClientStateChanged();
   }
 
   Future<void> _initializeClientStorage() async {
     await portableData.loadWorkspaceManifest();
     replaceConversationToolAllowlists(const {});
-    if (!_unavailableFeatureDomains.contains('agent-tool-allowlist')) {
-      await loadConversationToolAllowlists();
-    }
-    if (!_unavailableFeatureDomains.contains('current-view')) {
-      await loadCurrentViewRestore();
-    }
+    await loadConversationToolAllowlists();
+    await loadCurrentViewRestore();
     // Unsent composer text is the user's own typing, so it is restored with
     // the other presentation state rather than after it. The owning store
     // decides admission; an unreadable document never blocks startup.
@@ -205,26 +193,26 @@ mixin ClientLifecycleFacade
     // Installed language resources render the interface strings. A first launch
     // has none, and the compiled baseline renders instead.
     await loadInstalledLocaleResources();
-    await layoutManager.initialize(
-      loadStoredState: !_unavailableFeatureDomains.contains(
-        'appearance-presentation',
-      ),
-    );
-  }
-
-  Future<void> _loadOptionalFeature(
-    String domain,
-    Future<void> Function() load,
-  ) async {
-    if (_unavailableFeatureDomains.contains(domain)) {
-      throw StateError('client_optional_state_unavailable');
-    }
-    await load();
+    await layoutManager.initialize(loadStoredState: true);
   }
 
   Future<void> _initializeLocalConversation() async {
     if (mobileClientRuntimePlatform || lifecycleProjection.disposed) return;
     await clientConversationController.initialize();
+  }
+
+  Future<void> hydrateConversationPanel() async {
+    await _initializeLocalConversation();
+    if (clientConversationController.failureCode.isNotEmpty) {
+      throw StateError('conversation_list_unavailable');
+    }
+  }
+
+  Future<void> hydrateCatalogPanel() async {
+    await _initializeClientCatalog();
+    if (catalogConvergenceController.phase == CatalogConvergencePhase.failed) {
+      throw StateError('catalog_status_unavailable');
+    }
   }
 
   Future<void> _initializeClientPreferences() async {
@@ -274,19 +262,16 @@ mixin ClientLifecycleFacade
     } catch (_) {}
   }
 
-  Future<void> _finalizeClientInitialization() async {
+  Future<void> _finalizeClientInitialization({required bool awaitEntry}) async {
     if (lifecycleProjection.disposed) return;
     if (!mobileClientRuntimePlatform) {
-      // The restored destination keeps the historical readiness contract: its
-      // entry Hook lane is warm before initialization settles, while grouped
-      // siblings finish quietly in the background.
-      interfaceEntryHookController.requestEntry(currentSection);
-      await interfaceEntryHookController.awaitEntry(currentSection);
-      if (lifecycleProjection.disposed) return;
-      final agentId = selectedConversationAgentId.trim();
-      if (agentId.isNotEmpty) {
-        unawaited(loadConversationSessions(agentId));
+      final entry = _hydrateRestoredDestination();
+      if (awaitEntry) {
+        await entry;
+      } else {
+        unawaited(entry);
       }
+      if (lifecycleProjection.disposed) return;
     }
     if (lastError.isEmpty) {
       setLocalizedStatusMessage(
@@ -303,5 +288,13 @@ mixin ClientLifecycleFacade
       statusCaption = 'Ready';
     }
     notifyClientStateChanged();
+  }
+
+  Future<void> _hydrateRestoredDestination() async {
+    interfaceEntryHookController.requestEntry(currentSection);
+    await interfaceEntryHookController.awaitEntry(currentSection);
+    if (lifecycleProjection.disposed) return;
+    final agentId = selectedConversationAgentId.trim();
+    if (agentId.isNotEmpty) await loadConversationSessions(agentId);
   }
 }

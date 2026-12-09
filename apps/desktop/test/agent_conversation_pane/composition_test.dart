@@ -1,4 +1,5 @@
 import 'package:licoup/src/frontend/shared/ui/composer_activity_border.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_quarter_ring_spinner.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/messaging/conversation_motion/conversation_particle_field.dart';
 import 'dart:io' show Platform;
@@ -444,7 +445,7 @@ void main() {
       find.byKey(const Key('conversation-send-unavailable-action')),
       findsNothing,
     );
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LicoQuarterRingSpinner), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -808,9 +809,9 @@ void main() {
 
     await tester.tap(find.byKey(const Key('conversation-model-button')));
     await tester.pumpAndSettle();
-    await tapRuntimeSelectorRow(
-      tester,
-      const Key('conversation-runtime-model-row'),
+    expect(
+      find.byKey(const Key('conversation-runtime-model-list')),
+      findsOneWidget,
     );
     expect(find.text('gpt-5.5'), findsOneWidget);
     expect(tester.takeException(), isNull);

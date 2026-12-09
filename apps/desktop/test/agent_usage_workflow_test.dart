@@ -48,7 +48,7 @@ void main() {
       'tokenSourceMode': AgentUsageReport.currentTokenSourceMode,
       'generatedAt': '2026-08-09T00:00:00Z',
       'summary': const {'totalTokens': 7},
-      'agents': const [],
+      'agents': const <Map<String, Object?>>[],
     });
     expect(oldReport.workflows, isEmpty);
   });

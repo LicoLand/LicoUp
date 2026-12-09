@@ -24,6 +24,32 @@ final class SelectAcativaDefinition extends AgentsIntent {
   final String revision;
 }
 
+final class RenameAcativaRoleSlot extends AgentsIntent {
+  const RenameAcativaRoleSlot(
+    this.revision,
+    this.slotId,
+    this.title, {
+    super.trace,
+  });
+
+  final String revision;
+  final String slotId;
+  final String title;
+}
+
+final class DeleteAcativaRoleSlot extends AgentsIntent {
+  const DeleteAcativaRoleSlot(this.revision, this.slotId, {super.trace});
+
+  final String revision;
+  final String slotId;
+}
+
+final class DeleteAcativaDefinition extends AgentsIntent {
+  const DeleteAcativaDefinition(this.revision, {super.trace});
+
+  final String revision;
+}
+
 final class SaveAcativaActorBindings extends AgentsIntent {
   SaveAcativaActorBindings({
     required Iterable<AcativaAssignmentIntent> assignments,

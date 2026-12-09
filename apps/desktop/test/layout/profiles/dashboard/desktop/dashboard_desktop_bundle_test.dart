@@ -54,7 +54,7 @@ void main() {
   test('state namespaces are profile-qualified and business-scoped', () {
     final namespaces = dashboardDesktopBundle.stateNamespaces;
 
-    expect(namespaces, hasLength(6));
+    expect(namespaces, hasLength(7));
     expect(namespaces.map((value) => value.destination).toSet(), {
       ClientSection.agents,
       ClientSection.settings,
@@ -72,6 +72,7 @@ void main() {
       {
         LayoutStateChannels.agentsHistory.id,
         LayoutStateChannels.agentsSidebar.id,
+        LayoutStateChannels.agentsSidebarSide.id,
       },
     );
     expect(

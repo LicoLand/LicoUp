@@ -12,16 +12,14 @@ import 'package:licoup/src/presentation/plugin_management/plugin_management_inte
 import 'package:licoup/src/presentation/plugin_management/plugin_management_projection.dart';
 import 'package:licoup/src/presentation/skill_hub/skill_hub_projection.dart';
 import 'package:licoup/src/presentation/presentation_semantics.dart';
-import 'fixtures/plugin_management_presentation_fixture.dart';
 import 'fixtures/skill_hub_binding_fixture.dart';
-import 'fixtures/skill_hub_presentation_fixture.dart';
 
 import 'package:licoup/src/application/features/agent_hub/agent_hub_engine.dart';
 import 'package:licoup/src/application/features/agent_hub/agent_hub_catalog_controller.dart';
 import 'package:licoup/src/contracts/agent_hub.dart';
 import 'package:licoup/src/frontend/features/agent_hub/ui/agent_hub_detail_tabs.dart';
-import 'package:licoup/src/frontend/features/skill_hub/ui/skill_hub_panel.dart';
 import 'package:licoup/src/presentation/skill_hub/skill_hub_intent.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_title_bar.dart';
@@ -196,7 +194,7 @@ void main() {
     expect(find.byKey(const Key('agent-hub-refresh')), findsOneWidget);
     expect(find.byKey(const Key('agent-hub-search')), findsNothing);
     expect(find.byKey(const Key('agent-hub-back')), findsNothing);
-    expect(find.text('Agent Hub'), findsOneWidget);
+    expect(find.text('Agent Hub'), findsNothing);
     expect(find.byType(LicoPaneTitleBar), findsOneWidget);
     for (final id in _ids) {
       expect(find.byKey(Key('agent-hub-card-$id')), findsOneWidget);
@@ -585,7 +583,7 @@ void main() {
     expect(find.byKey(const Key('agent-hub-detail-codex')), findsOneWidget);
     expect(find.byKey(const Key('agent-hub-card-codex')), findsNothing);
     expect(find.byKey(const Key('agent-hub-back')), findsOneWidget);
-    expect(find.text('Agent Hub'), findsOneWidget);
+    expect(find.text('Agent Hub'), findsNothing);
     expect(find.text('Codex'), findsWidgets);
     expect(find.byKey(const Key('agent-hub-adaptation-codex')), findsNothing);
     expect(find.text('Official description'), findsNothing);
@@ -603,13 +601,13 @@ void main() {
     expect(find.byKey(const Key('agent-hub-detail-codex')), findsNothing);
     expect(find.byKey(const Key('agent-hub-card-codex')), findsOneWidget);
     expect(find.byKey(const Key('agent-hub-back')), findsNothing);
-    expect(find.text('Agent Hub'), findsOneWidget);
+    expect(find.text('Agent Hub'), findsNothing);
     expect(find.text('Uninstall'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'detail title bar refresh follows its active resource and retains page state',
+    'detail refresh revalidates the hub, plugins and skills together',
     (tester) async {
       final engine = _FakeHubEngine();
       final skillFixture = SkillHubBindingFixture(skills: const []);
@@ -624,17 +622,9 @@ void main() {
       final pluginSource = _MutableProjection(
         pluginProjection(PresentationPhase.ready),
       );
-      final pluginPresentation = PluginManagementPresentationFixture(
-        projection: pluginProjection(PresentationPhase.ready),
-      );
-      final skillPresentation = SkillHubPresentationFixture(
-        projection: skillFixture.binding.projection.current,
-      );
       addTearDown(skillFixture.dispose);
       addTearDown(pluginEffects.dispose);
       addTearDown(pluginSource.close);
-      addTearDown(pluginPresentation.dispose);
-      addTearDown(skillPresentation.dispose);
       final plugins = PluginManagementBinding(
         projection: pluginSource,
         intents: SemanticIntentChannel<PluginManagementIntent>(
@@ -644,13 +634,7 @@ void main() {
       );
       await _pumpHub(
         tester,
-        _harness(
-          engine,
-          plugins: plugins,
-          skills: skillFixture.binding,
-          pluginPresentation: pluginPresentation,
-          skillPresentation: skillPresentation,
-        ),
+        _harness(engine, plugins: plugins, skills: skillFixture.binding),
       );
       await _openDetail(tester, 'codex');
       pluginIntents.clear();
@@ -659,73 +643,38 @@ void main() {
           engine.catalogRecipeIds.where((id) => id.isEmpty).length;
       final beforeRefresh = rootRequests();
       final refresh = find.byKey(const Key('agent-hub-refresh'));
-      final selector = find.byType(AgentHubDetailTabs);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('agent-hub-top-bar')),
-          matching: selector,
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.getRect(selector).right,
-        closeTo(tester.getRect(refresh).left - 8, 0.1),
-      );
-      expect(
-        tester.getRect(selector).center.dy,
-        closeTo(tester.getRect(refresh).center.dy, 0.1),
-      );
-      expect(find.byKey(const Key('adapter-plugin-refresh')), findsNothing);
-      expect(find.byKey(const Key('skill-hub-refresh')), findsNothing);
-      final retainedSkillPage = tester.state(find.byType(SkillHubPanel));
+      // The single-page detail has no segmented selector: the back button
+      // and the one refresh button are the whole header chrome.
+      expect(find.byType(AgentHubDetailTabs), findsNothing);
+      expect(find.byKey(const Key('agent-hub-detail-tab-1')), findsNothing);
+      expect(refresh, findsOneWidget);
+      expect(find.byKey(const Key('agent-hub-back')), findsOneWidget);
 
       await tester.tap(refresh);
       await tester.pump();
       await tester.pump();
+      // One refresh revalidates every section rendered on the page at once.
       expect(rootRequests(), beforeRefresh + 1);
-      expect(pluginIntents, isEmpty);
-      expect(skillFixture.receivedIntents, isEmpty);
-
-      await tester.tap(find.byKey(const Key('agent-hub-detail-tab-1')));
-      await tester.pump();
-      await tester.tap(refresh);
-      await tester.pump();
       expect(pluginIntents.whereType<RefreshPlugins>(), hasLength(1));
-      expect(skillFixture.receivedIntents, isEmpty);
-      expect(rootRequests(), beforeRefresh + 1);
-      pluginSource.replace(pluginProjection(PresentationPhase.loading));
-      pluginPresentation.publishProjection(
-        pluginProjection(PresentationPhase.loading),
-      );
-      await tester.pump();
-      expect(tester.widget<LicoPaneRefreshButton>(refresh).refreshing, isTrue);
-      expect(tester.widget<LicoPaneRefreshButton>(refresh).onPressed, isNull);
-
-      await tester.tap(find.byKey(const Key('agent-hub-detail-tab-2')));
-      await tester.pump();
-      expect(tester.widget<LicoPaneRefreshButton>(refresh).refreshing, isFalse);
-      await tester.tap(refresh);
-      await tester.pump();
       expect(
         skillFixture.receivedIntents.whereType<RefreshSkillHub>(),
         hasLength(1),
       );
-      expect(pluginIntents.whereType<RefreshPlugins>(), hasLength(1));
-      expect(rootRequests(), beforeRefresh + 1);
-      expect(tester.state(find.byType(SkillHubPanel)), same(retainedSkillPage));
+
+      pluginSource.replace(pluginProjection(PresentationPhase.loading));
+      await tester.pump();
+      // The plugin shelf renders its own inline loading, never hiding the
+      // rest of the page behind a spinner.
+      expect(find.byKey(const Key('agent-hub-detail-codex')), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'narrow large-text detail keeps its selector next to refresh and supports skills without plugins',
+    'narrow large-text detail renders the single page without overflow',
     (tester) async {
       final skillFixture = SkillHubBindingFixture(skills: const []);
-      final skillPresentation = SkillHubPresentationFixture(
-        projection: skillFixture.binding.projection.current,
-      );
       addTearDown(skillFixture.dispose);
-      addTearDown(skillPresentation.dispose);
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await _pumpHub(
@@ -733,7 +682,6 @@ void main() {
         _harness(
           _FakeHubEngine(),
           skills: skillFixture.binding,
-          skillPresentation: skillPresentation,
           locale: const Locale('zh'),
           presetId: 'lico-taro-waffle',
         ),
@@ -741,21 +689,14 @@ void main() {
       await _openDetail(tester, 'codex');
       await tester.binding.setSurfaceSize(const Size(360, 640));
       await tester.pump();
-      final header = tester.widget<LicoPaneTitleBar>(
-        find.byKey(const Key('agent-hub-top-bar')),
-      );
-      expect(header.actionsOnSeparateLine, isTrue);
-      final selector = tester.getRect(find.byType(AgentHubDetailTabs));
-      final refresh = tester.getRect(
-        find.byKey(const Key('agent-hub-refresh')),
-      );
-      expect(selector.right, closeTo(refresh.left - 8, 0.1));
-      expect(selector.center.dy, closeTo(refresh.center.dy, 0.1));
-      expect(find.text('概览'), findsOneWidget);
-      expect(find.text('技能'), findsOneWidget);
-      skillFixture.receivedIntents.clear();
-      await tester.tap(find.byKey(const Key('agent-hub-detail-tab-1')));
       await tester.pump();
+      // No segmented selector at any width: the page scrolls vertically.
+      expect(find.byType(AgentHubDetailTabs), findsNothing);
+      expect(find.text('概览'), findsNothing);
+      expect(find.byKey(const Key('agent-hub-detail-codex')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      skillFixture.receivedIntents.clear();
       await tester.tap(find.byKey(const Key('agent-hub-refresh')));
       await tester.pump();
       expect(
@@ -801,43 +742,28 @@ void main() {
       intents: SemanticIntentChannel<PluginManagementIntent>((_) {}),
       effects: effects,
     );
-    final pluginPresentation = PluginManagementPresentationFixture(
-      projection: PluginManagementProjection(
-        plugins: const [],
-        workflows: const [],
-        phase: PresentationPhase.loading,
-      ),
-    );
-    final skillPresentation = SkillHubPresentationFixture(
-      projection: skillFixture.binding.projection.current,
-    );
-    addTearDown(pluginPresentation.dispose);
-    addTearDown(skillPresentation.dispose);
     await _pumpHub(
       tester,
       _harness(
         _FakeHubEngine(),
         plugins: plugins,
         skills: skillFixture.binding,
-        pluginPresentation: pluginPresentation,
-        skillPresentation: skillPresentation,
       ),
     );
     await _openDetail(tester, 'codex');
-    await tester.tap(find.byKey(const Key('agent-hub-detail-tab-1')));
-    // Region sources install asynchronously; the second pump delivers the
-    // initial frame.
     await tester.pump();
     await tester.pump();
-    expect(find.byKey(const Key('adapter-plugin-loading')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('agent-hub-detail-tab-2')));
-    await tester.pump();
-    await tester.pump();
-    expect(find.byKey(const Key('skill-card-codex-review')), findsOneWidget);
-    expect(find.byKey(const Key('skill-card-cursor-review')), findsNothing);
-    await tester.tap(find.byKey(const Key('skill-card-codex-review')));
-    await tester.pump();
-    expect(find.byKey(const Key('skill-detail-dialog')), findsOneWidget);
+    // The plugin shelf loads inline while the skill shelf already renders
+    // the skills linked to this agent — no tab switching, no buried pages.
+    expect(find.text('No plugins available for this agent'), findsNothing);
+    expect(
+      find.byKey(const Key('agent-hub-skill-card-codex-review')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const Key('agent-hub-skill-card-cursor-review')),
+      findsNothing,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -985,18 +911,15 @@ void main() {
     expect(find.byKey(const Key('agent-hub-top-bar')), findsOneWidget);
     expect(find.byKey(const Key('agent-hub-refresh')), findsOneWidget);
     expect(find.byKey(const Key('agent-hub-search')), findsNothing);
-    expect(find.text('智能体中心'), findsOneWidget);
+    expect(find.text('智能体中心'), findsNothing);
     final topBar = tester.getRect(find.byKey(const Key('agent-hub-top-bar')));
     final refresh = tester.getRect(find.byKey(const Key('agent-hub-refresh')));
-    final title = tester.getRect(find.text('智能体中心'));
     expect(refresh.top, greaterThanOrEqualTo(topBar.top));
     expect(refresh.bottom, lessThanOrEqualTo(topBar.bottom));
-    expect((title.center.dy - refresh.center.dy).abs(), lessThan(1));
     expect(
       refresh.right,
       closeTo(topBar.right - LicoContentSpacing.paneInset, 1),
     );
-    expect(refresh.left, greaterThan(title.right));
     engine.catalogRecipeIds.clear();
     engine.liveRootRequests = 0;
     await tester.tap(find.byKey(const Key('agent-hub-refresh')));
@@ -1337,24 +1260,13 @@ void main() {
       );
       expect(
         tester
-            .widget<InkWell>(find.byKey(const Key('agent-hub-uninstall-codex')))
-            .onTap,
+            .widget<TextButton>(
+              find.byKey(const Key('agent-hub-uninstall-codex')),
+            )
+            .onPressed,
         isNotNull,
       );
-      expect(
-        tester
-            .widget<InkWell>(find.byKey(const Key('agent-hub-uninstall-codex')))
-            .borderRadius,
-        const BorderRadius.all(Radius.circular(999)),
-      );
       expect(find.byKey(const Key('agent-hub-channel-codex')), findsNothing);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('agent-hub-uninstall-codex')),
-          matching: find.byIcon(Icons.delete_outline),
-        ),
-        findsOneWidget,
-      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -1506,10 +1418,15 @@ void main() {
 
       await _openDetail(tester, 'codex');
       expect(find.text('0.42.1'), findsOneWidget);
+      // The update action only renders when the native inventory reports an
+      // update — an up-to-date install shows no disabled update button.
+      expect(find.byKey(const Key('agent-hub-update-codex')), findsNothing);
       expect(
         tester
-            .widget<InkWell>(find.byKey(const Key('agent-hub-uninstall-codex')))
-            .onTap,
+            .widget<TextButton>(
+              find.byKey(const Key('agent-hub-uninstall-codex')),
+            )
+            .onPressed,
         isNotNull,
       );
       expect(tester.takeException(), isNull);
@@ -1636,10 +1553,10 @@ void main() {
     expect(find.text('Command to run'), findsOneWidget);
     expect(find.text('https://example.com/codex'), findsOneWidget);
     expect(find.text('brew install --cask codex'), findsOneWidget);
-    final versionField = tester.widget<DropdownButtonFormField<String>>(
+    final versionField = tester.widget<ApplePopupSelect<String>>(
       find.byKey(const Key('agent-hub-install-version')),
     );
-    expect(versionField.initialValue, 'latest');
+    expect(versionField.value, 'latest');
     await tester.tap(find.byKey(const Key('agent-hub-install-start')));
     await tester.pump();
     // No second confirmation: the same dialog morphs into its progress state.

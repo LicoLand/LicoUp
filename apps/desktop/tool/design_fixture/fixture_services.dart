@@ -121,28 +121,27 @@ final class _FixtureCommandExecutor implements NativeCommandExecutor {
       _denySpawn('licoup ${arguments.join(' ')}');
 }
 
-/// Deny-all persistent transport: `rpc stdio`/`rpc conversation-host`
+/// Deny-all persistent transport: `serve --stdio`
 /// sessions are how the real native core gets started.
 final class _FixtureRpcTransport implements NativeStdioRpcTransport {
   const _FixtureRpcTransport();
 
   @override
   Future<Map<String, dynamic>> execute(List<String> arguments) =>
-      _denySpawn('licoup rpc stdio ${arguments.join(' ')}');
+      _denySpawn('licoup serve --stdio (cli.execute)');
 
   @override
   Future<Map<String, dynamic>> executeStructured(
     String method,
     Map<String, dynamic> params,
-  ) => _denySpawn('licoup rpc stdio ($method)');
+  ) => _denySpawn('licoup serve --stdio ($method)');
 
   @override
   Stream<Map<String, dynamic>> streamConversation(
     Map<String, dynamic> request,
   ) => Stream.error(
     StateError(
-      'design fixture must not spawn processes: licoup rpc '
-      'conversation-host',
+      'design fixture must not spawn processes: licoup serve --stdio',
     ),
   );
 

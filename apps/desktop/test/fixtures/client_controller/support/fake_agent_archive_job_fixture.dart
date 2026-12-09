@@ -101,13 +101,13 @@ Map<String, dynamic> buildFakeArchiveJob(
                 ? '${context.archiveDestinationPath}/collection.json'
                 : context.archiveCollectionPath,
           }
-        : {},
+        : <String, Object?>{},
     'validationResult': status == 'completed'
         ? {
             'ok': true,
             'validation': {'healthStatus': 'ok', 'errorCount': 0},
           }
-        : {},
+        : <String, Object?>{},
     'workflow': {
       'status': status,
       'currentPhase': status,

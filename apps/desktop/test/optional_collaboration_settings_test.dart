@@ -320,10 +320,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('assembled-awaiting-deployment'), findsOneWidget);
-      expect(
-        find.text('digest-bound-licoup-server-runner-v1'),
-        findsOneWidget,
-      );
+      expect(find.text('digest-bound-licoup-server-runner-v1'), findsOneWidget);
       final start = find.byKey(
         Key('collaboration-local-server-start-$_deploymentId'),
       );

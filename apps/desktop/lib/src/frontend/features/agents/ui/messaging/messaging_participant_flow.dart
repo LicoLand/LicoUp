@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_timeline.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_truncation_notice.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_message_blocks.dart';
@@ -512,13 +513,44 @@ class _MessagingParticipantFlowState extends State<MessagingParticipantFlow> {
     _syncAtLatest();
   }
 
-  TargetCandidate? _participantTarget(String participantAgentId) {
+  TargetCandidate? _participantTarget(
+    String participantAgentId, {
+    String participantLabel = '',
+  }) {
     final normalized = participantAgentId.trim();
     if (normalized.isEmpty) return null;
     for (final candidate in widget.participantTargets) {
       if (candidate.target == normalized) return candidate;
     }
-    return null;
+    for (final candidate in widget.participantTargets) {
+      if (candidate.id == normalized) return candidate;
+    }
+    final brand = canonicalAgentBrandKey(normalized);
+    if (brand != null) {
+      for (final candidate in widget.participantTargets) {
+        if (canonicalAgentBrandKey(candidate.target) == brand ||
+            canonicalAgentBrandKey(candidate.id) == brand) {
+          return candidate;
+        }
+      }
+    }
+    // An unmatched participant (custom, retired, or unscanned agent) must
+    // never fall back to the conversation's primary target: downstream
+    // widgets substitute `participantTarget ?? target`, which would steal an
+    // unrelated agent's brand icon for this participant.
+    return TargetCandidate(
+      id: normalized,
+      target: normalized,
+      label: participantLabel.trim().isNotEmpty
+          ? participantLabel.trim()
+          : agentProductLabel(normalized),
+      kind: 'conversation-member',
+      status: TargetCandidateStatus.synthesizedMembership,
+      configured: false,
+      confidence: 1,
+      adapterStatus: 'runtime-unavailable',
+      scanSource: 'canonical-conversation',
+    );
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
@@ -714,7 +746,10 @@ class _MessagingParticipantFlowState extends State<MessagingParticipantFlow> {
             authorIsUser: authorIsUser,
             participantLabel: participantLabel,
             participantRole: participantRole,
-            participantTarget: _participantTarget(participantAgentId),
+            participantTarget: _participantTarget(
+              participantAgentId,
+              participantLabel: participantLabel,
+            ),
             assistantActive: widget.assistantActive,
             motionAvatar: messages.any(
               (message) => message.id == widget.motionAvatarMessageId,
@@ -741,7 +776,10 @@ class _MessagingParticipantFlowState extends State<MessagingParticipantFlow> {
         child: ConversationFailureNotice(
           message: item.message,
           target:
-              _participantTarget(item.message.participantAgentId) ??
+              _participantTarget(
+                item.message.participantAgentId,
+                participantLabel: item.message.participantLabel,
+              ) ??
               widget.target,
         ),
       ),

@@ -234,7 +234,7 @@ void main() {
               content: const FixtureDestinationContent(),
               focusCoordinator: LayoutFocusCoordinator(),
               primaryFocusTarget: 'primary-landmark',
-              loadingBuilder: (_) => const SizedBox(key: Key('loading')),
+
               palette: fixtureLayoutPalette,
               chrome: const FixtureLayoutChromePort(),
             ),
@@ -297,7 +297,7 @@ void main() {
           content: const FixtureDestinationContent(),
           focusCoordinator: LayoutFocusCoordinator(),
           primaryFocusTarget: 'primary-landmark',
-          loadingBuilder: (_) => const SizedBox(),
+
           palette: fixtureLayoutPalette,
           chrome: const FixtureLayoutChromePort(),
         ),
@@ -353,7 +353,7 @@ void main() {
           content: _PaletteRecordingContent((value) => observed = value),
           focusCoordinator: LayoutFocusCoordinator(),
           primaryFocusTarget: 'primary-landmark',
-          loadingBuilder: (_) => const SizedBox(),
+
           palette: fixtureLayoutPalette,
           chrome: const FixtureLayoutChromePort(),
         ),
@@ -401,7 +401,7 @@ void main() {
             content: const FixtureDestinationContent(),
             focusCoordinator: LayoutFocusCoordinator(),
             primaryFocusTarget: 'primary-landmark',
-            loadingBuilder: (_) => const SizedBox(key: Key('loading')),
+
             palette: fixtureLayoutPalette,
             chrome: const FixtureLayoutChromePort(),
           ),
@@ -410,7 +410,10 @@ void main() {
     );
 
     expect(selectionValue.value.viewport, LayoutViewportClass.medium);
-    expect(find.byKey(const Key('loading')), findsOneWidget);
+    expect(
+      find.byKey(const Key('layout-host-dashboard/desktop/medium')),
+      findsOneWidget,
+    );
     environment = desktopEnvironment(1400);
     selectionValue.value = selectionFor(manager, environment);
     await tester.pump();
@@ -449,7 +452,7 @@ void main() {
           content: const FixtureDestinationContent(),
           focusCoordinator: LayoutFocusCoordinator(),
           primaryFocusTarget: 'primary-landmark',
-          loadingBuilder: (_) => const SizedBox(),
+
           palette: fixtureLayoutPalette,
           chrome: const FixtureLayoutChromePort(),
         ),

@@ -17,6 +17,7 @@ final class LlmGatewayCard extends StatefulWidget {
     required this.intents,
     this.notice,
     this.belowDivider,
+    this.hasCredentials = false,
   });
 
   final GatewayProjection projection;
@@ -24,6 +25,10 @@ final class LlmGatewayCard extends StatefulWidget {
   final PresentationNotice? notice;
   final IntentSink<ModelsIntent> intents;
   final Widget? belowDivider;
+
+  /// Whether any API key exists yet, so the status copy never tells the user
+  /// to enable a key that does not exist.
+  final bool hasCredentials;
 
   @override
   State<LlmGatewayCard> createState() => _LlmGatewayCardState();
@@ -82,12 +87,28 @@ final class _LlmGatewayCardState extends State<LlmGatewayCard> {
 
   String _modelText(LicoStrings strings) {
     final gateway = widget.projection;
-    if (!gateway.credentialsAuthorized) {
-      return strings.llmGatewayNotReadyWaitingForAuthorization;
+    if (!gateway.running) {
+      return gateway.credentialsAuthorized
+          ? (strings.isChinese
+                ? '密钥已加载，点击启动即可运行网关'
+                : 'Keys loaded; click Start to run gateway')
+          : (strings.isChinese
+                ? '服务未运行，可直接启动网关'
+                : 'Gateway stopped; start anytime');
     }
-    if (gateway.modelReady) return strings.isChinese ? '已就绪' : 'Ready';
-    if (gateway.running) return strings.llmGatewayKeysLoadedStartToApply;
-    return strings.llmGatewayKeysLoadedWaitingForService;
+    if (gateway.modelReady) {
+      return strings.isChinese ? '已就绪（配置变更自动热加载）' : 'Ready (hot-reload active)';
+    }
+    if (gateway.credentialsAuthorized) {
+      return strings.isChinese ? '正在热加载模型目录…' : 'Hot-reloading model catalog…';
+    }
+    return widget.hasCredentials
+        ? (strings.isChinese
+              ? '待授权，开启下方密钥开关即可热加载'
+              : 'Enable a key below to hot-reload models')
+        : (strings.isChinese
+              ? '待配置，添加 API 密钥后自动热加载'
+              : 'Add an API key below to hot-reload models');
   }
 
   String get _processText {

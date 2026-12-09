@@ -36,6 +36,8 @@ final class AgentConversationPaneState {
     required List<String> reasoningEffortOptions,
     required this.selectedReasoningEffort,
     this.defaultReasoningEffort = '',
+    List<String> permissionModeOptions = const [],
+    this.selectedPermissionMode = '',
     this.showWorkingDirectory = false,
     this.workingDirectory = '',
     this.workingDirectorySelectable = false,
@@ -63,6 +65,7 @@ final class AgentConversationPaneState {
        recentSessions = List.unmodifiable(recentSessions),
        modelOptions = List.unmodifiable(modelOptions),
        reasoningEffortOptions = List.unmodifiable(reasoningEffortOptions),
+       permissionModeOptions = List.unmodifiable(permissionModeOptions),
        participantTargets = List.unmodifiable(participantTargets),
        composerMentionLabels = Map.unmodifiable(composerMentionLabels),
        participantConversationIds = Map.unmodifiable(
@@ -99,6 +102,8 @@ final class AgentConversationPaneState {
   final List<String> reasoningEffortOptions;
   final String selectedReasoningEffort;
   final String defaultReasoningEffort;
+  final List<String> permissionModeOptions;
+  final String selectedPermissionMode;
   final bool showWorkingDirectory;
   final String workingDirectory;
   final bool workingDirectorySelectable;
@@ -144,6 +149,7 @@ final class AgentConversationPaneActions {
   const AgentConversationPaneActions({
     required this.onModelChanged,
     required this.onReasoningEffortChanged,
+    this.onPermissionModeChanged,
     required this.onDraftChanged,
     required this.onSend,
     this.onCancel,
@@ -167,6 +173,7 @@ final class AgentConversationPaneActions {
 
   final ValueChanged<String> onModelChanged;
   final ValueChanged<String> onReasoningEffortChanged;
+  final ValueChanged<String>? onPermissionModeChanged;
   final ValueChanged<String> onDraftChanged;
   final Future<bool> Function(String) onSend;
   final Future<void> Function()? onCancel;

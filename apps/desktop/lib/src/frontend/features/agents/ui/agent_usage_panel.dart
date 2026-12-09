@@ -4,9 +4,7 @@ import 'package:licoup/src/contracts/agent_usage_models.dart';
 
 import 'package:licoup/src/frontend/binding/projection_builder.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_usage_panel_widgets.dart';
-import 'package:licoup/src/frontend/features/agents/ui/agent_usage_summary_widgets.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
-import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_scaffold.dart';
 import 'package:licoup/src/presentation/monitoring/monitoring_binding.dart';
 import 'package:licoup/src/presentation/monitoring/monitoring_intent.dart';
@@ -105,32 +103,29 @@ class _AgentUsagePanelState extends State<AgentUsagePanel>
             : () => widget.binding.intents.send(const RefreshMonitoring()),
         refreshing: projection.refreshing,
         refreshButtonKey: const Key('agent-usage-refresh'),
-        body:
-            !projection.hasUsage &&
-                projection.phase == PresentationPhase.loading
-            ? const AgentUsageLoadingState()
-            : !projection.hasUsage &&
-                  projection.phase == PresentationPhase.failed
-            ? Center(
-                child: Text(
-                  strings.usageLoadFailed,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: context.licoColors.textMuted),
-                ),
-              )
-            : SingleChildScrollView(
-                primary: false,
-                padding: EdgeInsets.zero,
-                child: AgentUsageCharts(
-                  report: projection.report,
-                  detectedAgentIds: projection.detectedAgentIds,
-                  windowDays: projection.historyDays,
-                  windowBusy: projection.refreshing,
-                  onWindowChanged: (days) => widget.binding.intents.send(
-                    SetMonitoringHistoryDays(days),
-                  ),
-                ),
-              ),
+        // Frame-first: the chart grid, axes, controls and bar skeleton render
+        // on frame one; real data populates the same mounted frame when it
+        // arrives, and a cold failure layers onto the frame instead of
+        // replacing the pane.
+        body: SingleChildScrollView(
+          primary: false,
+          padding: EdgeInsets.zero,
+          child: AgentUsageCharts(
+            report: projection.report,
+            detectedAgentIds: projection.detectedAgentIds,
+            windowDays: projection.historyDays,
+            windowBusy: projection.refreshing,
+            onWindowChanged: (days) =>
+                widget.binding.intents.send(SetMonitoringHistoryDays(days)),
+            loading:
+                !projection.hasUsage &&
+                (projection.phase == PresentationPhase.loading ||
+                    projection.phase == PresentationPhase.idle),
+            failed:
+                !projection.hasUsage &&
+                projection.phase == PresentationPhase.failed,
+          ),
+        ),
       ),
     );
   }

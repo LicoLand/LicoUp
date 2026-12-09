@@ -92,7 +92,7 @@ final class McpHttpTransferResult {
         ? const <Map<String, dynamic>>[]
         : rawMessages is List
         ? rawMessages
-              .whereType<Map>()
+              .whereType<Map<dynamic, dynamic>>()
               .map((value) => Map<String, dynamic>.from(value))
               .toList(growable: false)
         : throw const FormatException('mcp_transfer_result_invalid');

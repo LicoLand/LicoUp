@@ -17,6 +17,7 @@ class MessagingConversationOverlayGlass extends StatelessWidget {
     this.readabilityVeil = false,
     this.veilFill,
     this.drawRim = true,
+    this.frostedPopover = false,
   });
 
   final Widget child;
@@ -33,6 +34,10 @@ class MessagingConversationOverlayGlass extends StatelessWidget {
   /// Optional override for the black readability veil (e.g. the stronger
   /// group-roster mask). Ignored when [readabilityVeil] is false.
   final Color? veilFill;
+
+  /// Small interactive popovers keep their translucent smoky fill and live
+  /// backdrop blur even over an animated ambient ground.
+  final bool frostedPopover;
 
   @override
   Widget build(BuildContext context) {
@@ -65,9 +70,13 @@ class MessagingConversationOverlayGlass extends StatelessWidget {
             ],
           )
         : child;
+    final effectiveFill = frostedPopover
+        ? (isDark ? const Color(0x6B0A0B10) : const Color(0xCCFAF6F0))
+        : washFill;
     return LicoGlass(
       borderRadius: borderRadius,
-      fill: readabilityVeil ? Colors.transparent : washFill,
+      allowBackdropOverAmbient: frostedPopover,
+      fill: readabilityVeil ? Colors.transparent : effectiveFill,
       shadows: focused
           ? [
               BoxShadow(color: colors.accentGlow, blurRadius: 14),
@@ -80,7 +89,9 @@ class MessagingConversationOverlayGlass extends StatelessWidget {
             ),
       size: LicoGlassSize.large,
       readBackdrop: true,
-      blurSigma: MessagingDesktopMetrics.conversationOverlayGlassBlurSigma,
+      blurSigma: frostedPopover
+          ? 18
+          : MessagingDesktopMetrics.conversationOverlayGlassBlurSigma,
       drawRim: drawRim,
       trackLight: true,
       gelPress: false,

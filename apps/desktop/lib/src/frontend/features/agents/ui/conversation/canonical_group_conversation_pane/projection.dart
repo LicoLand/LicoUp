@@ -61,6 +61,28 @@ List<TargetCandidate> resolveCanonicalGroupParticipantTargets(
   return List<TargetCandidate>.unmodifiable(resolved);
 }
 
+/// The one member count every surface agrees on: the local owner seat plus
+/// the roster-resolved member seats, so the sidebar row, the group profile
+/// card and the conversation header never report different numbers for one
+/// conversation. Retired-adapter memberships stay in the store but count
+/// nowhere, exactly like they never appear on the roster.
+int resolveCanonicalGroupSummaryMemberCount(
+  ClientConversationSummary conversation,
+  List<TargetCandidate> targets,
+) {
+  final resolved = resolveCanonicalGroupSummaryMemberTargets(
+    conversation.memberAgentIds,
+    targets,
+  );
+  final seen = <String>{};
+  var count = conversation.hasLocalOwner ? 1 : 0;
+  for (final target in resolved) {
+    final key = target.target.trim().isEmpty ? target.id : target.target;
+    if (seen.add(key)) count++;
+  }
+  return count;
+}
+
 List<TargetCandidate> resolveCanonicalGroupOrderedParticipantTargets(
   ClientConversation conversation,
   List<TargetCandidate> targets,
@@ -133,6 +155,16 @@ TargetCandidate? canonicalGroupParticipantTarget(
       return candidate;
     }
   }
+  final brand = canonicalAgentBrandKey(id);
+  if (brand != null) {
+    for (final candidate in targets) {
+      if ((canonicalAgentBrandKey(candidate.target) == brand ||
+              canonicalAgentBrandKey(candidate.id) == brand) &&
+          _canonicalGroupRosterShowsTarget(candidate)) {
+        return candidate;
+      }
+    }
+  }
   return null;
 }
 
@@ -145,11 +177,13 @@ bool _canonicalGroupRosterShowsTarget(TargetCandidate target) {
       _canonicalGroupRosterShowsAgent(target.id);
 }
 
-/// Kimi Desktop was removed from the adapter catalog. Its product id strips
-/// to `kimi` and is omitted from the roster. Kimi Code stays `kimi-code`,
-/// remains visible, and uses the human-readable name "Kimi Code".
+/// Kimi Desktop, Cursor and Lico Agent were removed from the adapter
+/// catalog. Their product ids strip to `kimi`, `cursor` and `lico-agent`
+/// and are omitted from the roster. Kimi Code stays `kimi-code`, remains
+/// visible, and uses the human-readable name "Kimi Code".
 bool _canonicalGroupRosterShowsAgent(String agentId) {
-  return agentProductId(agentId) != 'kimi';
+  final product = agentProductId(agentId);
+  return product != 'kimi' && product != 'cursor' && product != 'lico-agent';
 }
 
 ClientConversationMembership? canonicalGroupAgentMembership(
@@ -243,6 +277,10 @@ AgentConversationSession canonicalGroupConversationSession(
     var textCreatedAt = event.createdAtUnixMs;
     var textFlush = 0;
     AgentConversationReplyTerminalState? terminalState;
+    final emittedThreadTexts = <String>[];
+    String? completedReplayText;
+    var completedReplayCreatedAt = event.createdAtUnixMs;
+
     void flushText() {
       if (textChunks.isEmpty) return;
       final text = textChunks.join();
@@ -277,6 +315,7 @@ AgentConversationSession canonicalGroupConversationSession(
               : AgentConversationMessageDeliveryState.ordinary,
         ),
       );
+      emittedThreadTexts.add(text.trim());
       textChunks.clear();
       pendingImages.clear();
       completedSnapshotPending = false;
@@ -284,6 +323,43 @@ AgentConversationSession canonicalGroupConversationSession(
     }
 
     for (final eventPart in event.parts) {
+      if (eventPart.kind == ConversationEventPartKind.metadata) {
+        try {
+          final decoded = jsonDecode(eventPart.content);
+          if (decoded is Map &&
+              decoded['event'] == 'agent.message.completed' &&
+              decoded['payload'] is Map) {
+            final payload = decoded['payload'] as Map;
+            final rawText = payload['text'];
+            if (rawText is String && rawText.trim().isNotEmpty) {
+              var resolved = rawText;
+              if (rawText.trimLeft().startsWith('{')) {
+                try {
+                  final inner = jsonDecode(rawText);
+                  if (inner is Map) {
+                    final nested = inner['replyText'] ?? inner['reply_text'];
+                    if (nested is String && nested.trim().isNotEmpty) {
+                      resolved = nested;
+                    } else {
+                      resolved = '';
+                    }
+                  }
+                } on Object {
+                  resolved = '';
+                }
+              }
+              if (resolved.trim().isNotEmpty) {
+                completedReplayText = resolved;
+                if (eventPart.createdAtUnixMs != 0) {
+                  completedReplayCreatedAt = eventPart.createdAtUnixMs;
+                }
+              }
+            }
+          }
+        } on Object {
+          // Non-JSON metadata carries no recoverable reply text.
+        }
+      }
       if (_isCanonicalRuntimeReplayPart(eventPart)) {
         continue;
       }
@@ -386,6 +462,31 @@ AgentConversationSession canonicalGroupConversationSession(
       );
     }
     flushText();
+    final recoveredReply = completedReplayText;
+    if (!user && event.finalized && recoveredReply != null) {
+      final normalized = recoveredReply.trim();
+      final alreadyEmitted = emittedThreadTexts.any(
+        (text) => text == normalized || text.contains(normalized),
+      );
+      if (!alreadyEmitted && normalized.isNotEmpty) {
+        const identity = ':completed-reply';
+        messages.add(
+          AgentConversationMessage(
+            id: '${event.id}$identity',
+            role: 'assistant',
+            text: recoveredReply,
+            createdAt: _iso(completedReplayCreatedAt),
+            layer: AgentConversationSemanticLayer.thread,
+            stableIdentity: '${event.id}$identity',
+            participantAgentId: author?.principal.agentId.trim() ?? '',
+            participantLabel: author?.principal.displayName.trim() ?? '',
+            participantRole: participantRole,
+            executionReference: executionReference,
+          ),
+        );
+        textFlush += 1;
+      }
+    }
     if (!user &&
         event.finalized &&
         textFlush == 0 &&

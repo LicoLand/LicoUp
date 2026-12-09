@@ -1,8 +1,5 @@
-# Generated Contracts
+# Native Bridge Contracts
 
-Source of truth: `schemas/client_bridge/`.
+Maintained Dart DTOs for native errors, client state, canonical conversations, packages, strategies, and JSON-RPC 2.0 method routing.
 
-Do not hand-write DTOs. All Dart-side contract types MUST be generated from the
-JSON Schema files in `schemas/client_bridge/` via
-`tools/scripts/generate-client-bridge-contracts.mjs`. If you need a new contract
-type, add the schema there first and regenerate.
+Keep these wire models synchronized with the `licoup` CLI JSON-RPC 2.0 contract (`licoup serve --stdio`) and preserve unrecognized document fields across state reads and unrelated writes.

@@ -200,6 +200,88 @@ void main() {
       );
     },
   );
+  test(
+    'scanIncremental scans each target as its own leaf and preserves order',
+    () async {
+      final gateway = _ControlledGateway();
+      final coordinator = TargetScanCoordinator(gateway);
+      final partials = <TargetScanBatch>[];
+
+      final future = coordinator.scanIncremental(
+        TargetScanRequest(targetIds: const ['codex', 'claude-code', 'kimi']),
+        onPartial: partials.add,
+      );
+      // Leaves start with bounded concurrency; every leaf is its own batch.
+      expect(gateway.calls, isNotEmpty);
+      for (final call in gateway.calls) {
+        expect(call.targetIds, hasLength(1));
+      }
+      // Complete out of order: partials arrive in completion order while the
+      // final batch keeps the request order.
+      gateway.calls[1].complete(TargetScanBatch([_slot('claude-code')]));
+      await Future<void>.delayed(Duration.zero);
+      gateway.calls[0].complete(TargetScanBatch([_slot('codex')]));
+      gateway.calls[2].complete(TargetScanBatch([_slot('kimi')]));
+      final batch = await future;
+
+      expect(partials, isNotEmpty);
+      expect(partials.first.slots.single.targetId, 'claude-code');
+      expect(batch.slots.map((slot) => slot.targetId), [
+        'codex',
+        'claude-code',
+        'kimi',
+      ]);
+      expect(batch.slots.every((slot) => !slot.failed), isTrue);
+    },
+  );
+
+  test(
+    'scanIncremental isolates one failing leaf without failing siblings',
+    () async {
+      final gateway = _ControlledGateway();
+      final coordinator = TargetScanCoordinator(gateway);
+
+      final future = coordinator.scanIncremental(
+        TargetScanRequest(targetIds: const ['codex', 'claude-code']),
+        onPartial: (_) {},
+      );
+      gateway.calls[0].completeError(StateError('probe crashed'));
+      gateway.calls[1].complete(TargetScanBatch([_slot('claude-code')]));
+      final batch = await future;
+
+      expect(batch.slots, hasLength(2));
+      expect(batch.slots[0].targetId, 'codex');
+      expect(batch.slots[0].failed, isTrue);
+      expect(batch.slots[1].failed, isFalse);
+    },
+  );
+
+  test(
+    'scanIncremental leaf probes coalesce with a concurrent identical scan',
+    () async {
+      final gateway = _ControlledGateway();
+      final coordinator = TargetScanCoordinator(gateway);
+
+      final direct = coordinator.scan(
+        TargetScanRequest(targetIds: const ['codex']),
+      );
+      final incremental = coordinator.scanIncremental(
+        TargetScanRequest(targetIds: const ['codex', 'claude-code']),
+        onPartial: (_) {},
+      );
+      // The codex leaf coalesces with the in-flight direct scan instead of
+      // issuing a second probe.
+      expect(gateway.calls, hasLength(2));
+      for (final call in gateway.calls) {
+        call.complete(
+          TargetScanBatch([for (final id in call.targetIds) _slot(id)]),
+        );
+      }
+      final batch = await incremental;
+      await direct;
+      expect(batch.slots.every((slot) => !slot.failed), isTrue);
+    },
+  );
 }
 
 TargetScanSlot _slot(String targetId) =>
@@ -265,6 +347,8 @@ final class _ScanCall {
   Future<TargetScanBatch> get future => _completer.future;
 
   void complete(TargetScanBatch batch) => _completer.complete(batch);
+
+  void completeError(Object error) => _completer.completeError(error);
 }
 
 final class _SnapshotRepository implements TargetSnapshotRepository {

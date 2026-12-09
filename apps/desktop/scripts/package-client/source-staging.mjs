@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
@@ -8,11 +8,6 @@ import {
   packageClientRuntime,
   packageFailure,
 } from "./cli-policy.mjs";
-import {
-  ProjectTemporaryDirectoryLifecycleError,
-  removeCurrentProjectTemporaryDirectory,
-  retireInactiveProjectTemporaryDirectories,
-} from "../../../../tools/scripts/lib/project-temporary-directory-lifecycle.mjs";
 
 let buildRunId = "";
 let buildRunPrepared = false;
@@ -119,33 +114,20 @@ export function prepareStagedFlutterSource() {
 
 export function cleanupFlutterBuildCache(flutterBuildAttempted) {
   if (!flutterBuildAttempted) return;
-  const currentRoot = cleanBuildRoot();
-  try {
-    removeCurrentProjectTemporaryDirectory({
-      root: path.dirname(currentRoot),
-      name: path.basename(currentRoot),
-      parseOwnerPid: parseCleanBuildRunOwnerPid,
-    });
-  } catch (error) {
-    temporaryCleanupFailure(error, "flutter-clean-build-finalize");
-  }
+  rmSync(cleanBuildRoot(), { recursive: true, force: true });
 }
 
-export function retireStaleCleanBuildRuns(
-  baseRoot,
-  currentName,
-  operations = {},
-) {
-  try {
-    return retireInactiveProjectTemporaryDirectories({
-      root: baseRoot,
-      parseOwnerPid: parseCleanBuildRunOwnerPid,
-      currentNames: [currentName],
-      ...operations,
-    });
-  } catch (error) {
-    temporaryCleanupFailure(error, "flutter-clean-build-retire");
+export function retireStaleCleanBuildRuns(baseRoot, currentName) {
+  if (!existsSync(baseRoot)) return [];
+  const retired = [];
+  for (const entry of readdirSync(baseRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === currentName) continue;
+    const ownerPid = parseCleanBuildRunOwnerPid(entry.name);
+    if (ownerPid === null || isProcessAlive(ownerPid)) continue;
+    rmSync(path.join(baseRoot, entry.name), { recursive: true, force: true });
+    retired.push(entry.name);
   }
+  return retired;
 }
 
 export function parseCleanBuildRunOwnerPid(name) {
@@ -154,6 +136,15 @@ export function parseCleanBuildRunOwnerPid(name) {
   if (!match) return null;
   const pid = Number(match[1]);
   return Number.isSafeInteger(pid) ? pid : null;
+}
+
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
 }
 
 function defaultCleanBuildRoot() {
@@ -166,16 +157,6 @@ function defaultCleanBuildRoot() {
   return path.join(path.sep, "tmp", "licoup-build");
 }
 
-function temporaryCleanupFailure(error, stage) {
-  if (error instanceof ProjectTemporaryDirectoryLifecycleError) {
-    packageFailure("packaging_temporary_cleanup_failed", {
-      stage,
-      reason: error.reason,
-    });
-  }
-  throw error;
-}
-
 function presentationPackageSourceRoot(name) {
   return path.join(
     packageClientRuntime.workspaceRoot,
@@ -185,10 +166,7 @@ function presentationPackageSourceRoot(name) {
 }
 
 function isExcludedDartSourcePath(sourcePath, sourceRoot) {
-  const relativePath = path.relative(
-    sourceRoot,
-    sourcePath,
-  );
+  const relativePath = path.relative(sourceRoot, sourcePath);
   if (
     !relativePath ||
     relativePath.startsWith("..") ||

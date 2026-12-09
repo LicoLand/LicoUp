@@ -69,6 +69,22 @@ void main() {
     expect(cli.callsOf('status'), 1);
     expect(find.byKey(const Key('devices-enroll-card')), findsOneWidget);
     expect(find.byKey(const Key('devices-pairing-card')), findsNothing);
+    final stationField = tester.widget<TextField>(
+      find.byKey(const Key('devices-enroll-station')),
+    );
+    expect(stationField.controller?.text, isEmpty);
+    expect(stationField.decoration?.hintText, 'https://station.example.com');
+    expect(stationField.decoration?.helperText, isNull);
+    // The optional CA certificate stays collapsed behind its disclosure row.
+    expect(find.byKey(const Key('devices-enroll-ca')), findsNothing);
+    await tester.tap(find.byKey(const Key('devices-enroll-ca-toggle')));
+    await tester.pump();
+    expect(find.byKey(const Key('devices-enroll-ca')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('devices-enroll-ca-toggle')));
+    await tester.pump();
+    expect(find.byKey(const Key('devices-enroll-ca')), findsNothing);
+    await tester.tap(find.byKey(const Key('devices-enroll-ca-toggle')));
+    await tester.pump();
 
     await tester.enterText(
       find.byKey(const Key('devices-enroll-station')),

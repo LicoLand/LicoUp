@@ -418,9 +418,20 @@ final class _DashboardRailSelfButton extends StatelessWidget {
     final features = LayoutChromeFeaturesScope.maybeOf(anchorContext);
     if (features == null) return;
     final box = anchorContext.findRenderObject();
-    final anchorRect = box is RenderBox && box.hasSize
+    final rawRect = box is RenderBox && box.hasSize
         ? box.localToGlobal(Offset.zero) & box.size
         : Rect.zero;
+    // The popover opens 10 px right of the anchor's right edge; stretching
+    // the anchor so that edge lands exactly on the rail's trailing divider
+    // minus the gap aligns the card's left border to the divider pixel.
+    final anchorRect = rawRect == Rect.zero
+        ? rawRect
+        : Rect.fromLTRB(
+            rawRect.left,
+            rawRect.top,
+            DashboardPlainMetrics.railExtent - 10,
+            rawRect.bottom,
+          );
     unawaited(
       features.openSelfProfile(
         anchorContext,

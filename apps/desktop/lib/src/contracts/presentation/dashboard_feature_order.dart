@@ -7,8 +7,8 @@ final class DashboardFeatureOrder {
   /// The visible 功能 entries in their default order.
   static const defaultOrder = <String>[
     'agentHub',
+    'statsPanel',
     'modelGateway',
     'devices',
-    'statsPanel',
   ];
 }

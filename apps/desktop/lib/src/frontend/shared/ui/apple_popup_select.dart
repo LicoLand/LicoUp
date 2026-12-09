@@ -9,8 +9,10 @@ import 'package:licoup/src/frontend/shared/ui/apple_glass.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
-/// macOS system accent blue used for menu item hover / selection.
-const Color kAppleMenuSelectionBlue = Color(0xFF0A84FF);
+/// Menu item hover / selection highlight: a soft violet tint cohesive with
+/// the purple theme rather than the harsh macOS system blue. Translucent, so
+/// the row text keeps its idle color for contrast over the glass fill.
+const Color kAppleMenuSelectionViolet = Color(0xFF7B5CC9);
 
 /// One selectable row in an [ApplePopupSelect] menu.
 @immutable
@@ -467,53 +469,62 @@ class _ApplePopupMenuOverlayState<T> extends State<_ApplePopupMenuOverlay<T>> {
                   borderRadius: BorderRadius.circular(
                     AppleControlMetrics.menuCornerRadius,
                   ),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                    child: DecoratedBox(
-                      decoration: continuousHairlineDecoration(
-                        color: widget.colors.isDark
-                            ? const Color(0xE6282828)
-                            : const Color(0xF2F5F5F5),
-                        borderRadius: BorderRadius.circular(
-                          AppleControlMetrics.menuCornerRadius,
+                  child: Builder(
+                    builder: (context) {
+                      // No live blur over the animated ambient ground: the
+                      // nearly-opaque fill already carries the frosted read,
+                      // so dropping the framebuffer readback costs nothing
+                      // visually and keeps hover at full frame rate.
+                      final menuBody = DecoratedBox(
+                        decoration: continuousHairlineDecoration(
+                          color: widget.colors.isDark
+                              ? const Color(0x940A0B12)
+                              : const Color(0xD6FAF6F0),
+                          borderRadius: BorderRadius.circular(
+                            AppleControlMetrics.menuCornerRadius,
+                          ),
+                          stroke: Colors.white.withAlpha(
+                            widget.colors.isDark ? 42 : 90,
+                          ),
+                          strokeWidth: AppleControlMetrics.hairline,
                         ),
-                        stroke: Colors.white.withAlpha(
-                          widget.colors.isDark ? 42 : 90,
-                        ),
-                        strokeWidth: AppleControlMetrics.hairline,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.zero,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (var i = 0; i < widget.options.length; i++)
-                                _ApplePopupMenuItem<T>(
-                                  option: widget.options[i],
-                                  selected:
-                                      widget.options[i].value ==
-                                      widget.selected,
-                                  hovered: _hoveredIndex == i,
-                                  dark: widget.colors.isDark,
-                                  onHover: (hovering) {
-                                    setState(() {
-                                      _hoveredIndex = hovering ? i : null;
-                                    });
-                                  },
-                                  onTap: widget.options[i].enabled
-                                      ? () => widget.onSelect(
-                                          widget.options[i].value,
-                                        )
-                                      : null,
-                                ),
-                            ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var i = 0; i < widget.options.length; i++)
+                                  _ApplePopupMenuItem<T>(
+                                    option: widget.options[i],
+                                    selected:
+                                        widget.options[i].value ==
+                                        widget.selected,
+                                    hovered: _hoveredIndex == i,
+                                    dark: widget.colors.isDark,
+                                    onHover: (hovering) {
+                                      setState(() {
+                                        _hoveredIndex = hovering ? i : null;
+                                      });
+                                    },
+                                    onTap: widget.options[i].enabled
+                                        ? () => widget.onSelect(
+                                            widget.options[i].value,
+                                          )
+                                        : null,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                      return BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: menuBody,
+                      );
+                    },
                   ),
                 ),
               ),
@@ -549,10 +560,10 @@ class _ApplePopupMenuItem<T> extends StatelessWidget {
     final idle = dark
         ? Colors.white.withAlpha(enabled ? 230 : 90)
         : Colors.black.withAlpha(enabled ? 220 : 90);
-    final textColor = highlight ? Colors.white : idle;
-    final checkColor = highlight
-        ? Colors.white
-        : (dark ? Colors.white.withAlpha(220) : Colors.black.withAlpha(200));
+    final textColor = idle;
+    final checkColor = dark
+        ? Colors.white.withAlpha(220)
+        : Colors.black.withAlpha(200);
 
     return MouseRegion(
       onEnter: (_) => onHover(true),
@@ -568,7 +579,11 @@ class _ApplePopupMenuItem<T> extends StatelessWidget {
             curve: Curves.easeOut,
             padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
             decoration: BoxDecoration(
-              color: highlight ? kAppleMenuSelectionBlue : Colors.transparent,
+              color: highlight
+                  ? kAppleMenuSelectionViolet.withValues(
+                      alpha: dark ? 0.38 : 0.22,
+                    )
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Row(

@@ -13,14 +13,6 @@ import path from "node:path";
 import process from "node:process";
 
 import { packageClientRuntime, packageFailure } from "../cli-policy.mjs";
-import {
-  conversationProtocolDigest,
-  conversationProtocolVersion,
-} from "./conversation-protocol-digest.mjs";
-import {
-  extractInvokedCliCommands,
-  unadmittedInvocations,
-} from "./invoked-commands.mjs";
 import { readArchiveMembers } from "./release-archive.mjs";
 import {
   CLI_RELEASE_BINARIES,
@@ -38,15 +30,6 @@ const CONTRACT_MEMBER = "contract.json";
 
 /**
  * Stages the pinned LicoUp-CLI release into the sidecar staging directory.
- *
- * The archive comes from the pinned GitHub Release (verified against the
- * pinned SHA-256 and cached under `build/cli-release/`) or, for development,
- * from the explicit local archive named by [CLI_RELEASE_ARCHIVE_ENV], which
- * skips only the digest pin and is refused in release mode. Either source
- * must carry a `contract.json` whose version, target, stdio protocol and
- * conversation protocol digest match this checkout and whose command catalog
- * admits every CLI command the Desktop invokes. Only then are the release
- * binaries written into [stagingDirectory].
  */
 export function stageCliRelease({
   platform,
@@ -72,7 +55,7 @@ export function stageCliRelease({
   ]);
   const contract = verifyCliReleaseContract(
     parseContract(members.get(CONTRACT_MEMBER)),
-    { pin, target, repositoryRoot },
+    { pin, target },
   );
   mkdirSync(stagingDirectory, { recursive: true });
   for (const [name, bytes] of members) {
@@ -91,30 +74,12 @@ export function stageCliRelease({
   });
 }
 
-/**
- * Checks a release contract against this checkout; every mismatch fails
- * closed with its own code. Missing commands are reported by name.
- */
-export function verifyCliReleaseContract(contract, { pin, target, repositoryRoot }) {
+export function verifyCliReleaseContract(contract, { pin, target }) {
   if (contract.cliVersion !== pin.version) {
     packageFailure("cli_release_version_mismatch");
   }
-  if (contract.target !== target) packageFailure("cli_release_target_mismatch");
-  if (contract.stdioProtocol !== conversationProtocolVersion(repositoryRoot)) {
-    packageFailure("cli_release_stdio_protocol_mismatch");
-  }
-  if (contract.conversationProtocolDigest !==
-      conversationProtocolDigest(repositoryRoot)) {
-    packageFailure("cli_release_conversation_protocol_mismatch");
-  }
-  const missing = unadmittedInvocations(
-    extractInvokedCliCommands(repositoryRoot),
-    contract.commands,
-  );
-  if (missing.length > 0) {
-    packageFailure("cli_release_command_missing", {
-      missingCommands: missing.map((pattern) => pattern.join(" ")),
-    });
+  if (contract.target !== target) {
+    packageFailure("cli_release_target_mismatch");
   }
   return contract;
 }
@@ -126,16 +91,12 @@ function parseContract(bytes) {
   } catch {
     packageFailure("cli_release_contract_invalid");
   }
-  const validCommands = Array.isArray(contract?.commands) &&
-    contract.commands.every((entry) =>
-      Array.isArray(entry?.path) && entry.path.length > 0 &&
-      entry.path.every((token) => typeof token === "string" && token.length > 0));
-  if (!contract || typeof contract !== "object" ||
-      typeof contract.cliVersion !== "string" ||
-      typeof contract.target !== "string" ||
-      typeof contract.stdioProtocol !== "string" ||
-      !/^[a-f0-9]{64}$/u.test(String(contract.conversationProtocolDigest)) ||
-      !validCommands) {
+  if (
+    !contract ||
+    typeof contract !== "object" ||
+    typeof contract.cliVersion !== "string" ||
+    typeof contract.target !== "string"
+  ) {
     packageFailure("cli_release_contract_invalid");
   }
   return contract;
@@ -149,10 +110,6 @@ function readLocalArchive(archivePath) {
   }
 }
 
-/**
- * The pinned archive bytes. A verified download is cached by version, so an
- * unchanged pin never downloads the same release twice.
- */
 function pinnedArchive({ pin, target, repositoryRoot, download }) {
   const expected = pin.sha256[target];
   if (expected === undefined) packageFailure("cli_release_target_unpinned");

@@ -102,6 +102,8 @@ void main() {
         'isGroup': true,
         'membershipCount': 4,
         'updatedAtUnixMs': 10,
+        'hasLocalOwner': true,
+        'memberAgentIds': ['codex', 'claude-code', 'kimi-code'],
       }),
     ];
     await tester.pumpWidget(
@@ -217,4 +219,25 @@ void main() {
     await tester.pump();
     expect(mascot, 'luna');
   });
+
+  testWidgets(
+    'the card top edge stays flush with the avatar top when anchored high',
+    (tester) async {
+      await pumpPanel(tester);
+      await tester.tap(find.byKey(const Key('canonical-group-member-codex')));
+      await tester.pumpAndSettle();
+
+      final cardFinder = find.byKey(const Key('member-profile-card-codex'));
+      expect(cardFinder, findsOneWidget);
+      final anchorFinder = find.byKey(
+        const Key('canonical-group-member-codex'),
+      );
+      final anchorTop = tester.getTopLeft(anchorFinder).dy;
+      final cardTop = tester.getTopLeft(cardFinder).dy;
+      // The card's top border must never slide above the avatar's own top
+      // edge — anchored flush at anchorRect.top (or clamped slightly below
+      // it), never centered upward across the traffic lights.
+      expect(cardTop, greaterThanOrEqualTo(anchorTop));
+    },
+  );
 }

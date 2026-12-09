@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:licoup/src/composition/client_hydration.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:presentation_runtime/presentation_runtime.dart'
@@ -78,7 +80,9 @@ import 'package:licoup/src/platform/presentation/file_presentation_preferences_r
 import 'package:licoup/src/platform/presentation/macos_reduce_motion_channel.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 import 'package:licoup/src/platform/native_client/data_home_executor.dart';
+import 'package:licoup/src/platform/native_client/native_project_management_gateway.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
+import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
 import 'package:licoup/src/platform/native_client/stream_observation_journal.dart';
 import 'package:licoup/src/projections/environment/environment_projection_source.dart';
 import 'package:licoup/src/projections/conversation/conversation_markdown_preparation.dart';
@@ -90,6 +94,7 @@ import 'package:licoup/src/projections/shell/shell_projection_producer.dart';
 final class ClientAppComposition {
   factory ClientAppComposition({
     ClientController? controller,
+    Future<void> Function()? requireInstance,
     PresentationObservation? telemetry,
     Stream<bool>? systemReduceMotionChanges,
     ClientCompositionSet? compositionSet,
@@ -105,7 +110,11 @@ final class ClientAppComposition {
         ? BuiltInLayoutComposition()
         : BuiltInLayoutComposition.attach(catalog: controller.layoutCatalog);
     final resolvedController =
-        controller ?? createProductionController(layout: layout);
+        controller ??
+        createProductionController(
+          layout: layout,
+          requireInstance: requireInstance,
+        );
     // The work-control lane defaults to the controller's own native service, so
     // the production root reaches the real manual-stop and force-stop owner.
     // An injected gateway stays available for a caller that supplies a
@@ -147,11 +156,12 @@ final class ClientAppComposition {
           (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS
               ? const MacosReduceMotionChannel().changes
               : const Stream<bool>.empty()),
-      // The project owner lane. The production gateway lives in the platform
-      // layer and is injected here once it exists; until then the mount keeps
-      // the fail-closed lane, which refuses every read and every submission
-      // instead of presenting an empty project list as a read fact.
-      projectGateway ?? const UnboundProjectManagementGateway(),
+      // The project owner lane is the real CLI-backed gateway in production;
+      // tests inject the fail-closed unbound lane or a fake explicitly.
+      projectGateway ??
+          NativeProjectManagementGateway(
+            agentService: resolvedController.agentService,
+          ),
       projectPlanSubmission ?? const UnconvertedProjectPlan(),
       collaborationRunPort,
       pluginWindowHostPort,
@@ -174,9 +184,11 @@ final class ClientAppComposition {
   static ClientController createProductionController({
     required BuiltInLayoutComposition layout,
     PortableDataRoot? portableData,
+    Future<void> Function()? requireInstance,
     NativeCliProcessContext? processContext,
   }) {
-    final root = portableData ?? PortableDataRoot();
+    final root =
+        portableData ?? PortableDataRoot(requireInstance: requireInstance);
     final preferredLayout = switch (defaultTargetPlatform) {
       TargetPlatform.macOS ||
       TargetPlatform.windows ||
@@ -202,7 +214,12 @@ final class ClientAppComposition {
       portableData: root,
       layoutCatalog: layout.catalog,
       layoutManager: manager,
-      processContext: processContext,
+      processContext:
+          processContext ??
+          NativeCliRuntimeContext(
+            requireInstance: requireInstance,
+            dataHomeSelection: root.dataHomeSelection,
+          ),
       streamObservationBackend: StreamObservationJournal(portableData: root),
     );
   }
@@ -580,6 +597,23 @@ final class ClientAppComposition {
   /// presentation sources. The app root wraps its tree in a `ProviderScope`
   /// with these; feature tests install their own synthetic overrides instead.
   List<Override> get presentationOverrides => <Override>[
+    hydrationPortsProvider.overrideWithValue(
+      ClientHydrationPorts(
+        lifecycle: (admitted) async {
+          await _controller.initializeWithOptions(
+            startPanelHydration: admitted,
+          );
+          if (bootstrapFailed) {
+            throw HydrationFailure(
+              _controller.lifecycleController.lastFailureStepId,
+            );
+          }
+        },
+        conversations: _controller.hydrateConversationPanel,
+        catalog: _controller.hydrateCatalogPanel,
+        gateway: initializeLlmGateway,
+      ),
+    ),
     conversationMarkdownPortProvider.overrideWith(_bindConversationMarkdown),
     ..._settings.providerOverrides,
     ..._pluginManagement.providerOverrides,
@@ -615,11 +649,6 @@ final class ClientAppComposition {
 
   bool get bootstrapFailed =>
       _controller.lifecycleController.lastFailureStepId.isNotEmpty;
-
-  Future<bool> get needsDataHomeRecovery async =>
-      _controller.lifecycleController.lastFailureStepId ==
-          'client_storage_root' &&
-      await _controller.portableData.missingSavedDataHome();
 
   /// Closes every root-bound controller and native session before invoking
   /// the isolated migration process. The returned native facade retains only

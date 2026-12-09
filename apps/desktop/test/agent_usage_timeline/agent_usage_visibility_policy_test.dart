@@ -37,13 +37,15 @@ void main() {
 
       expect(shouldShowAgentUsage(alias, const {'vscode'}), isFalse);
       expect(shouldShowAgentUsage(pending, const {'codex'}), isFalse);
-      expect(shouldShowAgentUsage(historical, const {'codex'}), isTrue);
-      expect(shouldShowAgentUsage(historical, const {}), isTrue);
+      // Cursor is retired: even real historical token totals never surface
+      // the agent as a usage row anywhere in the client.
+      expect(shouldShowAgentUsage(historical, const {'codex'}), isFalse);
+      expect(shouldShowAgentUsage(historical, const {}), isFalse);
       expect(shouldShowAgentUsage(retired, const {'codex'}), isFalse);
     },
   );
 
-  test('detected aliases retain unavailable usage rows', () {
+  test('unavailable usage rows stay hidden whether detected or not', () {
     const copilot = AgentUsageAgentSummary(
       agentId: 'copilot',
       label: 'GitHub Copilot',
@@ -58,8 +60,9 @@ void main() {
       history: {},
       confidence: 'unavailable',
     );
-
-    expect(shouldShowAgentUsage(copilot, const {'github-copilot'}), isTrue);
+    // An agent whose usage cannot be metered renders nothing rather than a
+    // row of placeholders; support for usage tracking is the display bar.
+    expect(shouldShowAgentUsage(copilot, const {'github-copilot'}), isFalse);
     expect(shouldShowAgentUsage(unknown, const {}), isFalse);
   });
 }

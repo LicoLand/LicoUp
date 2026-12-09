@@ -4,7 +4,7 @@ import 'package:licoup/src/frontend/features/agents/ui/agent_usage_timeline/agen
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('model share surfaces cursor-native grok composer and fable labels', () {
+  test('model share surfaces hosted grok composer and fable labels', () {
     final report = AgentUsageReport(
       schemaVersion: AgentUsageReport.currentSchemaVersion,
       generatedAt: '2026-07-21T08:00:00Z',
@@ -30,8 +30,8 @@ void main() {
           confidence: 'high',
         ),
         AgentUsageAgentSummary(
-          agentId: 'cursor',
-          label: 'Cursor',
+          agentId: 'copilot',
+          label: 'GitHub Copilot',
           status: 'detected',
           history: {
             'totalTokens': 26_171_535,
@@ -57,7 +57,7 @@ void main() {
     final timeline = buildAgentUsageTimelineData(
       report,
       AgentUsageChartGrouping.model,
-      const {'codex', 'cursor'},
+      const {'codex', 'copilot'},
       anchor: DateTime(2026, 7, 21),
     );
 
@@ -76,8 +76,8 @@ void main() {
       summary: const {'totalTokens': 100},
       agents: const [
         AgentUsageAgentSummary(
-          agentId: 'cursor',
-          label: 'Cursor',
+          agentId: 'copilot',
+          label: 'GitHub Copilot',
           status: 'detected',
           history: {
             'totalTokens': 100,
@@ -118,7 +118,7 @@ void main() {
     final timeline = buildAgentUsageTimelineData(
       report,
       AgentUsageChartGrouping.model,
-      const {'cursor'},
+      const {'copilot'},
       anchor: DateTime(2026, 7, 21),
     );
 

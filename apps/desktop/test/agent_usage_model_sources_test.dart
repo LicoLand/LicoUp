@@ -10,30 +10,30 @@ import 'package:licoup/src/frontend/shared/ui/theme.dart';
 AgentUsageReport report({bool revised = false}) => AgentUsageReport.fromAgents(
   generatedAt: '2026-09-13T10:00:00Z',
   agents: [
-    for (final agent in ['cursor', 'kimi-code'])
+    for (final agent in ['copilot', 'kimi-code'])
       AgentUsageAgentSummary(
         agentId: agent,
-        label: agent == 'cursor' ? 'Cursor' : 'Kimi Code',
+        label: agent == 'copilot' ? 'GitHub Copilot' : 'Kimi Code',
         status: 'detected',
         confidence: 'high',
         history: {
-          'totalTokens': agent == 'cursor' ? 750 : 250,
+          'totalTokens': agent == 'copilot' ? 750 : 250,
           'dailyUsage': [
             {
               'date': '2026-09-13',
-              'totalTokens': agent == 'cursor' ? 750 : 250,
+              'totalTokens': agent == 'copilot' ? 750 : 250,
               'modelTokenUsage': {
                 'kimi-k3': {
                   'displayName': 'Kimi K3',
-                  'totalTokens': agent == 'cursor' ? 750 : 250,
-                  'variants': agent == 'cursor'
+                  'totalTokens': agent == 'copilot' ? 750 : 250,
+                  'variants': agent == 'copilot'
                       ? {
                           'High': {'totalTokens': revised ? 100 : 250},
                           'Extra High': {'totalTokens': revised ? 300 : 150},
                           'Extra High Fast': {'totalTokens': 350},
                         }
-                      : {},
-                  if (agent != 'cursor')
+                      : <String, Object?>{},
+                  if (agent != 'copilot')
                     'unattributedVariantUsage': {'totalTokens': 250},
                 },
               },
@@ -46,7 +46,7 @@ AgentUsageReport report({bool revised = false}) => AgentUsageReport.fromAgents(
 
 AgentUsageTimelineData timeline(AgentUsageReport source) =>
     buildAgentUsageTimelineData(source, AgentUsageChartGrouping.model, const {
-      'cursor',
+      'copilot',
       'kimi-code',
     }, anchor: DateTime(2026, 9, 13));
 
@@ -83,7 +83,7 @@ void main() {
       expect(data.shareSeriesLabels, ['kimi-k3']);
       expect(data.totalFor('kimi-k3'), 1000);
       final sources = data.modelSources['kimi-k3']!;
-      expect(sources.map((source) => source.agentId), ['cursor', 'kimi-code']);
+      expect(sources.map((source) => source.agentId), ['copilot', 'kimi-code']);
       expect(sources.first.usage.variants.keys, [
         'High',
         'Extra High',
@@ -105,23 +105,24 @@ void main() {
         find.byKey(const ValueKey('usage-model-expand-kimi-k3')),
       );
       await tester.pumpAndSettle();
-      final cursorSegment = find.byKey(
-        const ValueKey('usage-source-segment-kimi-k3-cursor'),
+      final copilotSegment = find.byKey(
+        const ValueKey('usage-source-segment-kimi-k3-copilot'),
       );
       final kimiSegment = find.byKey(
         const ValueKey('usage-source-segment-kimi-k3-kimi-code'),
       );
       expect(
-        tester.getSize(cursorSegment).width / tester.getSize(kimiSegment).width,
+        tester.getSize(copilotSegment).width /
+            tester.getSize(kimiSegment).width,
         closeTo(3, 0.01),
       );
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
-      await mouse.moveTo(tester.getCenter(cursorSegment));
+      await mouse.moveTo(tester.getCenter(copilotSegment));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 200));
       final hover = find.byKey(
-        const ValueKey('usage-source-hover-card-cursor'),
+        const ValueKey('usage-source-hover-card-copilot'),
       );
       expect(hover, findsOneWidget);
       expect(
@@ -144,7 +145,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pumpWidget(surface(report(revised: true)));
       await tester.pumpAndSettle();
-      await mouse.moveTo(tester.getCenter(cursorSegment));
+      await mouse.moveTo(tester.getCenter(copilotSegment));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 200));
       expect(

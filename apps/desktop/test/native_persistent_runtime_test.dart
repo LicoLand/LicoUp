@@ -19,16 +19,15 @@ if [ -f "$LICO_TEST_STARTS" ]; then count=$(cat "$LICO_TEST_STARTS"); fi
 count=$((count + 1))
 printf '%s' "$count" > "$LICO_TEST_STARTS"
 while IFS= read -r line; do
-  request_id=$(printf '%s' "$line" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
-  workflow_id=$(printf '%s' "$line" | sed -n 's/.*"workflowId":"\([^"]*\)".*/\1/p')
+  request_id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
   case "$line" in
     *'"method":"agent.conversation.send"'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":1,"event":{"event":"agent.message.chunk","sessionId":"session-1","turnId":"native-turn-1","turnHandle":"turn-1","conversationId":"conversation-1","cursor":1,"payload":{"ordinal":1}}}\n' "$request_id" "$workflow_id"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":1,"event":{"event":"agent.message.chunk","sessionId":"session-1","turnId":"native-turn-1","turnHandle":"turn-1","conversationId":"conversation-1","cursor":1,"payload":{"ordinal":1}}}}\n' "$request_id"
       exit 0
       ;;
     *'"method":"agent.conversation.attach"'*'"conversationId":"conversation-1"'*'"afterCursor":1'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":1,"event":{"event":"agent.message.chunk","sessionId":"session-1","turnId":"native-turn-1","turnHandle":"turn-1","conversationId":"conversation-1","cursor":2,"payload":{"ordinal":2}}}\n' "$request_id" "$workflow_id"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"terminal","sequence":2,"ok":true,"result":{"ok":true,"sessionId":"session-1","turnId":"native-turn-1"}}\n' "$request_id" "$workflow_id"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":1,"event":{"event":"agent.message.chunk","sessionId":"session-1","turnId":"native-turn-1","turnHandle":"turn-1","conversationId":"conversation-1","cursor":2,"payload":{"ordinal":2}}}}\n' "$request_id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"ok":true,"sessionId":"session-1","turnId":"native-turn-1"}}\n' "$request_id"
       exit 0
       ;;
   esac
@@ -55,7 +54,7 @@ done
       [1, 2],
     );
     expect(frames.last['event'], 'done');
-    expect(context.startedArguments, everyElement(['rpc', 'conversation']));
+    expect(context.startedArguments, everyElement(['serve', '--stdio']));
     expect(context.startCount, 2);
   });
 }
@@ -72,7 +71,10 @@ class _ProcessContext implements NativeCliProcessContext {
   Duration get requestTimeout => const Duration(seconds: 2);
 
   @override
-  Future<Map<String, String>?> buildEnvironment() async => environment;
+  Future<Map<String, String>?> buildEnvironment() async => {
+    'LICOUP_HOME': executable.parent.path,
+    ...?environment,
+  };
 
   @override
   Future<File?> resolveCliBinary() async => executable;

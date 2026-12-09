@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/stream_observation.dart';
+import 'package:licoup/src/platform/native_client/stream_observation.dart';
 import 'package:licoup/src/platform/storage/bounded_json_lines.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 

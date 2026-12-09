@@ -693,9 +693,9 @@ final class _MessagingFeatureSidebarListState
     extends State<MessagingFeatureSidebarList> {
   static const _defaultItems = <MessagingFeatureItem>[
     MessagingFeatureItem.agentHub,
+    MessagingFeatureItem.statsPanel,
     MessagingFeatureItem.modelGateway,
     MessagingFeatureItem.devices,
-    MessagingFeatureItem.statsPanel,
   ];
 
   late List<MessagingFeatureItem> _order = _itemsFor(

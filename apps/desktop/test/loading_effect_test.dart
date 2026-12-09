@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:licoup/src/frontend/shared/ui/lico_quarter_ring_spinner.dart';
 import 'package:licoup/src/frontend/appearance/loading_effect_catalog.dart';
 import 'package:licoup/src/frontend/shared/messaging/conversation_motion/conversation_particle_field.dart';
 import 'package:licoup/src/frontend/shared/messaging/conversation_motion_surface.dart';
@@ -133,7 +134,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(LicoQuarterRingSpinner), findsOneWidget);
       expect(tester.binding.transientCallbackCount, 0);
     }
   });

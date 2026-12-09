@@ -158,7 +158,7 @@
     },
     {
       "path": "apps/desktop/test/layout/profiles/dashboard/desktop/goldens/dashboard_devices_surface.png",
-      "digest": "sha256:8503d91d305c0f1cfd32afef62a10fdf2638b86670a362cb6ce9b93f09288386"
+      "digest": "sha256:abd0e9ba852adf5ee63ed2e4e84203a5920f4daad5f0ba30cfd307410c4265e2"
     },
     {
       "path": "apps/desktop/test/layout/profiles/dashboard/desktop/goldens/dashboard_features_reorder_restored.png",
@@ -173,5 +173,5 @@
       "digest": "sha256:8f94941aa7ba7b5b186ccbc21cb7672c8ab95687c585d66962127eb8c97bb612"
     }
   ],
-  "manifestDigest": "sha256:202383cea2ad9b77913f004e76ae491300fc4ea0f2bb9fb63e9835eca3bb0a10"
+  "manifestDigest": "sha256:b943b308c1b7711dda48db808ad0b3070dc875c1413384e9c62f7e882293b267"
 }

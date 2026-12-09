@@ -10,6 +10,7 @@ import 'package:licoup/src/frontend/features/agents/ui/agent_usage_wave_chart_pa
 import 'package:licoup/src/frontend/features/agents/ui/agent_usage_window_control.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
 final class AgentUsageWaveOverview extends StatefulWidget {
@@ -23,6 +24,8 @@ final class AgentUsageWaveOverview extends StatefulWidget {
     required this.onWindowChanged,
     this.showGroupingControl = true,
     this.tooltipSemanticLabel,
+    this.loading = false,
+    this.failed = false,
   });
 
   final AgentUsageChartGrouping grouping;
@@ -33,6 +36,11 @@ final class AgentUsageWaveOverview extends StatefulWidget {
   final ValueChanged<int> onWindowChanged;
   final bool showGroupingControl;
   final String Function(DateTime date)? tooltipSemanticLabel;
+
+  /// Frame-first states: the coordinate grid, axes and controls stay painted
+  /// while the inline status is layered on top of the chart frame.
+  final bool loading;
+  final bool failed;
 
   @override
   State<AgentUsageWaveOverview> createState() => _AgentUsageWaveOverviewState();
@@ -174,7 +182,7 @@ final class _AgentUsageWaveOverviewState extends State<AgentUsageWaveOverview> {
           ],
         ),
         const SizedBox(height: 10),
-        if (widget.timeline.isEmpty)
+        if (widget.timeline.isEmpty && !widget.loading && !widget.failed)
           SizedBox(
             height: agentUsageChartHeight,
             child: Center(
@@ -194,25 +202,52 @@ final class _AgentUsageWaveOverviewState extends State<AgentUsageWaveOverview> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final size = Size(constraints.maxWidth, constraints.maxHeight);
-                return MouseRegion(
-                  key: const ValueKey('usage-wave-chart-interaction'),
-                  cursor: SystemMouseCursors.precise,
-                  onHover: (event) => _handleHover(event, size),
-                  onExit: (_) => _clearHover(),
-                  child: CustomPaint(
-                    size: size,
-                    painter: AgentUsageWaveChartPainter(
-                      labelStyle: Theme.of(context).textTheme.labelSmall!
-                          .copyWith(
-                            color: colors.textMuted,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                          ),
-                      timeline: widget.timeline,
-                      colors: colors,
-                      hoveredSnapshotIndex: _hoveredSnapshotIndex,
-                    ),
+                final frame = CustomPaint(
+                  size: size,
+                  painter: AgentUsageWaveChartPainter(
+                    labelStyle: Theme.of(context).textTheme.labelSmall!
+                        .copyWith(
+                          color: colors.textMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                        ),
+                    timeline: widget.timeline,
+                    colors: colors,
+                    hoveredSnapshotIndex: _hoveredSnapshotIndex,
                   ),
+                );
+                final chart = widget.loading || widget.failed
+                    ? frame
+                    : MouseRegion(
+                        key: const ValueKey('usage-wave-chart-interaction'),
+                        cursor: SystemMouseCursors.precise,
+                        onHover: (event) => _handleHover(event, size),
+                        onExit: (_) => _clearHover(),
+                        child: frame,
+                      );
+                if (!widget.loading && !widget.failed) {
+                  return chart;
+                }
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    chart,
+                    Center(
+                      child: IgnorePointer(
+                        child: widget.loading
+                            ? const _AgentUsageInlineLoading()
+                            : Text(
+                                strings.usageLoadFailed,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: colors.textMuted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -221,6 +256,43 @@ final class _AgentUsageWaveOverviewState extends State<AgentUsageWaveOverview> {
           AgentUsageChartLegend(timeline: widget.timeline),
         ],
       ],
+    );
+  }
+}
+
+final class _AgentUsageInlineLoading extends StatelessWidget {
+  const _AgentUsageInlineLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    final strings = LicoStrings.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.surfaceRaised.withValues(alpha: 0.90),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.line.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LicoLoadingIndicator(
+            size: 18,
+            strokeWidth: 2.2,
+            color: colors.primary,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            strings.usageLoading,
+            style: TextStyle(
+              color: colors.textMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/shared/messaging/conversation_motion/conversation_particle_field.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_effect.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_quarter_ring_spinner.dart';
 
 /// Compiled renderers. Persist only the id; constructing this catalog starts no
 /// ticker, particle simulation, capture, or I/O.
@@ -39,7 +40,7 @@ Widget buildSimpleLoadingSpinner(
   double size,
   double strokeWidth,
   Color? color,
-) => CircularProgressIndicator(strokeWidth: strokeWidth, color: color);
+) => LicoQuarterRingSpinner(strokeWidth: strokeWidth, color: color);
 
 Widget buildParticleConversationMotion(
   BuildContext context,

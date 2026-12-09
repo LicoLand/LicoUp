@@ -116,7 +116,7 @@ class ModelSelectionDimension {
     required Set<String> knownStates,
     required String unknownState,
   }) {
-    final map = json is Map ? json : const {};
+    final map = json is Map<String, Object?> ? json : const <String, Object?>{};
     final parsed = _optionalCode(map['state']);
     return ModelSelectionDimension(
       state: parsed != null && knownStates.contains(parsed)
@@ -159,7 +159,7 @@ class ModelSelectionAvailability {
       observedAtUnixMs != null;
 
   factory ModelSelectionAvailability.fromJson(Object? json) {
-    final map = json is Map ? json : const {};
+    final map = json is Map<String, Object?> ? json : const <String, Object?>{};
     final parsed = _optionalCode(map['state']);
     final known = const {
       ModelSelectionAvailabilityState.observed,
@@ -209,7 +209,7 @@ class ModelSelectionScopeOutcome {
   bool get isAllowed => state == ModelSelectionScopeState.allowed;
 
   factory ModelSelectionScopeOutcome.fromJson(Object? json) {
-    final map = json is Map ? json : const {};
+    final map = json is Map<String, Object?> ? json : const <String, Object?>{};
     final scope = _optionalCode(map['scope']);
     final parsed = _optionalCode(map['state']);
     final known = const {
@@ -284,7 +284,7 @@ class ModelSelectionEntry {
   bool executes(String scope) => outcomeFor(scope)?.isAllowed ?? false;
 
   factory ModelSelectionEntry.fromJson(Object? json) {
-    final map = json is Map ? json : const {};
+    final map = json is Map<String, Object?> ? json : const <String, Object?>{};
     final providers = <String>[];
     final rawProviders = map['providers'];
     if (rawProviders is List) {

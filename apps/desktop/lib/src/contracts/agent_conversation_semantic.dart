@@ -166,7 +166,7 @@ class AgentSemanticConversation {
     }
 
     final thread = (json['thread'] as List? ?? const [])
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((item) => item.cast<String, dynamic>())
         .map(
           (event) => parseEvent(
@@ -180,7 +180,7 @@ class AgentSemanticConversation {
         .where((message) => message.isDisplayable)
         .toList(growable: false);
     final execution = (json['execution'] as List? ?? const [])
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((item) => item.cast<String, dynamic>())
         .map((event) {
           final eventKind = (event['eventKind'] ?? 'event').toString();
@@ -209,7 +209,7 @@ class AgentSemanticConversation {
         .where((message) => message.isDisplayable)
         .toList(growable: false);
     final artifacts = (json['artifacts'] as List? ?? const [])
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map(
           (item) =>
               AgentSemanticArtifactRef.fromJson(item.cast<String, dynamic>()),
@@ -220,7 +220,7 @@ class AgentSemanticConversation {
         const <String, dynamic>{};
     final rawRefs =
         ((json['raw'] as Map?)?['evidenceRefs'] as List? ?? const [])
-            .whereType<Map>()
+            .whereType<Map<dynamic, dynamic>>()
             .map(
               (item) => AgentSemanticEvidenceRef.fromJson(
                 item.cast<String, dynamic>(),

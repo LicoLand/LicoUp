@@ -428,7 +428,7 @@ final class _GatewayBootstrapAgentService extends AgentService {
       return {
         'ok': true,
         'entries': inventoryIsEmpty
-            ? const []
+            ? const <Map<String, Object?>>[]
             : const [
                 {'credentialId': 'synthetic'},
               ],

@@ -62,7 +62,15 @@ class TargetCandidate {
     return supportedActions.contains(action);
   }
 
-  bool get visibleInClient => status != 'not-detected';
+  bool get visibleInClient {
+    // Retired adapters never surface anywhere in the client, even when a
+    // stale scan row or cached snapshot still carries them.
+    const retired = {'lico-agent', 'cursor', 'kimi'};
+    if (retired.contains(target) || retired.contains(id)) {
+      return false;
+    }
+    return status != 'not-detected';
+  }
 
   /// Catalog sources that exist only after the user opens that Agent's
   /// conversation interface: native CLI lookup or another app's named store.
@@ -72,7 +80,6 @@ class TargetCandidate {
       return false;
     }
     const selected = {
-      'cursor-cli',
       'antigravity-cli',
       'antigravity-local',
       'kilo-cli',
@@ -81,8 +88,74 @@ class TargetCandidate {
       'deepseek-harness-installed-adapter',
       'opencode-cli:models',
       'pi-cli:list-models',
+      'devin-cli:models',
+      'factory-settings',
+      'factory-model-cache',
     };
-    return sources.any((source) => selected.contains(source.toString()));
+    if (sources.any((source) => selected.contains(source.toString()))) {
+      return true;
+    }
+    // Any catalog the native lookup already marked available with concrete
+    // models counts as discovered — the source vocabulary grows with the
+    // CLI's live lookup lanes and must not reject them here.
+    final models = modelCatalog['models'];
+    return modelCatalog['status'] == 'available' &&
+        models is List &&
+        models.isNotEmpty;
+  }
+
+  /// Devin fusion pairs: `modelCatalog['fusion']` carries the structured
+  /// lead/sidekick metadata the CLI extracted from the Cartesian fusion rows.
+  bool get supportsFusion {
+    final fusion = modelCatalog['fusion'];
+    return fusion is Map<String, dynamic> && fusion['supported'] == true;
+  }
+
+  List<String> get fusionLeadModels {
+    final fusion = modelCatalog['fusion'];
+    if (fusion is! Map<String, dynamic>) {
+      return const [];
+    }
+    final leads = fusion['leadModels'];
+    return leads is List
+        ? leads.map((value) => value.toString()).toList(growable: false)
+        : const [];
+  }
+
+  List<String> get fusionSidekickModels {
+    final fusion = modelCatalog['fusion'];
+    if (fusion is! Map<String, dynamic>) {
+      return const [];
+    }
+    final sidekicks = fusion['sidekickModels'];
+    return sidekicks is List
+        ? sidekicks.map((value) => value.toString()).toList(growable: false)
+        : const [];
+  }
+
+  /// Splits `fusion-<lead>-sidekick-<sidekick>` into its two slots; anything
+  /// else is not a fusion model id.
+  static ({String lead, String sidekick})? parseFusionModelId(String id) {
+    const prefix = 'fusion-';
+    const separator = '-sidekick-';
+    if (!id.startsWith(prefix)) {
+      return null;
+    }
+    final body = id.substring(prefix.length);
+    final split = body.indexOf(separator);
+    if (split <= 0) {
+      return null;
+    }
+    final lead = body.substring(0, split);
+    final sidekick = body.substring(split + separator.length);
+    if (lead.isEmpty || sidekick.isEmpty) {
+      return null;
+    }
+    return (lead: lead, sidekick: sidekick);
+  }
+
+  static String composeFusionModelId(String lead, String sidekick) {
+    return 'fusion-$lead-sidekick-$sidekick';
   }
 
   /// Host-local presence used by Agent Hub: a detected/configured/available
@@ -125,7 +198,7 @@ class TargetCandidate {
       return false;
     }
     final hostValue = runtimeConnection['host'];
-    final userValue = runtimeConnection['user'];
+    final Object? userValue = runtimeConnection['user'];
     final executableValue = runtimeConnection['remoteExecutable'];
     final workingDirectoryValue = runtimeConnection['workingDirectory'];
     final runtimeProtocolValue = runtimeConnection['runtimeProtocol'];
@@ -147,7 +220,8 @@ class TargetCandidate {
         !host.startsWith('-') &&
         RegExp(r'^[A-Za-z0-9._:\[\]-]+$').hasMatch(host) &&
         (userValue == null ||
-            (userValue.isNotEmpty &&
+            (userValue is String &&
+                userValue.isNotEmpty &&
                 userValue.length <= 255 &&
                 !userValue.startsWith('-') &&
                 RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(userValue))) &&

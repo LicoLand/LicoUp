@@ -14,7 +14,9 @@ import 'package:licoup/src/frontend/features/settings/ui/settings_panel_widgets.
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
 import 'package:licoup/src/frontend/layout/layout_registry.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/layout/layout_scope.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_sidebar_drag_handle.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
@@ -23,6 +25,7 @@ import 'package:licoup/src/presentation/settings/settings_binding.dart';
 import 'package:licoup/src/presentation/settings/settings_inputs.dart';
 import 'package:licoup/src/presentation/settings/settings_intent.dart';
 import 'package:licoup/src/presentation/settings/settings_providers.dart';
+import 'package:licoup/src/contracts/presentation/built_in_layout_spec.dart';
 
 const _eagerProfileOptionLimit = 12;
 const _virtualizedVisibleRows = 3;
@@ -204,6 +207,35 @@ final class LayoutProfileSelector extends StatelessWidget {
                         onChanged: (styleId) => binding.intents.send(
                           SetLayoutStyle(profile.id.value, styleId.value),
                         ),
+                      ),
+                    ),
+              // Sidebar placement belongs to the arrangement, not the theme:
+              // plain pins the rail left permanently, card and desktop let the
+              // user flip the conversation sidebar through the retained
+              // presentation channel (and the sidebar's own drag grip).
+              if (surface == LayoutRuntimeSurface.desktop)
+                for (final profile in profiles)
+                  if (choices[profile.id.value]!.selected &&
+                      (profile.id.value == 'desktop' ||
+                          _previewStyleFor(profile, settings, choices) !=
+                              BuiltInLayoutSpec.dashboardPlainStyleId))
+                    Padding(
+                      key: const ValueKey<String>(
+                        'layout-sidebar-placement-selector',
+                      ),
+                      padding: EdgeInsets.fromLTRB(
+                        presentation.selectorGridPadding
+                            .resolve(Directionality.of(context))
+                            .left,
+                        LicoContentSpacing.item,
+                        presentation.selectorGridPadding
+                            .resolve(Directionality.of(context))
+                            .right,
+                        0,
+                      ),
+                      child: _SidebarPlacementRow(
+                        defaultRight: false,
+                        strings: strings,
                       ),
                     ),
               const SizedBox(height: LicoContentSpacing.item),
@@ -444,6 +476,7 @@ final class _LayoutProfileOption extends StatelessWidget {
               color: Colors.transparent,
               child: InkWell(
                 onTap: activate,
+                borderRadius: BorderRadius.circular(LicoRadius.floating),
                 canRequestFocus: enabled,
                 mouseCursor: enabled
                     ? SystemMouseCursors.click
@@ -550,4 +583,74 @@ final class _LayoutSelectorStatus extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The 导航栏 placement row: a compact segmented control persisting left or
+/// right through the shared presentation channel both shells read.
+final class _SidebarPlacementRow extends StatefulWidget {
+  const _SidebarPlacementRow({
+    required this.defaultRight,
+    required this.strings,
+  });
+
+  final bool defaultRight;
+  final LicoStrings strings;
+
+  @override
+  State<_SidebarPlacementRow> createState() => _SidebarPlacementRowState();
+}
+
+final class _SidebarPlacementRowState extends State<_SidebarPlacementRow> {
+  bool? _onRight;
+
+  @override
+  void initState() {
+    super.initState();
+    LicoSidebarSideNotifier.instance.addListener(_sync);
+  }
+
+  @override
+  void dispose() {
+    LicoSidebarSideNotifier.instance.removeListener(_sync);
+    super.dispose();
+  }
+
+  void _sync() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = LayoutScope.maybeOf(context);
+    final colors = context.licoColors;
+    final onRight =
+        _onRight ??
+        readSidebarOnRight(scope?.state, defaultRight: widget.defaultRight);
+    final strings = widget.strings;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text(
+            strings.sidebarPlacementLabel,
+            style: TextStyle(fontSize: 13, color: colors.textSecondary),
+          ),
+        ),
+        SettingsSegmentedControl<bool>(
+          key: const ValueKey<String>('layout-sidebar-placement-segments'),
+          width: double.infinity,
+          segments: [
+            (value: false, label: strings.sidebarLeft),
+            (value: true, label: strings.sidebarRight),
+          ],
+          selected: onRight,
+          onChanged: (value) {
+            setState(() => _onRight = value);
+            writeSidebarOnRight(scope?.state, value);
+          },
+        ),
+      ],
+    );
+  }
 }

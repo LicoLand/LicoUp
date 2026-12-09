@@ -211,7 +211,7 @@ LayoutProjection resolveLayoutProjection(
       surface: measured.surface,
       viewport: measured.viewport,
       operationEpoch: 0,
-      effectiveStyleId: loading ? null : state.effectiveStyleId,
+      effectiveStyleId: state.effectiveStyleId,
     ),
   );
 }

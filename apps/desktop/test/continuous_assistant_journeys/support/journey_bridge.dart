@@ -275,7 +275,7 @@ final class JourneyBridge
   Map<String, dynamic> _appendDiagnostic(Map<String, dynamic> request) {
     final conversationId = (request['conversationId'] ?? '').toString();
     final parts = ((request['parts'] as List?) ?? const <dynamic>[])
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map(Map<String, dynamic>.from)
         .toList(growable: false);
     final sequence = _nextChildSequence(conversationId);

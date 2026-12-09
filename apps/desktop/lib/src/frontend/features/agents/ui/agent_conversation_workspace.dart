@@ -33,6 +33,8 @@ import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/layout/layout_agents_directive.dart';
 import 'package:licoup/src/frontend/layout/layout_agents_strategy.dart';
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
+import 'package:licoup/src/frontend/layout/profiles/dashboard/desktop/presentation/dashboard_card_destination_presentations.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_sidebar_drag_handle.dart';
 import 'package:licoup/src/frontend/layout/layout_palette.dart';
 import 'package:licoup/src/frontend/layout/layout_scope.dart';
 import 'package:licoup/src/frontend/shared/messaging/messaging_sidebar_column.dart';
@@ -80,6 +82,9 @@ class _AgentConversationWorkspaceState
     extends State<AgentConversationWorkspace> {
   bool _sidebarCollapsed = false;
   double _sidebarWidth = agentsSidebarMinWidth;
+  // `卡片` lets the conversation list flip sides; `平铺` stays pinned
+  // left and the desktop shell inverts the whole pane instead.
+  bool _sidebarOnRight = false;
   LayoutScopedState? _layoutState;
   String? _layoutStateIdentity;
   StreamSubscription<ConversationEffect>? _conversationEffects;
@@ -92,6 +97,7 @@ class _AgentConversationWorkspaceState
   @override
   void initState() {
     super.initState();
+    LicoSidebarSideNotifier.instance.addListener(_syncSidebarSide);
     _listenForConversationEffects();
   }
 
@@ -104,6 +110,13 @@ class _AgentConversationWorkspaceState
     )) {
       unawaited(_conversationEffects?.cancel());
       _listenForConversationEffects();
+    }
+  }
+
+  void _syncSidebarSide() {
+    final next = readSidebarOnRight(_layoutState, defaultRight: false);
+    if (next != _sidebarOnRight && mounted) {
+      setState(() => _sidebarOnRight = next);
     }
   }
 
@@ -132,12 +145,16 @@ class _AgentConversationWorkspaceState
         ? !history.expanded
         : false;
     _sidebarWidth = sidebar is LayoutPaneExtentState
-        ? sidebar.extent.clamp(agentsSidebarMinWidth, agentsSidebarMaxWidth)
+        ? sidebar.extent
+              .clamp(agentsSidebarMinWidth, agentsSidebarMaxWidth)
+              .toDouble()
         : agentsSidebarMinWidth;
+    _sidebarOnRight = readSidebarOnRight(scope.state, defaultRight: false);
   }
 
   @override
   void dispose() {
+    LicoSidebarSideNotifier.instance.removeListener(_syncSidebarSide);
     unawaited(_conversationEffects?.cancel());
     super.dispose();
   }
@@ -599,6 +616,10 @@ class _AgentConversationWorkspaceState
                   sidebar: sidebar,
                   detail: framedDetail,
                   sidebarCollapsed: sidebarCollapsed,
+                  sidebarOnRight:
+                      identical(presentation, dashboardCardAgentsPresentation)
+                      ? _sidebarOnRight
+                      : false,
                 )
               : Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -607,7 +628,35 @@ class _AgentConversationWorkspaceState
                       presentation.frameSidebar(
                         context,
                         key: const Key('agents-workspace-sidebar-card'),
-                        child: SizedBox(width: width, child: sidebar),
+                        child: SizedBox(
+                          width: width,
+                          child: Stack(
+                            children: [
+                              Positioned.fill(child: sidebar),
+                              if (identical(
+                                presentation,
+                                dashboardCardAgentsPresentation,
+                              ))
+                                Positioned(
+                                  top: 2,
+                                  left: 0,
+                                  right: 0,
+                                  child: Center(
+                                    child: LicoSidebarDragHandle(
+                                      key: const Key(
+                                        'agents-workspace-sidebar-drag-handle',
+                                      ),
+                                      sidebarOnRight: _sidebarOnRight,
+                                      onFlip: (next) {
+                                        setState(() => _sidebarOnRight = next);
+                                        writeSidebarOnRight(_layoutState, next);
+                                      },
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     Expanded(
                       child: PaneEdgeDragHandle(
@@ -927,6 +976,7 @@ class _AgentConversationWorkspaceState
           conversations: canonical.groupConversations,
           selectedConversationId: canonical.conversationId,
           highlightedChildConversationId: canonical.conversationId,
+          targets: agents.targetDetails,
           onSelect: selectGroup,
           onCreate: createGroup,
         ),
@@ -1058,6 +1108,8 @@ class _AgentConversationWorkspaceState
       reasoningEffortOptions: composer.reasoningEffortOptions,
       selectedReasoningEffort: composer.selectedReasoningEffort,
       defaultReasoningEffort: composer.defaultReasoningEffort,
+      permissionModeOptions: composer.permissionModeOptions,
+      selectedPermissionMode: composer.selectedPermissionMode,
       showWorkingDirectory: showWorkingDirectory,
       workingDirectory: showWorkingDirectory ? composer.workingDirectory : '',
       workingDirectorySelectable:
@@ -1089,6 +1141,9 @@ class _AgentConversationWorkspaceState
           widget.conversation.intents.send(SelectConversationModel(model)),
       onReasoningEffortChanged: (reasoningEffort) => widget.conversation.intents
           .send(SelectConversationReasoningEffort(reasoningEffort)),
+      onPermissionModeChanged: (mode) => widget.conversation.intents.send(
+        SelectConversationPermissionMode(mode),
+      ),
       onDraftChanged: (draft) => widget.conversation.intents.send(
         UpdateConversationDraft(composer.conversationId, draft),
       ),

@@ -20,6 +20,7 @@ import 'package:licoup/src/frontend/shared/messaging/messaging_sidebar_column.da
 import 'package:licoup/src/frontend/shared/messaging/messaging_sidebar_foundation.dart';
 import 'package:licoup/src/frontend/shared/messaging/messaging_sidebar_navigation.dart';
 import 'package:licoup/src/frontend/shared/messaging/messaging_traffic_light_anchor.dart';
+import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_list_typography.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_selection_highlight.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_toast.dart';
@@ -77,7 +78,7 @@ final class _DashboardPlainShellState extends State<_DashboardPlainShell> {
         DashboardRailItem.features =>
           dashboardRailFeatureColumnHosts(widget.data.activeDestination)
               ? widget.data.activeDestination
-              : ClientSection.models,
+              : ClientSection.monitoring,
         DashboardRailItem.settings => ClientSection.settings,
       });
 
@@ -144,50 +145,59 @@ final class _DashboardPlainShellState extends State<_DashboardPlainShell> {
             ColoredBox(
               color: colors.isDark
                   ? LicoPaneGlass.navGlassFill
-                  : Colors.transparent,
+                  : Color.lerp(colors.background, colors.surfaceSunken, 0.55)!,
               child: SizedBox(
                 width: DashboardPlainMetrics.railExtent,
-                child: Stack(
-                  children: [
-                    // The drag region is the rail's top strip's bottom layer:
-                    // the anchor claims no hits, so empty pixels drag the
-                    // window and a double tap zooms it — under the lights
-                    // the native buttons take their own clicks.
-                    const Positioned(
-                      key: Key('dashboard-plain-drag-strip'),
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: MessagingDesktopMetrics.sidebarTopRowExtent,
-                      child: LicoWindowDragRegion(child: SizedBox.expand()),
-                    ),
-                    Column(
-                      children: [
-                        // The shell's single traffic-light anchor reporter:
-                        // the rail's top strip gives the lights an equal top,
-                        // bottom and left inset.
-                        const SizedBox(
-                          key: Key('dashboard-plain-light-strip'),
-                          height: MessagingDesktopMetrics.sidebarTopRowExtent,
-                          child: MessagingTrafficLightAnchor(
-                            width: DashboardPlainMetrics.railExtent,
+                child: CustomPaint(
+                  foregroundPainter: colors.isDark
+                      ? null
+                      : ContinuousEdgeHairlinePainter(
+                          color: colors.line.withValues(alpha: 0.75),
+                          edge: AxisDirection.right,
+                        ),
+                  child: Stack(
+                    children: [
+                      // The drag region is the rail's top strip's bottom layer:
+                      // the anchor claims no hits, so empty pixels drag the
+                      // window and a double tap zooms it — under the lights
+                      // the native buttons take their own clicks.
+                      const Positioned(
+                        key: Key('dashboard-plain-drag-strip'),
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: MessagingDesktopMetrics.sidebarTopRowExtent,
+                        child: LicoWindowDragRegion(child: SizedBox.expand()),
+                      ),
+                      Column(
+                        children: [
+                          // The shell's single traffic-light anchor reporter:
+                          // the rail's top strip gives the lights an equal top,
+                          // bottom and left inset.
+                          const SizedBox(
+                            key: Key('dashboard-plain-light-strip'),
                             height: MessagingDesktopMetrics.sidebarTopRowExtent,
-                          ),
-                        ),
-                        Expanded(
-                          child: DashboardRail(
-                            selected: dashboardRailItemFor(
-                              data.activeDestination,
+                            child: MessagingTrafficLightAnchor(
+                              width: DashboardPlainMetrics.railExtent,
+                              height:
+                                  MessagingDesktopMetrics.sidebarTopRowExtent,
                             ),
-                            selfMascotId: selfMascotIdentity.value,
-                            onSelfMascotChanged: (id) =>
-                                setState(() => selfMascotIdentity.value = id),
-                            onSelect: _openRailSection,
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          Expanded(
+                            child: DashboardRail(
+                              selected: dashboardRailItemFor(
+                                data.activeDestination,
+                              ),
+                              selfMascotId: selfMascotIdentity.value,
+                              onSelfMascotChanged: (id) =>
+                                  setState(() => selfMascotIdentity.value = id),
+                              onSelect: _openRailSection,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

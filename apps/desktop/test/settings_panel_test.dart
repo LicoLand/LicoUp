@@ -73,7 +73,7 @@ void main() {
     expect(find.byKey(const Key('settings-locale-dropdown')), findsOneWidget);
     await tester.tap(find.byKey(const Key('settings-locale-dropdown')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byKey(const Key('settings-locale-en')).last);
+    await tester.tap(find.text('English').last);
     await tester.pump();
 
     final localeIntent = fixture.intents.values

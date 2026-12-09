@@ -14,6 +14,7 @@ import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_conve
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_details_panel.dart';
 import 'package:licoup/src/frontend/features/agents/ui/messaging/messaging_header_directive_controls.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/messaging/messaging_traffic_light_anchor.dart';
 import 'package:licoup/src/frontend/shared/platform/client_platform.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_icon_button.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
@@ -195,9 +196,13 @@ class MessagingConversationHeader extends StatelessWidget {
       ),
     );
 
+    final leadingClearance =
+        MessagingTrafficLightLeadingClearance.maybeOf(context)?.leadingExtent ??
+        0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        MessagingDesktopMetrics.conversationHeaderCapsuleInsetH,
+      padding: EdgeInsets.fromLTRB(
+        MessagingDesktopMetrics.conversationHeaderCapsuleInsetH +
+            leadingClearance,
         MessagingDesktopMetrics.conversationHeaderCapsuleInsetV,
         MessagingDesktopMetrics.conversationHeaderCapsuleInsetH,
         MessagingDesktopMetrics.conversationHeaderCapsuleInsetV,

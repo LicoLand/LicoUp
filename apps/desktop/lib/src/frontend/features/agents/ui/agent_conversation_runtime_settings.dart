@@ -132,7 +132,7 @@ class _RuntimeModelSelect extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 150, maxWidth: 240),
       child: ApplePopupSelect<String>(
         value: selectedOptionValue,
-        hint: strings.defaultModelUnavailable,
+        hint: strings.selectModel,
         isExpanded: true,
         dense: true,
         enabled: enabled,

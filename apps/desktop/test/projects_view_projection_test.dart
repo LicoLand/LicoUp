@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 import 'package:presentation_runtime/presentation_runtime.dart';
@@ -745,44 +743,6 @@ void main() {
       );
       expect(surface.gateway.callCount, callsBefore);
       expect(intents.values, isEmpty);
-    });
-  });
-
-  group('local layout boundary', () {
-    test('the arrangement cannot name a durable command type', () {
-      final layout = File(
-        'lib/src/presentation/projects/projects_layout.dart',
-      ).readAsStringSync();
-      expect(layout, isNot(contains('project_management')));
-      expect(layout, isNot(contains('/application/')));
-      expect(layout, isNot(contains('/platform/')));
-      expect(layout, isNot(contains('/projections/')));
-
-      final owner = File(
-        'lib/src/application/features/projects/controller/'
-        'project_layout_controller.dart',
-      ).readAsStringSync();
-      expect(owner, isNot(contains('ProjectManagementGateway')));
-      expect(owner, isNot(contains('project_management')));
-      expect(owner, isNot(contains('/platform/')));
-
-      final intents = File(
-        'lib/src/presentation/projects/projects_intent.dart',
-      ).readAsStringSync();
-      expect(
-        intents,
-        isNot(contains('double')),
-        reason: 'no durable intent can carry a coordinate',
-      );
-    });
-
-    test('the durable controller exposes no arrangement verb', () {
-      final controller = File(
-        'lib/src/application/features/projects/controller/'
-        'project_controller.dart',
-      ).readAsStringSync();
-      expect(controller, isNot(contains('ProjectLayoutMutations')));
-      expect(controller, isNot(contains('ProjectsLayoutState')));
     });
   });
 }

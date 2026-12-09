@@ -240,3 +240,29 @@ _DailyUsageEntry? _dailyUsageEntryFromValue(String date, Object? value) {
     breakdown: breakdown,
   );
 }
+
+/// Frame-first placeholder: the full day grid with zero values and no series,
+/// so the wave chart paints its coordinate gridlines, Y baseline and date
+/// axis before any usage data arrives. `hasDailyBreakdown` stays true because
+/// the frame itself is never a breakdown-unavailable state.
+AgentUsageTimelineData buildAgentUsagePlaceholderTimelineData({
+  required int displayDayCount,
+  DateTime? now,
+}) {
+  final end = now ?? DateTime.now();
+  final snapshots = [
+    for (var index = displayDayCount - 1; index >= 0; index--)
+      AgentUsageSnapshot(
+        time: DateTime(end.year, end.month, end.day - index),
+        values: const {},
+      ),
+  ];
+  return AgentUsageTimelineData(
+    snapshots: snapshots,
+    series: const [],
+    seriesTotals: const {},
+    shareSeriesLabels: const [],
+    groupTotal: 0,
+    hasDailyBreakdown: true,
+  );
+}

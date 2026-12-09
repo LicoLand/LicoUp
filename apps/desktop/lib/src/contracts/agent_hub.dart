@@ -212,7 +212,7 @@ final class AgentHubInstallChannel {
       return const [];
     }
     return raw
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .map((item) {
           final card = Map<String, dynamic>.from(item);
           return AgentHubInstallChannel(

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:licoup/src/application/features/agents/agent_product_names.dart';
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 import 'package:licoup/src/application/features/agents/conversation/conversation_runtime_options.dart';
 import 'package:licoup/src/application/features/agents/workspace/agent_workspace_coordinator.dart';
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
@@ -234,6 +234,48 @@ mixin ConversationSelectionStore on AgentWorkspaceCoordinator {
         agent.target: '',
       };
     }
+    lastError = '';
+    agentWorkspaceNotifyActiveConversationChanged();
+    agentWorkspaceNotifyStateChanged();
+  }
+
+  /// Native permission modes the selected agent's adapter declares. Empty
+  /// when the agent has no executable permission mode contract, in which case
+  /// the composer hides the control entirely.
+  List<String> get selectedConversationPermissionModes {
+    final agent = selectedConversationAgent;
+    if (agent == null) return const [];
+    return agent.conversationPermissionModes;
+  }
+
+  /// The exact mode the user selected for this agent. Empty means the
+  /// agent's default behavior (interactive native permission prompts).
+  @override
+  String get selectedConversationPermissionMode {
+    final agent = selectedConversationAgent;
+    if (agent == null) return '';
+    final stored = (conversationPermissionModesByAgent[agent.target] ?? '')
+        .trim();
+    return selectedConversationPermissionModes.contains(stored) ? stored : '';
+  }
+
+  void selectConversationPermissionMode(String mode) {
+    final agent = selectedConversationAgent;
+    if (agent == null) {
+      return;
+    }
+    final normalized = mode.trim();
+    if (normalized.isNotEmpty &&
+        !selectedConversationPermissionModes.contains(normalized)) {
+      lastError = 'native_agent_permission_mode_not_supported';
+      agentWorkspaceNotifyActiveConversationChanged();
+      agentWorkspaceNotifyStateChanged();
+      return;
+    }
+    conversationPermissionModesByAgent = {
+      ...conversationPermissionModesByAgent,
+      agent.target: normalized,
+    };
     lastError = '';
     agentWorkspaceNotifyActiveConversationChanged();
     agentWorkspaceNotifyStateChanged();

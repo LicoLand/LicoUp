@@ -86,44 +86,22 @@ final class _AgentRuntimeModelListState extends State<AgentRuntimeModelList> {
     }
   }
 
+  // Fixed single-line extents: no per-row text measurement ever runs on the
+  // UI thread, so opening or scrolling even a thousand-model catalog costs
+  // arithmetic instead of a TextPainter layout loop.
+  static const double _headerExtent = 26.0;
+  static const double _modelExtent = 34.0;
+
   void _prepareLayout(BuildContext context, double width) {
-    final baseStyle = DefaultTextStyle.of(context).style;
-    final textScaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    final locale = Localizations.maybeLocaleOf(context);
-    final inputs = (
-      width,
-      baseStyle,
-      textScaler,
-      direction,
-      locale,
-      widget.selectedModel,
-    );
+    final inputs = (width, _rows.length);
     if (_layoutInputs == inputs) return;
     _layoutInputs = inputs;
     _offsets.clear();
     _offsets.add(0);
-    final painter = TextPainter(
-      textDirection: direction,
-      textScaler: textScaler,
-      locale: locale,
-    );
     for (final row in _rows) {
-      final isHeader = row.model == null;
-      final selected = row.model == widget.selectedModel;
-      painter
-        ..maxLines = isHeader ? null : 4
-        ..text = TextSpan(
-          text: row.label,
-          style: baseStyle.merge(_rowStyle(isHeader, selected)),
-        )
-        ..layout(maxWidth: math.max(1, width - 24 - (selected ? 15 : 0)));
-      final height = isHeader
-          ? painter.height + 12
-          : math.max(painter.height, selected ? 15.0 : 0.0) + 16;
-      _offsets.add(_offsets.last + height);
+      final extent = row.model == null ? _headerExtent : _modelExtent;
+      _offsets.add(_offsets.last + extent);
     }
-    painter.dispose();
   }
 
   void _revealSelection() {
@@ -211,14 +189,14 @@ final class _AgentRuntimeModelListState extends State<AgentRuntimeModelList> {
                         vertical: 8,
                       ),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: Text(
                               row.label,
-                              maxLines: 4,
-                              softWrap: true,
-                              overflow: TextOverflow.visible,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
                               style: _rowStyle(
                                 false,
                                 selected,

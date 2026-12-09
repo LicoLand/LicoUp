@@ -86,7 +86,7 @@ import 'package:licoup/src/platform/conversation/conversation_image_byte_reader.
 import 'package:licoup/src/platform/documents/plan_document_reader.dart';
 import 'package:licoup/src/contracts/conversation_native_port.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
-import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/stream_observation.dart';
+import 'package:licoup/src/platform/native_client/stream_observation.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:licoup/src/platform/process/client_process_lifecycle.dart';
 import 'package:licoup/src/platform/presentation/client_current_view_store.dart';

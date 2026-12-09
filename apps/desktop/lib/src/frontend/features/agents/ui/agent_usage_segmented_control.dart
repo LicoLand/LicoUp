@@ -83,19 +83,29 @@ final class _AgentUsageSegmentState extends State<AgentUsageSegment> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: widget.selected
-                ? colors.primary.withAlpha(colors.isDark ? 44 : 30)
+                ? (colors.isDark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : Colors.white.withValues(alpha: 0.88))
                 : _hovered && enabled
                 ? (colors.isDark
                       ? Colors.white.withAlpha(8)
                       : Colors.black.withAlpha(8))
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(LicoRadius.chip),
+            border: widget.selected
+                ? Border.all(
+                    color: colors.isDark
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : Colors.black.withValues(alpha: 0.08),
+                    width: 0.5,
+                  )
+                : null,
           ),
           child: Text(
             widget.label,
             maxLines: 1,
             style: TextStyle(
-              color: widget.selected ? colors.accent : colors.textMuted,
+              color: widget.selected ? colors.text : colors.textMuted,
               fontSize: 12.5,
               fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500,
               height: 1,

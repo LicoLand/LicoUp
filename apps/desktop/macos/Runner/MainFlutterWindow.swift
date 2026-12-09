@@ -36,6 +36,18 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     self.titlebarAppearsTransparent = true
     self.styleMask.insert(.fullSizeContentView)
     self.isMovableByWindowBackground = true
+    // An empty unified toolbar expands AppKit's titlebar container to the
+    // macOS 11+ 52pt height, so the repositioned traffic-light cluster sits
+    // fully inside the clickable strip instead of being clamped upward out
+    // of alignment with the shell's 48pt title row.
+    let unifiedToolbar = NSToolbar(
+      identifier: NSToolbar.Identifier("LicoUpUnifiedTitlebar")
+    )
+    unifiedToolbar.showsBaselineSeparator = false
+    self.toolbar = unifiedToolbar
+    if #available(macOS 11.0, *) {
+      self.toolbarStyle = .unified
+    }
     flutterViewController.backgroundColor = .clear
     self.backgroundColor = .clear
     self.isOpaque = false
@@ -269,7 +281,11 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     }
 
     var nextX = originInContainer.x
-    let originY = originInContainer.y
+    // The lights must stay inside the native titlebar container's hit-test
+    // height: a band taller than the container (or one sitting lower in the
+    // window) would otherwise push the cluster outside the clickable strip.
+    let maxOriginY = max(buttonContainer.bounds.height - buttonHeight, 0.0)
+    let originY = min(max(originInContainer.y, 0.0), maxOriginY)
     for buttonType in buttonTypes {
       guard let button = self.standardWindowButton(buttonType) else {
         continue

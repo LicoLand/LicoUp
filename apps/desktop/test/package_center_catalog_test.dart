@@ -73,7 +73,7 @@ void main() {
     expect(
       () => PackageCenterCatalog.fromJson({
         'schemaVersion': 'licoup.package-lifecycle.v2',
-        'packages': const [],
+        'packages': const <Map<String, Object?>>[],
       }),
       throwsA(isA<FormatException>()),
     );

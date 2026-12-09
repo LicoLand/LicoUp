@@ -501,7 +501,7 @@ void main() {
       find.byKey(const Key('messaging-sidebar-feature-list')),
       findsOneWidget,
     );
-    const order = <String>['agentHub', 'modelGateway', 'devices', 'statsPanel'];
+    const order = <String>['agentHub', 'statsPanel', 'modelGateway', 'devices'];
     double? previousDy;
     for (final id in order) {
       final row = find.byKey(Key('messaging-sidebar-list-$id'));
@@ -512,7 +512,7 @@ void main() {
       }
       previousDy = dy;
     }
-    for (final label in <String>['智能体中心', '模型网关', '设备', '统计面板']) {
+    for (final label in <String>['智能体中心', '统计面板', '模型网关', '网络联机']) {
       expect(find.text(label), findsOneWidget, reason: 'missing label $label');
     }
 

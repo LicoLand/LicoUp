@@ -33,7 +33,24 @@ void main() {
 
       // The x positions are 44, 144, ..., 744. Test the isolated zero
       // between positive days, the long zero interval, and the final zero.
-      for (final x in [144, 344, 394, 444, 494, 544, 744]) {
+      // Columns beside a positive day carry the tapering fill edge of that
+      // day's real volume down to the baseline — anti-aliased within the
+      // bottom three rows — so the strict unpainted scan stops above that
+      // taper band there, while the long flat-zero run stays strict to the
+      // baseline.
+      for (final x in [144, 744]) {
+        for (var y = 8; y < 205; y += 1) {
+          final pixel = _pixel(withUnusedSeries, x, y);
+          expect(
+            (pixel.$1 - upperColor.$1).abs() <= 1 &&
+                (pixel.$2 - upperColor.$2).abs() <= 1 &&
+                (pixel.$3 - upperColor.$3).abs() <= 1,
+            isFalse,
+            reason: 'No purple usage at zero-day plot pixel ($x, $y).',
+          );
+        }
+      }
+      for (final x in [344, 394, 444, 494, 544]) {
         for (var y = 8; y < 208; y += 1) {
           final pixel = _pixel(withUnusedSeries, x, y);
           expect(
@@ -58,6 +75,41 @@ void main() {
         upper,
       );
     });
+
+    test(
+      'placeholder timeline paints grid baseline and date axis in $brightness',
+      () async {
+        final raster = await _render(
+          buildAgentUsagePlaceholderTimelineData(displayDayCount: 30),
+          colors,
+        );
+        // The zero baseline is the emphasized 1px line at y=208 spanning the
+        // plot width; the placeholder must paint it even with no series.
+        var baselinePixels = 0;
+        for (var x = 44; x < 744; x += 1) {
+          if (_pixel(raster, x, 208).$4 > 0) baselinePixels += 1;
+        }
+        expect(baselinePixels, greaterThan(400));
+        // Date ticks live in the axis strip below the baseline.
+        var axisPixels = 0;
+        for (var y = 210; y < 236; y += 1) {
+          for (var x = 44; x < 744; x += 7) {
+            if (_pixel(raster, x, y).$4 > 0) axisPixels += 1;
+          }
+        }
+        expect(axisPixels, greaterThan(20));
+        // No fake non-zero Y labels: above the baseline only grid hairlines
+        // and the single '0' gutter label may paint, never series fills.
+        var fillPixels = 0;
+        for (var y = 9; y < 207; y += 1) {
+          for (var x = 60; x < 744; x += 3) {
+            final pixel = _pixel(raster, x, y);
+            if (pixel.$4 > 100) fillPixels += 1;
+          }
+        }
+        expect(fillPixels, lessThan(200));
+      },
+    );
 
     test(
       'stacked and single-day data fills are translucent with a solid top edge in $brightness',
@@ -103,10 +155,26 @@ void main() {
     );
   }
 
-  test('an entirely empty timeline paints no data', () async {
+  test('an entirely empty timeline paints the frame but no data', () async {
     final colors = buildLicoTheme().extension<LicoThemeColors>()!;
     final raster = await _render(_timeline(const [0, 0], base: 0), colors);
-    expect(raster.every((channel) => channel == 0), isTrue);
+    // Frame-first: the coordinate grid, emphasized zero baseline and date
+    // axis always paint; zero usage never becomes a colored fill.
+    var baselinePixels = 0;
+    for (var x = 44; x < 744; x += 1) {
+      if (_pixel(raster, x, 208).$4 > 0) baselinePixels += 1;
+    }
+    expect(baselinePixels, greaterThan(400));
+    for (var y = 9; y < 207; y += 1) {
+      for (var x = 60; x < 744; x += 1) {
+        final pixel = _pixel(raster, x, y);
+        expect(
+          pixel.$4,
+          lessThanOrEqualTo(100),
+          reason: 'no opaque data fill at plot pixel ($x, $y)',
+        );
+      }
+    }
   });
 
   testWidgets('native model names keep plot, legend and hover colors aligned', (

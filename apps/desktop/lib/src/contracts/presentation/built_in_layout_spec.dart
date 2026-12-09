@@ -133,6 +133,12 @@ abstract final class BuiltInLayoutSpec {
     LayoutStateNamespace(
       profileId: profile.id,
       surface: surface,
+      destination: ClientSection.agents,
+      channel: LayoutStateChannels.agentsSidebarSide,
+    ),
+    LayoutStateNamespace(
+      profileId: profile.id,
+      surface: surface,
       destination: ClientSection.settings,
       channel: LayoutStateChannels.settingsScroll,
     ),

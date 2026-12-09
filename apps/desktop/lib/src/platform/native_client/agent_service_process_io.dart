@@ -61,11 +61,7 @@ class BoundedNativeProcessIo implements AgentCommandRunner {
       throw Exception('licoup private runtime timeout is invalid.');
     }
     if (_persistentStdioRpcEnabled) {
-      // Routing is driven by the schema-derived conversation protocol
-      // registry: a matching CLI shape becomes a structured method frame and
-      // the stdin JSON becomes structured params. No CLI argument array is
-      // ever passed through the persistent RPC channel; the CLI shape only
-      // selects which registered protocol method the callers mean.
+      // Named methods take private input in params rather than command arguments.
       final route = conversationProtocolCliRoute(args);
       if (route != null) {
         // LLM credentials stay on the same process-local authorization context

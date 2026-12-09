@@ -64,6 +64,23 @@ void main() {
       },
     );
 
+    test(
+      'an inaccessible lock is retryable and is not a duplicate launch',
+      () async {
+        final parent = File('${stateDir.path}/blocked');
+        await parent.create();
+        final lock = File('${parent.path}/client.instance.lock');
+        await expectLater(
+          SingleInstanceGuard.tryAcquire(lock),
+          throwsA(isA<FileSystemException>()),
+        );
+        await parent.delete();
+        final guard = await SingleInstanceGuard.tryAcquire(lock);
+        expect(guard, isNotNull);
+        await guard!.release();
+      },
+    );
+
     test('lock can be reclaimed after release', () async {
       final first = await SingleInstanceGuard.tryAcquire(lockFile);
       await first!.release();

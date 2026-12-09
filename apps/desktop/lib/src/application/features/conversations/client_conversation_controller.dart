@@ -1992,7 +1992,7 @@ List<ClientConversationEvent> _mergeEventPages(
 
 List<ClientConversationSummary> _summaryList(Object? value) => value is List
     ? value
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map(
             (entry) => ClientConversationSummary.fromJson(
               Map<String, dynamic>.from(entry),
@@ -2044,7 +2044,7 @@ List<Map<String, dynamic>> _postedLiveTurns(Object? posted) {
 
 List<Map<String, dynamic>> _maps(Object? value) => value is List
     ? value
-          .whereType<Map>()
+          .whereType<Map<dynamic, dynamic>>()
           .map(Map<String, dynamic>.from)
           .toList(growable: false)
     : const <Map<String, dynamic>>[];

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:licoup/src/contracts/presentation/layout_environment.dart';
 import 'package:licoup/src/contracts/presentation/layout_selection.dart';
-import 'package:licoup/src/contracts/presentation/layout_selection_status.dart';
 import 'package:licoup/src/frontend/layout/layout_state_port.dart';
 import 'package:licoup/src/contracts/presentation/layout_variant.dart';
 import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
@@ -28,7 +27,6 @@ final class LayoutHost extends StatefulWidget {
     required this.content,
     required this.focusCoordinator,
     required this.primaryFocusTarget,
-    required this.loadingBuilder,
     required this.palette,
     required this.chrome,
   });
@@ -44,7 +42,6 @@ final class LayoutHost extends StatefulWidget {
   final LayoutDestinationContentPort content;
   final LayoutFocusCoordinator focusCoordinator;
   final String primaryFocusTarget;
-  final WidgetBuilder loadingBuilder;
   final LayoutPalette palette;
   final LayoutChromePort chrome;
 
@@ -80,16 +77,14 @@ final class _LayoutHostState extends State<LayoutHost> {
     }
   }
 
-  LayoutVariantKey? _keyFor(
+  LayoutVariantKey _keyFor(
     LayoutSelectionState state,
     LayoutEnvironment environment,
-  ) => state.status == LayoutSelectionStatus.loading
-      ? null
-      : LayoutVariantKey(
-          profileId: state.effectiveId,
-          surface: environment.surface,
-          viewport: environment.viewport,
-        );
+  ) => LayoutVariantKey(
+    profileId: state.effectiveId,
+    surface: environment.surface,
+    viewport: environment.viewport,
+  );
 
   void _prepareReplacement(
     LayoutVariantKey? nextKey, {
@@ -136,11 +131,7 @@ final class _LayoutHostState extends State<LayoutHost> {
   @override
   Widget build(BuildContext context) {
     final selection = widget.selection;
-    if (selection.status == LayoutSelectionStatus.loading) {
-      return widget.loadingBuilder(context);
-    }
-
-    final key = _keyFor(selection, widget.environment)!;
+    final key = _keyFor(selection, widget.environment);
     _renderedKey = key;
     final registered = widget.registry.variant(key);
     final destinationBuilder =

@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/shared/ui/lico_quarter_ring_spinner.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_message_blocks/native_subagent_history_scope.dart';
 import 'package:licoup/src/presentation/conversation/conversation_projection.dart';
 
@@ -137,7 +138,7 @@ void main() {
       await tester.tap(find.text('Native child'));
       await tester.pump();
       expect(requests, [('native-child', false)]);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(LicoQuarterRingSpinner), findsOneWidget);
 
       histories.value = [
         NativeChildConversationProjection(

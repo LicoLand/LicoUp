@@ -60,11 +60,31 @@ abstract interface class NativeStdioRpcTransport {
   Future<void> dispose();
 }
 
+abstract interface class NativeCatalogObservationTransport {
+  Stream<Map<String, dynamic>> observeCatalog(String partitionKey);
+}
+
 class LicoClientRpcException implements Exception {
   const LicoClientRpcException(this.code) : clientError = null;
   LicoClientRpcException.fromClientError(ClientError error)
     : clientError = error,
       code = error.code.wireName;
+
+  factory LicoClientRpcException.fromData(Object? data) {
+    if (data is Map<String, Object?>) {
+      final error = ClientError.fromJson(data);
+      if (error.code != ClientErrorCode.unknown) {
+        return LicoClientRpcException.fromClientError(error);
+      }
+      final code = data['code'];
+      if (code is String &&
+          code.length <= 64 &&
+          RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(code)) {
+        return LicoClientRpcException(code);
+      }
+    }
+    return const LicoClientRpcException('invalid_response');
+  }
 
   final String code;
   final ClientError? clientError;

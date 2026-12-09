@@ -16,6 +16,7 @@ class MessagingHoverPopover extends StatefulWidget {
     required this.cardBuilder,
     this.readabilityVeil = true,
     this.wrapInGlass = true,
+    this.frostedPopover = false,
     this.width,
     this.maxWidth,
     this.maxHeight = 420,
@@ -47,6 +48,10 @@ class MessagingHoverPopover extends StatefulWidget {
   /// When false, [cardBuilder] supplies its own chrome (e.g. two separate
   /// glass cards). The overlay still shrink-wraps and hit-tests the body.
   final bool wrapInGlass;
+
+  /// Forwarded to the overlay glass so compact interactive popovers keep
+  /// their translucent smoky fill and blur over animated ambient grounds.
+  final bool frostedPopover;
   final double? width;
 
   /// Upper bound when [width] is null. Defaults to the compact popover cap.
@@ -210,6 +215,7 @@ class MessagingHoverPopoverState extends State<MessagingHoverPopover> {
     return MessagingConversationOverlayGlass(
       borderRadius: radius,
       readabilityVeil: widget.readabilityVeil,
+      frostedPopover: widget.frostedPopover,
       child: body,
     );
   }

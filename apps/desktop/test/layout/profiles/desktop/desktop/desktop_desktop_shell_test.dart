@@ -25,6 +25,7 @@ import 'desktop_desktop_test_harness.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_galaxy.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_glass_region.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_sidebar_drag_handle.dart';
 
 /// Keeps shell tests off the file system: mutations persist in memory.
 final class _MemoryDockStore extends DesktopDockLayoutStore {
@@ -69,6 +70,16 @@ const _notes = LayoutPluginWindowSummary(
 Finder _key(String value) => find.byKey(ValueKey<String>(value));
 
 Finder _entry(DesktopAppId app) => _key('desktop-dock-entry-app:${app.name}');
+
+/// Pins the desktop conversation sidebar to the right for the duration of a
+/// test so the work-area title row owns the traffic-light cluster.
+void pinSidebarRight() {
+  LicoSidebarSideNotifier.instance.set('desktop', true);
+}
+
+void unpinSidebar() {
+  LicoSidebarSideNotifier.instance.set('desktop', false);
+}
 
 void main() {
   late DesktopDesktopHarness harness;
@@ -170,6 +181,8 @@ void main() {
   group('layout', () {
     testWidgets('mounts the work area, the chat sidebar and the floating '
         'dock, opening on Collaboration', (tester) async {
+      pinSidebarRight();
+      addTearDown(unpinSidebar);
       await pumpShell(tester);
 
       expect(_key('desktop-desktop-shell'), findsOneWidget);
@@ -198,16 +211,18 @@ void main() {
       final work = tester.getRect(_key('desktop-work-area'));
       final sidebar = tester.getRect(_key('desktop-chat-sidebar'));
       const inset = DesktopDesktopMetrics.windowInset;
-      expect(work.left, inset);
+      expect(sidebar.left, inset);
+      expect(sidebar.top, inset);
+      expect(work.right, 1280 - inset);
       expect(work.top, inset);
       expect(work.bottom, 800 - inset);
-      expect(sidebar.right, 1280 - inset);
-      expect(sidebar.top, inset);
       expect(sidebar.width, DesktopDesktopMetrics.sidebarDefaultExtent);
-      expect(sidebar.left - work.right, DesktopDesktopMetrics.paneGap);
+      expect(work.left - sidebar.right, DesktopDesktopMetrics.paneGap);
     });
 
     testWidgets('the title row clears the traffic lights', (tester) async {
+      pinSidebarRight();
+      addTearDown(unpinSidebar);
       await pumpShell(tester);
 
       final row = tester.getRect(_key('desktop-work-area-title-row'));
@@ -251,6 +266,8 @@ void main() {
       addTearDown(
         () => ClientPlatformPorts.reportTrafficLightAnchor = previous,
       );
+      pinSidebarRight();
+      addTearDown(unpinSidebar);
 
       await pumpShell(tester);
       await tester.pump();
@@ -667,7 +684,7 @@ void main() {
       expect(_key('desktop-dock-menu-open'), findsOneWidget);
       expect(_key('desktop-dock-menu-quit'), findsNothing);
 
-      await tester.tapAt(const Offset(300, 200));
+      await tester.tapAt(const Offset(900, 200));
       await tester.pump();
       expect(_key('desktop-dock-menu'), findsNothing);
     });
@@ -966,7 +983,7 @@ void main() {
 
       double width() => tester.getRect(_key('desktop-chat-sidebar')).width;
 
-      await dragBy(-80);
+      await dragBy(80);
       expect(width(), 480);
       final stored = harness.scopedState!.readIfDeclaredFor(
         ClientSection.agents,
@@ -975,9 +992,9 @@ void main() {
       expect(stored, isA<LayoutPaneExtentState>());
       expect((stored! as LayoutPaneExtentState).extent, 480);
 
-      await dragBy(-1000);
-      expect(width(), DesktopDesktopMetrics.sidebarMaxExtent);
       await dragBy(1000);
+      expect(width(), DesktopDesktopMetrics.sidebarMaxExtent);
+      await dragBy(-1000);
       expect(width(), DesktopDesktopMetrics.sidebarMinExtent);
     });
 

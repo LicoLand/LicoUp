@@ -277,8 +277,21 @@ class TargetController extends ApplicationStateOwner {
           publishChange();
         }
       }
+      // The CLI catalog is the single source of truth for scan membership;
+      // the injected list is only the offline fallback.
+      var packagedIds = _packagedTargetIds;
+      try {
+        final catalogIds = await _gateway.targetCatalogIds();
+        if (!_isCurrentScan(generation)) return;
+        if (catalogIds.isNotEmpty) {
+          packagedIds = List.unmodifiable(catalogIds);
+        }
+      } catch (_) {
+        // Discovery falls back to the injected packaged list when the catalog
+        // is unavailable.
+      }
       final ids = TargetPolicy.incrementalScanIds(
-        packagedIds: _packagedTargetIds,
+        packagedIds: packagedIds,
         currentTargets: _targets,
         // Cached discovery is only a paint-fast snapshot. Runtime binaries can
         // move between launches, so the first quiet scan must revalidate known
@@ -451,11 +464,28 @@ class TargetController extends ApplicationStateOwner {
       targetIds: ids,
       enableAgentCliModelLookup: true,
     );
+    // Publish the in-flight state synchronously so open pickers spin
+    // immediately instead of reading as an empty discovery. Ids already
+    // in flight through the conversation-entry path stay owned by it.
+    final ownedIds = <String>[];
+    for (final id in ids) {
+      if (_nativeModelCatalogInFlightIds.add(id)) {
+        ownedIds.add(id);
+      }
+    }
+    publishChange();
     final TargetScanBatch batch;
     try {
       batch = await _scanCoordinator.scan(request);
     } catch (_) {
+      for (final id in ownedIds) {
+        _nativeModelCatalogInFlightIds.remove(id);
+      }
+      if (!_disposed) publishChange();
       return;
+    }
+    for (final id in ownedIds) {
+      _nativeModelCatalogInFlightIds.remove(id);
     }
     if (_disposed) return;
     final reduction = TargetScanReducer.reduce(

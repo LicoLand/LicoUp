@@ -13,7 +13,7 @@ import 'package:licoup/src/contracts/target_management.dart';
 import 'package:licoup/src/platform/native_client/agent_service_actions.dart';
 import 'package:licoup/src/platform/native_client/agent_service_process_io.dart';
 import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc.dart';
-import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/stream_observation.dart';
+import 'package:licoup/src/platform/native_client/stream_observation.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:licoup/src/platform/native_client/data_home_executor.dart';
 import 'package:licoup/src/platform/native_client/native_catalog_actions.dart';
@@ -193,7 +193,7 @@ class AgentService
   ).relocate(destinationParent, onPhase: onPhase);
 
   Future<Map<String, dynamic>> dataHomeStatus() =>
-      DataHomeExecutor(_processContext).status();
+      DataHomeExecutor(_processContext).status(transport: _stdioRpcTransport);
 
   Future<Map<String, dynamic>> recoverDataHome(
     String dataHome, {
@@ -284,11 +284,6 @@ class AgentService
   ) {
     return _processIo.runCliWithStdin(args, stdinText);
   }
-
-  /// Runs the native, embedded-frontier migration gate before any product
-  /// state is loaded. The caller supplies only the already-resolved raw root.
-  Future<Map<String, dynamic>> admitClientStateMigration(String dataRoot) =>
-      runCli(['state', 'admit', dataRoot]);
 
   @override
   Stream<Map<String, dynamic>> streamCliJsonLines(List<String> args) {
@@ -390,6 +385,9 @@ class AgentService
     String operation, {
     Map<String, dynamic> params = const {},
   }) => _catalogActions.execute(operation, params: params);
+
+  Stream<Map<String, dynamic>> observeCatalog(String partitionKey) =>
+      _catalogActions.observe(partitionKey);
 
   Future<ClientStateGetResult> getClientState(ClientStateGetRequest request) =>
       _stateActions.get(request);

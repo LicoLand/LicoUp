@@ -1,9 +1,6 @@
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 
 /// Routes catalog payloads through the structured `catalog.*` RPC methods.
-///
-/// The structured methods are the only catalog contract; there is no argv
-/// form of these operations.
 final class NativeCatalogActions {
   const NativeCatalogActions({
     required NativeStdioRpcTransport stdioRpcTransport,
@@ -21,6 +18,18 @@ final class NativeCatalogActions {
   };
 
   final NativeStdioRpcTransport _stdioRpcTransport;
+
+  Stream<Map<String, dynamic>> observe(String partitionKey) {
+    final transport = _stdioRpcTransport;
+    if (transport is NativeCatalogObservationTransport) {
+      return (transport as NativeCatalogObservationTransport).observeCatalog(
+        partitionKey,
+      );
+    }
+    return Stream.error(
+      const LicoClientRpcException('subscription_unavailable'),
+    );
+  }
 
   Future<Map<String, dynamic>> execute(
     String operation, {

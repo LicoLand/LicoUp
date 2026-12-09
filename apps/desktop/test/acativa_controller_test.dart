@@ -132,6 +132,69 @@ void main() {
     expect(runner.actions, ['strategy.definition.list']);
   });
 
+  test(
+    'delete removes the selected revision and reloads the catalog',
+    () async {
+      final runner = _StrategyRunner();
+      final controller = AcativaController(gateway: runner);
+
+      await controller.initialize();
+      final revision = controller.definitions.single.revisionDigest;
+      await controller.selectDefinition(revision);
+      expect(controller.inspection, isNotNull);
+
+      await controller.deleteDefinition(revision);
+
+      final delete = runner.strategyRequests.firstWhere(
+        (request) => request['action'] == 'strategy.definition.delete',
+      );
+      expect(delete['revisionDigest'], revision);
+      expect(controller.definitions, isEmpty);
+      expect(controller.inspection, isNull);
+    },
+  );
+
+  test(
+    'renameSlot posts the rename action and refreshes the inspection',
+    () async {
+      final runner = _StrategyRunner();
+      final controller = AcativaController(gateway: runner);
+
+      await controller.initialize();
+      final revision = controller.definitions.single.revisionDigest;
+      await controller.selectDefinition(revision);
+
+      await controller.renameSlot(revision, 'entry', 'Lead Designer');
+
+      final rename = runner.strategyRequests.firstWhere(
+        (request) => request['action'] == 'strategy.definition.rename-slot',
+      );
+      expect(rename['revisionDigest'], revision);
+      expect(rename['slotId'], 'entry');
+      expect(rename['title'], 'Lead Designer');
+    },
+  );
+
+  test(
+    'deleteSlot posts the delete action and refreshes the inspection',
+    () async {
+      final runner = _StrategyRunner();
+      final controller = AcativaController(gateway: runner);
+
+      await controller.initialize();
+      final revision = controller.definitions.single.revisionDigest;
+      await controller.selectDefinition(revision);
+
+      await controller.deleteSlot(revision, 'worker-a');
+
+      final delete = runner.strategyRequests.firstWhere(
+        (request) => request['action'] == 'strategy.definition.delete-slot',
+      );
+      expect(delete['revisionDigest'], revision);
+      expect(delete['slotId'], 'worker-a');
+    },
+  );
+
   test('loads, binds, and authorizes an immutable Graph', () async {
     final runner = _StrategyRunner();
     final controller = AcativaController(gateway: runner);
@@ -185,6 +248,74 @@ void main() {
       expect(runner.actions, isNot(contains('strategy.authorization.grant')));
     },
   );
+
+  testWidgets('toolbar delete strategy requires confirmation before deleting', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final runner = _StrategyRunner();
+    final agentService = AgentService(
+      processIo: runner,
+      conversationNativePort: FakeConversationTransport().native,
+      persistentStdioRpcEnabled: false,
+    );
+    final clientController = ClientController(
+      memoryDiagnosticSink: const NoopClientMemoryDiagnosticSink(),
+      agentService: agentService,
+      conversationNativePort: runner,
+    );
+    clientController.scannedTargets = [_target('codex', callable: true)];
+    final bindings = AcativaBindingFixture(clientController);
+    addTearDown(() async {
+      await bindings.close();
+      clientController.dispose();
+      await agentService.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: const [Locale('zh')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        theme: buildLicoTheme(platformBrightness: Brightness.dark),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showAcativaDialog(
+                context,
+                agents: bindings.agents,
+                conversation: bindings.conversation,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // Import is a compact upload icon button.
+    expect(find.byKey(const Key('acativa-import-button')), findsOneWidget);
+    expect(find.byIcon(Icons.file_upload_outlined), findsOneWidget);
+
+    // Delete asks for confirmation before dispatching the delete action.
+    await tester.tap(find.byKey(const Key('acativa-delete-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('删除策略'), findsOneWidget);
+    expect(runner.actions, isNot(contains('strategy.definition.delete')));
+    await tester.tap(find.byKey(const Key('acativa-delete-confirm')));
+    await tester.pumpAndSettle();
+    expect(runner.actions, contains('strategy.definition.delete'));
+  });
 
   testWidgets('restores the capsule editor and filters uncallable Agents', (
     tester,
@@ -245,12 +376,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('acativa-dialog')), findsOneWidget);
-    expect(find.byKey(const Key('acativa-import-package')), findsOneWidget);
+    expect(find.byKey(const Key('acativa-import-button')), findsOneWidget);
     final selector = tester.getRect(
       find.byKey(const Key('acativa-definition')),
     );
     final import = tester.getRect(
-      find.byKey(const Key('acativa-import-package')),
+      find.byKey(const Key('acativa-import-button')),
     );
     expect(selector.left, lessThan(import.left));
     expect(selector.height, kAcativaToolbarControlHeight);
@@ -757,6 +888,9 @@ final class _StrategyRunner
       },
       'strategy.package.commit-import' => _StrategyRunner.summary,
       'strategy.definition.list' => definitions,
+      'strategy.definition.delete' => _delete(request),
+      'strategy.definition.rename-slot' => <String, dynamic>{'ok': true},
+      'strategy.definition.delete-slot' => <String, dynamic>{'ok': true},
       'strategy.definition.inspect' => _inspection(),
       'strategy.binding.update' => _bind(request),
       'strategy.binding.replace' => _replace(request),
@@ -807,7 +941,7 @@ final class _StrategyRunner
     authorized = false;
     final slotId = request['slotId'] as String;
     final candidates = (request['candidates'] as List<dynamic>? ?? const [])
-        .whereType<Map>()
+        .whereType<Map<dynamic, dynamic>>()
         .toList(growable: false);
     bindings.removeWhere((key, _) => key.startsWith('$slotId:'));
     final stored = <Map<String, dynamic>>[];
@@ -825,6 +959,18 @@ final class _StrategyRunner
       stored.add(binding);
     }
     return stored;
+  }
+
+  Map<String, dynamic> _delete(Map<String, dynamic> request) {
+    final revision = (request['revisionDigest'] as String? ?? '').trim();
+    definitions.removeWhere(
+      (definition) => definition['revisionDigest'] == revision,
+    );
+    return {
+      'ok': true,
+      'deletedRevision': revision,
+      'definitions': definitions,
+    };
   }
 
   Map<String, dynamic> _bind(Map<String, dynamic> request) {

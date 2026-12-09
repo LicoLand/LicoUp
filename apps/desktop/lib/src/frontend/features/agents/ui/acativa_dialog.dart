@@ -19,6 +19,7 @@ import 'package:licoup/src/frontend/shared/ui/apple_glass.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/messaging_desktop_tokens.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_glass_dialog.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/agents/acativa_projection.dart';
 import 'package:licoup/src/presentation/agents/agents_binding.dart';
@@ -47,6 +48,7 @@ Future<void> showAcativaDialog(
 }) {
   return showDialog<void>(
     context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.14),
     builder: (context) => ProjectionBuilder<AgentsProjection, AgentsProjection>(
       source: agents.projection,
       select: (projection) => projection,
@@ -207,6 +209,69 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
     );
   }
 
+  void _renameRoleSlot(String slotId, String title) {
+    final revision = _adaptive.selectedRevision;
+    if (revision.isEmpty || title.trim().isEmpty) return;
+    widget.agents.intents.send(
+      RenameAcativaRoleSlot(revision, slotId, title.trim()),
+    );
+  }
+
+  void _deleteRoleSlot(String slotId) {
+    final revision = _adaptive.selectedRevision;
+    if (revision.isEmpty) return;
+    widget.agents.intents.send(DeleteAcativaRoleSlot(revision, slotId));
+  }
+
+  void _deleteSelectedDefinition() {
+    final revision = _adaptive.selectedRevision;
+    if (revision.isEmpty) return;
+    widget.agents.intents.send(DeleteAcativaDefinition(revision));
+  }
+
+  Future<void> _confirmDeleteSelectedDefinition() async {
+    final revision = _adaptive.selectedRevision;
+    if (revision.isEmpty) return;
+    final name = _selectedDefinition()?.name ?? revision;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = dialogContext.licoColors;
+        return AlertDialog(
+          backgroundColor: colors.surfaceRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(LicoRadius.card),
+          ),
+          title: Text(
+            _copy('删除策略', 'Delete strategy'),
+            style: TextStyle(color: colors.text, fontSize: 15),
+          ),
+          content: Text(
+            _copy('确定删除策略「$name」吗？', 'Delete strategy "$name"?'),
+            style: TextStyle(color: colors.textSecondary, fontSize: 13),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(_copy('取消', 'Cancel')),
+            ),
+            TextButton(
+              key: const Key('acativa-delete-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                _copy('删除', 'Delete'),
+                style: TextStyle(color: colors.error),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed ?? false) {
+      _deleteSelectedDefinition();
+    }
+  }
+
   Future<void> _importPackage() async {
     const zip = XTypeGroup(label: 'ZIP', extensions: ['zip']);
     final file = await openFile(acceptedTypeGroups: const [zip]);
@@ -311,13 +376,8 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
     return EffectListener<AgentsEffect>(
       source: widget.agents.effects,
       onEffect: _handleEffect,
-      child: Dialog(
+      child: LicoGlassDialog(
         key: const Key('acativa-dialog'),
-        backgroundColor: colors.surface,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(LicoRadius.floating),
-        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 780, maxHeight: 680),
           child: Column(
@@ -360,17 +420,37 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
                       children: [
                         Expanded(child: _strategySelector(colors)),
                         const SizedBox(width: 12),
-                        SizedBox(
-                          height: kAcativaToolbarControlHeight,
-                          child: OutlinedButton.icon(
-                            key: const Key('acativa-import-package'),
+                        SizedBox.square(
+                          dimension: kAcativaToolbarControlHeight,
+                          child: IconButton(
+                            key: const Key('acativa-import-button'),
+                            tooltip: _copy('导入策略', 'Import strategy'),
                             onPressed: _adaptive.busy ? null : _importPackage,
-                            style: _toolbarButtonStyle(colors),
-                            icon: const Icon(
-                              Icons.inventory_2_outlined,
+                            style: _toolbarIconButtonStyle(colors),
+                            icon: Icon(
+                              Icons.file_upload_outlined,
                               size: 18,
+                              color: colors.text,
                             ),
-                            label: Text(_copy('导入策略', 'Import strategy')),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox.square(
+                          dimension: kAcativaToolbarControlHeight,
+                          child: IconButton(
+                            key: const Key('acativa-delete-button'),
+                            tooltip: _copy('删除策略', 'Delete strategy'),
+                            onPressed:
+                                _adaptive.busy ||
+                                    _adaptive.selectedRevision.isEmpty
+                                ? null
+                                : _confirmDeleteSelectedDefinition,
+                            style: _toolbarIconButtonStyle(colors),
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 18,
+                              color: colors.error,
+                            ),
                           ),
                         ),
                       ],
@@ -379,7 +459,11 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
                     _AcativaWorkflowCard(inspection: inspection),
                     if (_adaptive.busy) ...[
                       const SizedBox(height: 10),
-                      const LinearProgressIndicator(),
+                      LinearProgressIndicator(
+                        minHeight: 2,
+                        color: colors.selectionInk,
+                        backgroundColor: colors.line.withValues(alpha: 0.25),
+                      ),
                     ],
                     if (_adaptive.error.isNotEmpty ||
                         _validationError.isNotEmpty) ...[
@@ -427,6 +511,10 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
                               _setAssignments(actorSlots[index].id, values),
                           isRefreshingAgentCatalog: _isRefreshingModelCatalog,
                           onAgentCatalogRequested: _requestModelCatalog,
+                          onRenameRole: (title) =>
+                              _renameRoleSlot(actorSlots[index].id, title),
+                          onDeleteRole: () =>
+                              _deleteRoleSlot(actorSlots[index].id),
                         ),
                         if (index != actorSlots.length - 1)
                           const SizedBox(height: 16),
@@ -579,15 +667,21 @@ final class _AcativaDialogState extends State<_AcativaDialog> {
   }
 }
 
-ButtonStyle _toolbarButtonStyle(LicoThemeColors colors) {
-  return OutlinedButton.styleFrom(
+ButtonStyle _toolbarIconButtonStyle(LicoThemeColors colors) {
+  return IconButton.styleFrom(
     foregroundColor: colors.text,
-    minimumSize: const Size(0, kAcativaToolbarControlHeight),
-    maximumSize: const Size(double.infinity, kAcativaToolbarControlHeight),
-    padding: const EdgeInsets.symmetric(horizontal: 12),
+    minimumSize: const Size(
+      kAcativaToolbarControlHeight,
+      kAcativaToolbarControlHeight,
+    ),
+    maximumSize: const Size(
+      kAcativaToolbarControlHeight,
+      kAcativaToolbarControlHeight,
+    ),
+    padding: EdgeInsets.zero,
     visualDensity: VisualDensity.compact,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    side: BorderSide(color: colors.line),
+    side: BorderSide(color: colors.line, width: 0.5),
     shape: ContinuousRoundedBorder(
       borderRadius: BorderRadius.circular(kAcativaToolbarControlRadius),
     ),

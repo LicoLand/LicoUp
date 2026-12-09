@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:flutter/material.dart';
 
 import 'package:presentation_contract/presentation_contract.dart';
@@ -73,6 +74,9 @@ class _ClientResourceUsageCardState extends State<ClientResourceUsageCard> {
     final colors = context.licoColors;
     if (!snapshot.supported) {
       return ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LicoRadius.chip),
+        ),
         leading: Icon(
           Icons.monitor_heart_outlined,
           color: colors.textSecondary,

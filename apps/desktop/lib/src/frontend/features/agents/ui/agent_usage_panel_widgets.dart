@@ -23,6 +23,8 @@ class AgentUsageCharts extends StatefulWidget {
     required this.windowDays,
     required this.windowBusy,
     required this.onWindowChanged,
+    this.loading = false,
+    this.failed = false,
   });
 
   final AgentUsageReport? report;
@@ -30,6 +32,11 @@ class AgentUsageCharts extends StatefulWidget {
   final int windowDays;
   final bool windowBusy;
   final ValueChanged<int> onWindowChanged;
+
+  /// Frame-first states for a cold open: the chart grid, axes, controls and
+  /// bar skeleton render on frame one while data is still arriving.
+  final bool loading;
+  final bool failed;
 
   @override
   State<AgentUsageCharts> createState() => _AgentUsageChartsState();
@@ -84,7 +91,38 @@ final class _AgentUsageChartsState extends State<AgentUsageCharts> {
   Widget build(BuildContext context) {
     final strings = LicoStrings.of(context);
     final report = widget.report;
-    if (report == null) return const AgentUsageEmptyState();
+    if (report == null) {
+      final placeholder = buildAgentUsagePlaceholderTimelineData(
+        displayDayCount: widget.windowDays,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AgentUsageWaveOverview(
+            grouping: _grouping == AgentUsageChartGrouping.workflow
+                ? AgentUsageChartGrouping.agent
+                : _grouping,
+            timeline: placeholder,
+            onGroupingChanged: (grouping) {
+              setState(() => _grouping = grouping);
+            },
+            windowDays: widget.windowDays,
+            windowBusy: widget.windowBusy,
+            onWindowChanged: widget.onWindowChanged,
+            loading: widget.loading,
+            failed: widget.failed,
+          ),
+          const SizedBox(height: 16),
+          AgentUsageBarSection(
+            key: const ValueKey('agent-usage-token-share'),
+            valueHeader: strings.tokenConsumption,
+            rows: const [],
+            emptyLabel: widget.failed ? '' : strings.noAgentUsageInLatestReport,
+            loading: widget.loading,
+          ),
+        ],
+      );
+    }
 
     _updateChartData(report);
     final totalTokens = _totalTokens;
@@ -117,6 +155,8 @@ final class _AgentUsageChartsState extends State<AgentUsageCharts> {
             windowDays: widget.windowDays,
             windowBusy: widget.windowBusy,
             onWindowChanged: widget.onWindowChanged,
+            loading: widget.loading,
+            failed: widget.failed,
           ),
           const SizedBox(height: 16),
           Builder(
@@ -220,6 +260,7 @@ final class _AgentUsageChartsState extends State<AgentUsageCharts> {
     return AgentUsageBarSection(
       key: const ValueKey('agent-usage-token-share'),
       valueHeader: strings.tokenConsumption,
+      loading: widget.loading,
       rows: [
         if (detailRows.isNotEmpty && sectionTotal > 0)
           AgentUsageBarData(
@@ -787,6 +828,10 @@ final class _UsageSourceTotal {
 
   void add(AgentUsageAgentSummary agent) {
     totalTokens += agent.totalTokens;
-    hasUsage = hasUsage || agent.totalTokens > 0 || agent.confidence == 'high';
+    // Agents reaching the share section already passed the visibility
+    // policy, which hides genuinely unavailable sources. A supported agent
+    // with zero in-window tokens still renders real zeros instead of an
+    // unavailable placeholder.
+    hasUsage = hasUsage || agent.confidence != 'unavailable';
   }
 }

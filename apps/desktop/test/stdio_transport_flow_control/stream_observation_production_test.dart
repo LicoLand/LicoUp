@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/controller/client_controller.dart';
 import 'package:licoup/src/composition/built_in_layout_composition.dart';
 import 'package:licoup/src/composition/client_app_composition.dart';
-import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/stream_observation.dart';
+import 'package:licoup/src/platform/native_client/stream_observation.dart';
 import 'package:licoup/src/platform/native_client/stream_observation_journal.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 import 'package:path/path.dart' as p;
@@ -47,24 +47,20 @@ void main() {
       );
       expect(port!.isInstalled, isTrue);
 
-      // The ordered command lane and the read pool each own sessions; both must
-      // report through the port the production composition installed.
+      // Both commands use the same multiplexed bridge.
       expect(await controller.agentService.runCli(const ['version']), {
         'ok': true,
       });
       expect(await controller.agentService.runCli(const ['skill', 'list']), {
         'ok': true,
       });
-      expect(
-        context.startCount,
-        greaterThanOrEqualTo(2),
-        reason: 'the read pool opens its own native session',
-      );
+      expect(context.startCount, 1);
 
       final sentIds = context.processes
           .expand((process) => process.received)
           .map((frame) => frame['id'])
-          .whereType<String>()
+          .whereType<int>()
+          .map((id) => id.toString())
           .toSet();
       expect(sentIds, isNotEmpty);
 
@@ -82,7 +78,7 @@ void main() {
       expect(records, isNotEmpty);
       expect(
         records.map((record) => record['phase']).toSet(),
-        containsAll(StreamObservationPhase.values.map((phase) => phase.name)),
+        containsAll(['acquisition', 'decode', 'install', 'dispatch']),
       );
       expect(
         records

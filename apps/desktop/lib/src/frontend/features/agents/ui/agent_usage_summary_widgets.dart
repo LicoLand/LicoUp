@@ -103,12 +103,17 @@ class AgentUsageBarSection extends StatelessWidget {
     required this.rows,
     required this.emptyLabel,
     this.valueHeader,
+    this.loading = false,
   });
 
   final String? title;
   final List<AgentUsageBarData> rows;
   final String emptyLabel;
   final String? valueHeader;
+
+  /// Frame-first cold open: muted placeholder bars keep the two-section
+  /// dashboard layout visible before the first report arrives.
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -127,15 +132,19 @@ class AgentUsageBarSection extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        if (rows.isNotEmpty && valueHeader != null) ...[
+        if ((rows.isNotEmpty || loading) && valueHeader != null) ...[
           _UsageBarHeader(valueHeader: valueHeader!),
           const SizedBox(height: 6),
         ],
-        if (rows.isEmpty)
-          Text(
-            emptyLabel,
-            style: TextStyle(color: colors.textMuted, fontSize: 12),
-          )
+        if (rows.isEmpty && loading)
+          const SizedBox.shrink()
+        else if (rows.isEmpty)
+          emptyLabel.isEmpty
+              ? const SizedBox.shrink()
+              : Text(
+                  emptyLabel,
+                  style: TextStyle(color: colors.textMuted, fontSize: 12),
+                )
         else
           for (final row in rows) ...[
             _UsageBarRow(

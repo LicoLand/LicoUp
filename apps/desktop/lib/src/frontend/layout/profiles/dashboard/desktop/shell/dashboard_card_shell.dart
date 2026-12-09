@@ -5,6 +5,7 @@ import 'package:licoup/src/contracts/presentation/semantic_destination.dart';
 import 'package:licoup/src/frontend/layout/layout_chrome_features.dart';
 import 'package:licoup/src/frontend/layout/layout_chrome_port.dart';
 import 'package:licoup/src/frontend/layout/layout_palette.dart';
+import 'package:licoup/src/frontend/layout/layout_scope.dart';
 import 'package:licoup/src/frontend/layout/layout_surface_bundle.dart';
 import 'package:licoup/src/frontend/layout/profiles/dashboard/desktop/presentation/dashboard_card_destination_presentations.dart';
 import 'package:licoup/src/frontend/layout/profiles/dashboard/desktop/shell/dashboard_sidebar_column.dart';
@@ -13,7 +14,9 @@ import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_list_typography.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_selection_highlight.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_toast.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_sidebar_drag_handle.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_ground.dart';
+import 'package:licoup/src/frontend/shared/messaging/messaging_sidebar_column.dart';
 
 /// The selection light the card Dashboard renders: dark presets take the
 /// starlight light, light presets keep the lamp.
@@ -50,11 +53,37 @@ final class _DashboardCardShell extends StatefulWidget {
 }
 
 final class _DashboardCardShellState extends State<_DashboardCardShell> {
+  @override
+  void initState() {
+    super.initState();
+    LicoSidebarSideNotifier.instance.addListener(_syncSidebarSide);
+  }
+
+  @override
+  void dispose() {
+    LicoSidebarSideNotifier.instance.removeListener(_syncSidebarSide);
+    super.dispose();
+  }
+
   /// Visited destinations stay mounted in offstage slots, so switching
   /// 功能/对话/设置 never unmounts a pane: no initState re-runs (no repeated
   /// refresh intents or store reloads), no first-build jank, and each pane
   /// keeps its scroll and selection state.
   final Map<ClientSection, Widget> _destinationSlots = {};
+
+  void _syncSidebarSide() {
+    final next = readSidebarOnRight(
+      LayoutScope.maybeOf(context)?.state,
+      defaultRight: false,
+    );
+    if (next != _sidebarOnRight && mounted) {
+      setState(() => _sidebarOnRight = next);
+    }
+  }
+
+  /// `卡片` ships the sidebar on the left; the retained channel flips it.
+  bool _sidebarOnRight = false;
+  bool _sidebarSideHydrated = false;
 
   /// The last sidebar-hosted destination, used to keep the shared column's
   /// sidebar props valid while 对话 (which hosts its own column) is active.
@@ -135,6 +164,11 @@ final class _DashboardCardShellState extends State<_DashboardCardShell> {
   }
 
   Widget _destinationWithSidebar(LayoutShellBuildContext data) {
+    final scope = LayoutScope.maybeOf(context);
+    if (!_sidebarSideHydrated) {
+      _sidebarSideHydrated = true;
+      _sidebarOnRight = readSidebarOnRight(scope?.state, defaultRight: false);
+    }
     final active = data.activeDestination;
     _destinationSlots[active] = data.destination;
     if (active != ClientSection.agents) {
@@ -171,6 +205,7 @@ final class _DashboardCardShellState extends State<_DashboardCardShell> {
             ),
             active: active != ClientSection.agents,
             child: MessagingSidebarColumn(
+              sidebarOnRight: _sidebarOnRight,
               presentation: dashboardCardAgentsPresentation,
               sidebar: MessagingDesktopNavSidebar(
                 destination: active == ClientSection.agents
@@ -213,8 +248,13 @@ final class _DashboardCardContentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     // 10 px off the window's top/right/bottom and the sidebar card;
-    // the resize handle overlays the leading 8 px of the gap.
-    padding: const EdgeInsets.all(10),
+    // the resize handle overlays the leading 8 px of the gap. With the
+    // sidebar pinned right, this card leads the row and owns only the
+    // window-edge insets — the trailing gap belongs to the sidebar card,
+    // keeping the spacing symmetric 10 | 10 | 10 in both arrangements.
+    padding: (MessagingSidebarSideScope.maybeOf(context)?.onRight ?? false)
+        ? const EdgeInsets.fromLTRB(10, 10, 0, 10)
+        : const EdgeInsets.fromLTRB(0, 10, 10, 10),
     child: LicoPaneCard(
       key: const Key('dashboard-card-content-card'),
       borderRadius: BorderRadius.circular(14),

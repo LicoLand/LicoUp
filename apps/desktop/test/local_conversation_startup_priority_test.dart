@@ -1,4 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:licoup/src/frontend/shell/client_shell.dart';
+import 'package:licoup/src/composition/client_hydration.dart';
 import 'package:licoup/src/platform/presentation/client_current_view_store.dart';
 import 'package:licoup/app.dart';
 import 'package:licoup/src/composition/client_app_composition.dart';
@@ -45,7 +47,7 @@ void main() {
         conversationNativePort: _StartupConversationNative(),
         currentViewStore: const PlatformClientCurrentViewStore(),
         currentViewTracker: tracker,
-        agentService: _OptionalFailureService(),
+        agentService: FakeAgentService(),
       );
       controller.scanGate.complete();
       addTearDown(() async {
@@ -71,60 +73,15 @@ void main() {
     },
   );
 
-  test(
-    'native optional refusal prevents reading an otherwise parseable allowlist',
-    () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'optional-authority-',
-      );
-      final portable = PortableDataRoot(dataDirectoryOverride: directory);
-      final state = await portable.clientDirectory();
-      final file = File('${state.path}/agent-tool-allowlists.json');
-      const raw =
-          '{"schemaVersion":1,"allowlistsByAgent":{"synthetic":["permission"]}}';
-      await file.writeAsString(raw);
-      final tracker = ClientCurrentViewTracker();
-      final service = _OptionalFailureService()
-        ..unavailableDomains = [
-          'agent-tool-allowlist',
-          'appearance-presentation',
-          'current-view',
-          'agent-tab-order',
-          'mobile-relay',
-          'mobile-home-layout',
-          'skill-hub-preferences',
-        ];
-      final controller = _StartupClient(
-        portableData: portable,
-        conversationNativePort: _StartupConversationNative(),
-        currentViewStore: const PlatformClientCurrentViewStore(),
-        currentViewTracker: tracker,
-        agentService: service,
-      );
-      controller.scanGate.complete();
-      addTearDown(() async {
-        await controller.close();
-        await tracker.flush();
-        tracker.dispose();
-        await directory.delete(recursive: true);
-      });
-      await controller.initializeWithOptions(runBackgroundSteps: false);
-      expect(controller.initialized, isTrue);
-      expect(controller.conversationToolAllowlistsByAgent, isEmpty);
-      expect(controller.layoutManager.initialized, isTrue);
-      expect(await file.readAsString(), raw);
-    },
-  );
-
   testWidgets(
-    'refused data admission leaves an opaque failure surface without starting product services',
+    'failed storage root preserves navigation without starting product services',
     (tester) async {
       final directory = Directory.systemTemp.createTempSync(
-        'licoup-admission-ui-',
+        'licoup-storage-failure-ui-',
       );
       final native = _StartupConversationNative();
-      final controller = _AdmissionFailureClient(
-        portableData: PortableDataRoot(dataDirectoryOverride: directory),
+      final controller = _StorageFailureClient(
+        portableData: _FailingStorageDataRoot(directory),
         conversationNativePort: native,
       );
       final composition = ClientAppComposition(controller: controller);
@@ -133,24 +90,22 @@ void main() {
         directory.deleteSync(recursive: true);
       });
 
-      await tester.runAsync(composition.initialize);
       await tester.pumpWidget(LicoApp(compositionFactory: () => composition));
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
 
+      await tester.pump();
       expect(composition.bootstrapFailed, isTrue);
       expect(
         controller.lifecycleController.lastFailureStepId,
-        'client_state_migration',
+        'client_storage_root',
       );
       expect(controller.gatewayStarts, 0);
       expect(native.actions, isEmpty);
-      expect(find.text('Local data initialization failed.'), findsOneWidget);
-      expect(find.text('synthetic_admission_refusal'), findsNothing);
-      final surface = find.byKey(const Key('client-startup-surface'));
-      expect(tester.widget<ColoredBox>(surface).color.a, 1);
-      expect(tester.getSize(surface), tester.getSize(find.byType(LicoApp)));
+      expect(find.byType(ClientShell), findsOneWidget);
+      expect(find.byKey(const Key('hydration-retry')), findsOneWidget);
+      expect(find.text('synthetic_storage_refusal'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.runAsync(composition.dispose);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -172,13 +127,154 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
 
-    expect(find.text('Saved data folder not found'), findsOneWidget);
+    expect(find.text('Data folder unavailable.'), findsOneWidget);
     expect(find.text('Choose existing data folder'), findsOneWidget);
-    expect(find.byKey(const Key('data-home-recovery-retry')), findsOneWidget);
+    expect(find.byKey(const Key('hydration-retry')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.runAsync(composition.dispose);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'first frame navigates with permanently pending storage',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final hang = Completer<void>();
+      final controller = ClientController(
+        portableData: _UnavailableSavedDataRoot(),
+        mobileClientRuntimePlatformOverride: false,
+        agentService: AgentService(
+          resolveCliBinary: () async =>
+              throw const ProcessException("licoup", []),
+        ),
+        conversationNativePort: _StartupConversationNative(),
+      );
+      var attempts = 0;
+      Future<void> blocked() => hang.future;
+      await tester.pumpWidget(
+        LicoApp(
+          compositionFactory: () =>
+              ClientAppComposition(controller: controller),
+          overrides: [
+            hydrationPortsProvider.overrideWithValue(
+              ClientHydrationPorts(
+                lifecycle: (_) {
+                  attempts++;
+                  return blocked();
+                },
+                conversations: blocked,
+                catalog: blocked,
+                gateway: blocked,
+              ),
+            ),
+          ],
+        ),
+      );
+      expect(attempts, 1);
+      expect(find.byType(ClientShell), findsOneWidget);
+      await _navigateWhileDegraded(tester, controller);
+      expect(hang.isCompleted, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(controller.close);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'retry repairs each failed port without restarting the shell',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var healthy = false;
+      var admissionAttempts = 0;
+      final calls = <HydrationPanel, int>{};
+      Future<void> read(HydrationPanel panel) async {
+        calls.update(panel, (value) => value + 1, ifAbsent: () => 1);
+        if (!healthy) throw const ProcessException('licoup', []);
+      }
+
+      final controller = ClientController(
+        portableData: _UnavailableSavedDataRoot(),
+        mobileClientRuntimePlatformOverride: false,
+        agentService: AgentService(
+          resolveCliBinary: () async =>
+              throw const ProcessException("licoup", []),
+        ),
+        conversationNativePort: _StartupConversationNative(),
+      );
+      await tester.pumpWidget(
+        LicoApp(
+          compositionFactory: () =>
+              ClientAppComposition(controller: controller),
+          overrides: [
+            hydrationPortsProvider.overrideWithValue(
+              ClientHydrationPorts(
+                lifecycle: (admitted) async {
+                  admissionAttempts++;
+                  if (admissionAttempts == 1) {
+                    throw const FileSystemException('permission denied');
+                  }
+                  admitted();
+                },
+                conversations: () => read(HydrationPanel.conversations),
+                catalog: () => read(HydrationPanel.catalog),
+                gateway: () => read(HydrationPanel.gateway),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      final element = tester.element(find.byType(ClientShell));
+      final retry = find.byKey(const Key('hydration-retry'));
+      expect(retry, findsOneWidget);
+      await _navigateWhileDegraded(tester, controller);
+      await tester.tap(retry);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(admissionAttempts, 2);
+      expect(calls.values, everyElement(1));
+      expect(calls.keys, containsAll(HydrationPanel.values));
+      expect(
+        retry,
+        findsNothing,
+        reason: 'panel failures do not cover Settings',
+      );
+      await tester.tap(find.byKey(const Key('dashboard-rail-messages')));
+      await tester.pump();
+      expect(retry, findsOneWidget);
+      healthy = true;
+      await tester.tap(retry);
+      await tester.pump();
+      await tester.pump();
+      expect(retry, findsNothing);
+      expect(calls[HydrationPanel.conversations], 2);
+      expect(calls[HydrationPanel.catalog], 1);
+      for (final (section, panel) in [
+        (ClientSection.agentHub, HydrationPanel.catalog),
+        (ClientSection.models, HydrationPanel.gateway),
+      ]) {
+        controller.selectSection(section);
+        await tester.pump();
+        expect(retry, findsOneWidget);
+        await tester.tap(retry);
+        await tester.pump();
+        await tester.pump();
+        expect(retry, findsNothing);
+        expect(calls[panel], 2);
+      }
+      expect(admissionAttempts, 2);
+      expect(tester.element(find.byType(ClientShell)), same(element));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(controller.close);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   for (final remainsMounted in [true, false]) {
     testWidgets(
@@ -364,6 +460,20 @@ void main() {
   );
 }
 
+Future<void> _navigateWhileDegraded(
+  WidgetTester tester,
+  ClientController controller,
+) async {
+  await tester.tap(find.byKey(const Key('dashboard-rail-agents')));
+  await tester.pump();
+  expect(controller.currentSection, ClientSection.agentHub);
+  await tester.tap(find.byKey(const Key('dashboard-rail-settings')));
+  await tester.pump();
+  expect(controller.currentSection, ClientSection.settings);
+  expect(find.byKey(const Key('settings-content-scroll')), findsOneWidget);
+  expect(tester.takeException(), isNull);
+}
+
 final class _UnavailableSavedDataRoot extends PortableDataRoot {
   @override
   Future<Directory> dataDirectory() async =>
@@ -418,26 +528,27 @@ final class _StartupClient extends ClientController {
   }
 }
 
-final class _OptionalFailureService extends FakeAgentService {
-  List<String> unavailableDomains = [];
+final class _FirstFrameClient extends ClientController {
+  _FirstFrameClient()
+    : super(
+        portableData: _UnavailableSavedDataRoot(),
+        agentService: FakeAgentService(),
+      );
 
   @override
-  Future<Map<String, dynamic>> admitClientStateMigration(
-    String dataRoot,
-  ) async => {
-    'status': 'ready',
-    'unavailableFeatureDomainIds': unavailableDomains,
-  };
-}
+  Future<void> hydrateConversationPanel() async {}
 
-final class _FirstFrameClient extends ClientController {
-  _FirstFrameClient() : super(agentService: FakeAgentService());
+  @override
+  Future<void> hydrateCatalogPanel() async {}
 
   final startup = Completer<void>();
   int gatewayStarts = 0;
 
   @override
-  Future<void> initialize() => startup.future;
+  Future<void> initializeWithOptions({
+    bool runBackgroundSteps = true,
+    void Function()? startPanelHydration,
+  }) => startup.future;
 
   @override
   Future<void> initializeLlmGateway() async {
@@ -445,11 +556,11 @@ final class _FirstFrameClient extends ClientController {
   }
 }
 
-final class _AdmissionFailureClient extends ClientController {
-  _AdmissionFailureClient({
+final class _StorageFailureClient extends ClientController {
+  _StorageFailureClient({
     required super.portableData,
     required super.conversationNativePort,
-  }) : super(agentService: _AdmissionFailureService());
+  }) : super(agentService: FakeAgentService());
 
   int gatewayStarts = 0;
 
@@ -459,14 +570,13 @@ final class _AdmissionFailureClient extends ClientController {
   }
 }
 
-final class _AdmissionFailureService extends FakeAgentService {
-  @override
-  Future<Map<String, dynamic>> dataHomeStatus() async => {};
+final class _FailingStorageDataRoot extends PortableDataRoot {
+  _FailingStorageDataRoot(Directory directory)
+    : super(dataDirectoryOverride: directory);
 
   @override
-  Future<Map<String, dynamic>> admitClientStateMigration(
-    String dataRoot,
-  ) async => throw StateError('synthetic_admission_refusal');
+  Future<Directory> dataDirectory() async =>
+      throw StateError('synthetic_storage_refusal');
 }
 
 final class _StartupViewStore implements ClientCurrentViewStore {

@@ -41,15 +41,15 @@ void registerAgentUsageFormattingScenarios() {
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
 
-    expect(find.text('231.9M'), findsAtLeastNWidgets(1));
+    expect(find.text('232M'), findsAtLeastNWidgets(1));
     expect(service.reportCalls, 1);
     expect(service.scanCalls, 1);
     expect(find.text('7.9M'), findsAtLeastNWidgets(1));
-    expect(find.text('670.7K'), findsAtLeastNWidgets(1));
+    expect(find.text('671K'), findsAtLeastNWidgets(1));
     expect(find.text('Token Usage'), findsNothing);
     expect(find.byKey(const Key('agent-usage-exit-button')), findsNothing);
     expect(find.text('Total'), findsOneWidget);
-    expect(find.text('240.4M'), findsOneWidget);
+    expect(find.text('240M'), findsOneWidget);
     expect(find.text('Report Totals'), findsNothing);
     expect(find.text('Metered Traffic'), findsNothing);
     expect(find.text('Estimated History'), findsNothing);

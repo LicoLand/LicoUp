@@ -9,7 +9,18 @@ bool shouldShowAgentUsage(
       agentId == 'code' ||
       agentId == 'vscode' ||
       agentId == 'vs-code' ||
+      agentId == 'cursor' ||
+      agentId == 'lico-agent' ||
+      agentId == 'kimi' ||
       agent.status == 'not-detected') {
+    return false;
+  }
+  final historySource = agent.history['source']?.toString() ?? '';
+  final usageUnavailable =
+      agent.confidence == 'unavailable' ||
+      (historySource == 'native-usage-source-unavailable' &&
+          agent.totalTokens <= 0);
+  if (usageUnavailable) {
     return false;
   }
   final detected = detectedAgentIds

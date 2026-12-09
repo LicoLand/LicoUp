@@ -17,8 +17,11 @@ import 'package:licoup/src/frontend/shared/ui/apple_control_metrics.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_glass.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/conversation_visual_tokens.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
+import 'package:licoup/src/frontend/shared/ui/theme_colors.dart';
 
 /// Reusable Acativa multi-capsule picker.
 ///
@@ -43,6 +46,8 @@ final class AcativaMultiCapsuleSection extends StatefulWidget {
     this.modelDisplayNames = const {},
     this.isRefreshingAgentCatalog,
     this.onAgentCatalogRequested,
+    this.onRenameRole,
+    this.onDeleteRole,
   });
 
   final String title;
@@ -59,6 +64,12 @@ final class AcativaMultiCapsuleSection extends StatefulWidget {
   final ValueChanged<List<DailyConversationAgentAssignment>> onChanged;
   final bool Function(String agentId)? isRefreshingAgentCatalog;
   final ValueChanged<String>? onAgentCatalogRequested;
+
+  /// Role-level lifecycle actions. When either is present a compact overflow
+  /// menu renders right beside the section title: renaming edits the role's
+  /// display title, deleting removes the role from the strategy.
+  final ValueChanged<String>? onRenameRole;
+  final VoidCallback? onDeleteRole;
 
   @override
   State<AcativaMultiCapsuleSection> createState() =>
@@ -378,13 +389,32 @@ final class _AcativaMultiCapsuleSectionState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            widget.title,
-            style: TextStyle(
-              color: colors.text,
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.text,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              if (widget.onRenameRole != null || widget.onDeleteRole != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: _RoleHeaderMenuButton(
+                    keyPrefix: widget.keyPrefix,
+                    roleTitle: widget.title,
+                    onRenameRole: widget.onRenameRole,
+                    onDeleteRole: widget.onDeleteRole,
+                  ),
+                ),
+            ],
           ),
           if (widget.description.trim().isNotEmpty) ...[
             const SizedBox(height: 3),
@@ -680,6 +710,11 @@ final class _AgentRuntimeAssignmentCascadeCardsState
 
   String? _previewAgentId;
   String? _hoveredModel;
+  // Devin's fusion catalog composes `fusion-<lead>-sidekick-<sidekick>` from
+  // two independent slots instead of one flat model id.
+  bool _fusionMode = false;
+  String? _fusionLead;
+  String? _fusionSidekick;
   final _modelCatalogs = AgentOrchestrationModelCatalogCache();
   final Set<String> _catalogRequestedAgentIds = <String>{};
   Timer? _dismissTimer;
@@ -789,6 +824,19 @@ final class _AgentRuntimeAssignmentCascadeCardsState
     final refreshing =
         active != null &&
         widget.isRefreshingAgentCatalog?.call(active.target) == true;
+    // Opening the cascade already shows the active agent's model column;
+    // an undiscovered catalog must start loading immediately rather than
+    // after the first hover pass.
+    if (active != null &&
+        !active.hasSelectedAgentModelCatalog &&
+        _catalogRequestedAgentIds.add(active.target)) {
+      final requestedId = active.target;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.onAgentCatalogRequested?.call(requestedId);
+        }
+      });
+    }
     final effectiveModel = active == null ? '' : _effectiveModel(active);
     final efforts = active == null || effectiveModel.isEmpty
         ? const <String>[]
@@ -798,6 +846,12 @@ final class _AgentRuntimeAssignmentCascadeCardsState
         : (widget.draft.agentId == active.target
               ? widget.draft
               : _draftSeed(active));
+    if (active != null &&
+        active.supportsFusion &&
+        !_fusionMode &&
+        TargetCandidate.parseFusionModelId(draftForActive.modelName) != null) {
+      _fusionMode = true;
+    }
     final gap = MessagingDesktopMetrics.composerRuntimeSelectorSubmenuGap;
     Widget sectionHeader(String label) => Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
@@ -890,45 +944,72 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _modelSearchField(colors, strings),
-                      if (refreshing)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                          child: LinearProgressIndicator(
-                            key: Key('${widget.keyPrefix}-model-loading'),
-                            minHeight: 2,
-                          ),
-                        ),
-                      AgentRuntimeModelList(
-                        key: ValueKey(active.target),
-                        keyPrefix: widget.keyPrefix,
-                        agentId: active.target,
-                        catalog: modelCatalog!,
-                        query: _modelQuery,
-                        selectedModel: draftForActive.modelName,
-                        maxHeight: widget.maxHeight - 42 - (refreshing ? 6 : 0),
-                        revealSelectionOnOpen: widget.revealSelectionOnOpen,
-                        emptyLabel: refreshing && modelCatalog.models.isEmpty
-                            ? strings.discoveringModels
-                            : strings.noModelsFound,
-                        onModelEnter: (model) {
-                          _dismissTimer?.cancel();
-                          if (modelCatalog.contains(draftForActive.modelName) ||
-                              _hoveredModel == model) {
-                            return;
-                          }
-                          setState(() => _hoveredModel = model);
-                        },
-                        onModelSelected: (model) {
-                          widget.onDraftChanged(
-                            draftForActive.copyWith(
-                              agentId: active.target,
-                              modelName: model,
-                              reasoningEffort: '',
-                            ),
-                          );
-                        },
+                      _modelSearchField(
+                        colors,
+                        strings,
+                        refreshing: refreshing,
                       ),
+                      if (active.supportsFusion)
+                        _buildFusionSection(colors, active, draftForActive),
+                      // A refresh in flight never reads as a finished empty
+                      // discovery: the column spins until the native catalog
+                      // settles. Cached models stay visible and usable, with
+                      // only the compact spinner beside the search field.
+                      if (refreshing && modelCatalog!.models.isEmpty)
+                        Padding(
+                          key: Key('${widget.keyPrefix}-model-loading'),
+                          padding: const EdgeInsets.fromLTRB(12, 18, 12, 20),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Center(
+                                child: LicoLoadingIndicator(
+                                  size: 18,
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                strings.loadingModels,
+                                style: TextStyle(
+                                  color: colors.textMuted,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (!(active.supportsFusion && _fusionMode))
+                        AgentRuntimeModelList(
+                          key: ValueKey(active.target),
+                          keyPrefix: widget.keyPrefix,
+                          agentId: active.target,
+                          catalog: modelCatalog!,
+                          query: _modelQuery,
+                          selectedModel: draftForActive.modelName,
+                          maxHeight: widget.maxHeight - 42,
+                          revealSelectionOnOpen: widget.revealSelectionOnOpen,
+                          emptyLabel: strings.noModelsFound,
+                          onModelEnter: (model) {
+                            _dismissTimer?.cancel();
+                            if (modelCatalog.contains(
+                                  draftForActive.modelName,
+                                ) ||
+                                _hoveredModel == model) {
+                              return;
+                            }
+                            setState(() => _hoveredModel = model);
+                          },
+                          onModelSelected: (model) {
+                            widget.onDraftChanged(
+                              draftForActive.copyWith(
+                                agentId: active.target,
+                                modelName: model,
+                                reasoningEffort: '',
+                              ),
+                            );
+                          },
+                        ),
                     ],
                   ),
                 ),
@@ -1040,7 +1121,165 @@ final class _AgentRuntimeAssignmentCascadeCardsState
     contentPadding: EdgeInsets.zero,
   );
 
-  Widget _modelSearchField(LicoThemeColors colors, LicoStrings strings) {
+  /// Devin's two-slot fusion composer: a toggle plus independent lead and
+  /// sidekick pickers composing `fusion-<lead>-sidekick-<sidekick>`.
+  Widget _buildFusionSection(
+    LicoThemeColors colors,
+    TargetCandidate target,
+    DailyConversationAgentAssignment draft,
+  ) {
+    final leadModels = target.fusionLeadModels;
+    final sidekickModels = target.fusionSidekickModels;
+    final parsed = TargetCandidate.parseFusionModelId(draft.modelName);
+    final lead = _fusionLead ?? parsed?.lead ?? leadModels.firstOrNull;
+    final sidekick =
+        _fusionSidekick ?? parsed?.sidekick ?? sidekickModels.firstOrNull;
+    void commit({String? nextLead, String? nextSidekick}) {
+      final resolvedLead = nextLead ?? lead;
+      final resolvedSidekick = nextSidekick ?? sidekick;
+      if (resolvedLead == null || resolvedSidekick == null) return;
+      _fusionLead = resolvedLead;
+      _fusionSidekick = resolvedSidekick;
+      widget.onDraftChanged(
+        draft.copyWith(
+          agentId: target.target,
+          modelName: TargetCandidate.composeFusionModelId(
+            resolvedLead,
+            resolvedSidekick,
+          ),
+          reasoningEffort: '',
+        ),
+      );
+    }
+
+    Widget slot({
+      required Key key,
+      required String label,
+      required String? value,
+      required List<String> options,
+      required ValueChanged<String> onChanged,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 86,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.textMuted, fontSize: 11.5),
+              ),
+            ),
+            Expanded(
+              child: PopupMenuButton<String>(
+                key: key,
+                enabled: _fusionMode,
+                onSelected: onChanged,
+                itemBuilder: (context) => [
+                  for (final option in options)
+                    PopupMenuItem<String>(
+                      value: option,
+                      height: 32,
+                      child: Text(
+                        option,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                ],
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: colors.textMuted.withValues(
+                      alpha: _fusionMode ? 0.1 : 0.05,
+                    ),
+                  ),
+                  child: Text(
+                    value ?? '—',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _fusionMode ? colors.text : colors.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      key: Key('${widget.keyPrefix}-fusion-section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+          child: InkWell(
+            key: Key('${widget.keyPrefix}-fusion-toggle'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              final next = !_fusionMode;
+              setState(() => _fusionMode = next);
+              if (next) {
+                commit();
+              }
+            },
+            child: Row(
+              children: [
+                Icon(
+                  _fusionMode
+                      ? Icons.check_box_rounded
+                      : Icons.check_box_outline_blank_rounded,
+                  size: 16,
+                  color: _fusionMode ? colors.accent : colors.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Fusion 双模型',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _fusionMode ? colors.text : colors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_fusionMode) ...[
+          slot(
+            key: Key('${widget.keyPrefix}-fusion-lead'),
+            label: '主模型 (Lead)',
+            value: lead,
+            options: leadModels,
+            onChanged: (value) => commit(nextLead: value),
+          ),
+          slot(
+            key: Key('${widget.keyPrefix}-fusion-sidekick'),
+            label: '副模型 (Sidekick)',
+            value: sidekick,
+            options: sidekickModels,
+            onChanged: (value) => commit(nextSidekick: value),
+          ),
+          const SizedBox(height: 6),
+        ],
+      ],
+    );
+  }
+
+  Widget _modelSearchField(
+    LicoThemeColors colors,
+    LicoStrings strings, {
+    required bool refreshing,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
       child: SizedBox(
@@ -1082,6 +1321,11 @@ final class _AgentRuntimeAssignmentCascadeCardsState
                 onChanged: (value) => setState(() => _modelQuery = value),
               ),
             ),
+            if (refreshing)
+              const Padding(
+                padding: EdgeInsets.only(right: 6),
+                child: LicoLoadingIndicator(size: 13, strokeWidth: 1.6),
+              ),
             if (_modelQuery.trim().isNotEmpty)
               InkWell(
                 key: Key('${widget.keyPrefix}-model-search-clear'),
@@ -1467,7 +1711,7 @@ final class _SelectedAgentCapsule extends StatelessWidget {
     final agentLabel = target == null
         ? assignment.agentId
         : agentConversationTargetDisplayName(target!);
-    final label = composeOrchestrationAssignmentCapsuleLabel(
+    final defaultLabel = composeOrchestrationAssignmentCapsuleLabel(
       agentLabel: agentLabel,
       modelName: assignment.modelName,
       reasoningEffort: assignment.reasoningEffort,
@@ -1477,6 +1721,9 @@ final class _SelectedAgentCapsule extends StatelessWidget {
           strings.reasoningEffortOptionLabel(effort, effort),
       modelDisplayName: (_) => modelLabel,
     );
+    final label = assignment.label.trim().isEmpty
+        ? defaultLabel
+        : assignment.label.trim();
     final chipKey = assignment.id.trim().isEmpty
         ? assignment.agentId
         : assignment.id;
@@ -1517,16 +1764,20 @@ final class _SelectedAgentCapsule extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 2),
-            InkWell(
-              key: Key('$keyPrefix-chip-remove-$chipKey'),
-              customBorder: const CircleBorder(),
-              onTap: onRemove,
-              child: SizedBox.square(
-                dimension: 22,
-                child: Icon(
-                  Icons.close_rounded,
-                  size: 14,
-                  color: colors.textMuted,
+            Tooltip(
+              message: strings.close,
+              waitDuration: LicoMotion.tooltipWait,
+              child: InkWell(
+                key: Key('$keyPrefix-remove-$chipKey'),
+                customBorder: const CircleBorder(),
+                onTap: onRemove,
+                child: SizedBox.square(
+                  dimension: 22,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: colors.textMuted.withAlpha(200),
+                  ),
                 ),
               ),
             ),
@@ -1541,6 +1792,211 @@ final class _SelectedAgentCapsule extends StatelessWidget {
       message: strings.currentConversation,
       waitDuration: const Duration(milliseconds: 400),
       child: chip,
+    );
+  }
+}
+
+/// Compact overflow menu anchored to a role section title: renaming edits
+/// the role's display title, deleting removes the role after confirmation.
+final class _RoleHeaderMenuButton extends StatelessWidget {
+  const _RoleHeaderMenuButton({
+    required this.keyPrefix,
+    required this.roleTitle,
+    this.onRenameRole,
+    this.onDeleteRole,
+  });
+
+  final String keyPrefix;
+  final String roleTitle;
+  final ValueChanged<String>? onRenameRole;
+  final VoidCallback? onDeleteRole;
+
+  Future<void> _rename(BuildContext context) async {
+    final next = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) =>
+          _RenameRoleDialog(keyPrefix: keyPrefix, initialLabel: roleTitle),
+    );
+    if (next == null || next.trim().isEmpty || next.trim() == roleTitle) {
+      return;
+    }
+    onRenameRole?.call(next.trim());
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final strings = LicoStrings.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = dialogContext.licoColors;
+        return AlertDialog(
+          backgroundColor: colors.surfaceRaised,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(LicoRadius.card),
+          ),
+          title: Text(
+            strings.isChinese ? '删除角色' : 'Delete role',
+            style: TextStyle(color: colors.text, fontSize: 15),
+          ),
+          content: Text(
+            strings.isChinese
+                ? '确定删除角色「$roleTitle」吗？'
+                : 'Delete role "$roleTitle"?',
+            style: TextStyle(color: colors.textSecondary, fontSize: 13),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.isChinese ? '取消' : 'Cancel'),
+            ),
+            TextButton(
+              key: Key('$keyPrefix-role-delete-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                strings.isChinese ? '删除' : 'Delete',
+                style: TextStyle(color: colors.error),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed ?? false) {
+      onDeleteRole?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    final strings = LicoStrings.of(context);
+    return PopupMenuButton<String>(
+      key: Key('$keyPrefix-role-menu'),
+      tooltip: '',
+      color: colors.surfaceRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(LicoRadius.chip),
+        side: BorderSide(color: colors.line.withValues(alpha: 0.5), width: 0.5),
+      ),
+      itemBuilder: (context) => [
+        if (onRenameRole != null)
+          PopupMenuItem<String>(
+            key: Key('$keyPrefix-role-rename'),
+            value: 'rename',
+            height: 36,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.edit_outlined,
+                  size: 15,
+                  color: colors.textSecondary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  strings.isChinese ? '重命名' : 'Rename',
+                  style: TextStyle(color: colors.text, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        if (onDeleteRole != null)
+          PopupMenuItem<String>(
+            key: Key('$keyPrefix-role-delete'),
+            value: 'delete',
+            height: 36,
+            child: Row(
+              children: [
+                Icon(Icons.delete_outline, size: 15, color: colors.error),
+                const SizedBox(width: 8),
+                Text(
+                  strings.isChinese ? '删除角色' : 'Delete role',
+                  style: TextStyle(color: colors.error, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+      ],
+      onSelected: (value) {
+        if (value == 'rename') {
+          unawaited(_rename(context));
+        } else if (value == 'delete') {
+          unawaited(_delete(context));
+        }
+      },
+      child: SizedBox.square(
+        dimension: 20,
+        child: Icon(Icons.more_horiz, size: 16, color: colors.textMuted),
+      ),
+    );
+  }
+}
+
+/// Compact rename dialog owning its text controller lifecycle so the field
+/// never outlives the controller during the exit transition.
+final class _RenameRoleDialog extends StatefulWidget {
+  const _RenameRoleDialog({
+    required this.keyPrefix,
+    required this.initialLabel,
+  });
+
+  final String keyPrefix;
+  final String initialLabel;
+
+  @override
+  State<_RenameRoleDialog> createState() => _RenameRoleDialogState();
+}
+
+final class _RenameRoleDialogState extends State<_RenameRoleDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialLabel,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LicoStrings.of(context);
+    final colors = context.licoColors;
+    return AlertDialog(
+      key: Key('${widget.keyPrefix}-rename-dialog'),
+      backgroundColor: colors.surfaceRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(LicoRadius.floating),
+      ),
+      title: Text(
+        strings.isChinese ? '重命名' : 'Rename',
+        style: TextStyle(color: colors.text, fontSize: 15),
+      ),
+      content: SizedBox(
+        width: 300,
+        child: TextField(
+          key: Key('${widget.keyPrefix}-rename-field'),
+          controller: _controller,
+          autofocus: true,
+          style: TextStyle(color: colors.text, fontSize: 13.5),
+          decoration: InputDecoration(
+            hintText: strings.isChinese ? '角色名称' : 'Role name',
+            hintStyle: TextStyle(color: colors.textMuted, fontSize: 13.5),
+            isDense: true,
+          ),
+          onSubmitted: (value) => Navigator.of(context).pop(value),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(strings.isChinese ? '取消' : 'Cancel'),
+        ),
+        FilledButton(
+          key: Key('${widget.keyPrefix}-rename-confirm'),
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: Text(strings.isChinese ? '存储' : 'Save'),
+        ),
+      ],
     );
   }
 }

@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:licoup/src/contracts/generated/conversation_protocol.g.dart';
-import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/protocol.dart';
+import 'package:licoup/src/platform/native_client/native_json_rpc_connection.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
+
+const maxDataHomeStderrBytes = 512 * 1024;
 
 typedef DataHomePhaseHandler = void Function(String phase);
 
@@ -28,10 +30,12 @@ final class DataHomeExecutor {
     onPhase: onPhase,
   );
 
-  Future<Map<String, dynamic>> status() => _execute(
-    ConversationProtocolMethod.dataHomeStatus,
-    const <String, dynamic>{},
-  );
+  Future<Map<String, dynamic>> status({NativeStdioRpcTransport? transport}) =>
+      transport?.executeStructured('data.home.status', {}) ??
+      _execute(
+        ConversationProtocolMethod.dataHomeStatus,
+        const <String, dynamic>{},
+      );
 
   Future<Map<String, dynamic>> recover(
     String dataHome, {
@@ -56,81 +60,75 @@ final class DataHomeExecutor {
     onPhase: onPhase,
   );
 
-  Future<Map<String, dynamic>> _execute(
+  /// Backups need exclusive access, but unlike locator mutations must use the
+  /// selected data home (including an explicitly selected development root).
+  Future<RpcDocument> executeExclusive(String method, RpcDocument params) {
+    final operation = ConversationProtocolMethod.fromWire(method);
+    if (operation == null ||
+        !const {
+          ConversationProtocolMethod.cliExecute,
+          ConversationProtocolMethod.dataHomeCleanup,
+          ConversationProtocolMethod.dataHomeRecover,
+          ConversationProtocolMethod.dataHomeRelocate,
+        }.contains(operation)) {
+      throw const LicoClientRpcException('invalid_request');
+    }
+    return _execute(operation, params, dedicated: true);
+  }
+
+  Future<RpcDocument> _execute(
     ConversationProtocolMethod method,
-    Map<String, dynamic> params, {
+    RpcDocument params, {
     bool dedicated = false,
     DataHomePhaseHandler? onPhase,
   }) async {
-    final cli = await _processContext.resolveCliBinary();
     final context = _processContext;
+    final mutateLocator =
+        dedicated && method != ConversationProtocolMethod.cliExecute;
+    final binary = await context.resolveCliBinary();
+    if (binary == null) throw const LicoClientRpcException('setup_failed');
     final builtEnvironment =
-        dedicated && context is NativeCliDataHomeMutationContext
+        mutateLocator && context is NativeCliDataHomeMutationContext
         ? await (context as NativeCliDataHomeMutationContext)
               .buildDataHomeMutationEnvironment()
         : await context.buildEnvironment();
-    final environment = dedicated
-        ? environmentWithoutInheritedRoot(builtEnvironment)
-        : builtEnvironment;
-    final requestId = newStdioRpcWorkflowId();
-    final request = encodeDataHomeRpcRequest(
-      method: method,
-      params: params,
-      requestId: requestId,
+    final process = await context.startProcess(
+      binary.path,
+      dedicated ? exclusiveStdioArguments : stdioArguments,
+      mutateLocator
+          ? environmentWithoutInheritedRoot(builtEnvironment)
+          : builtEnvironment,
     );
-    if (cli == null) {
-      throw Exception('licoup executable could not be started.');
-    }
-    final process = await _processContext.startProcess(
-      cli.path,
-      dedicated
-          ? const <String>['rpc', 'data-home']
-          : const <String>['rpc', 'stdio'],
-      environment,
+    // A submitted move must finish even after malformed/oversized output.
+    // Drain both pipes and wait for exit; never cancel the filesystem writer.
+    final output = _readBounded(process.stdout, maxRpcFrameBytes);
+    final rpc = NativeJsonRpcConnection(
+      process,
+      stdout: Stream.fromFuture(output),
     );
-
-    final stdoutFuture = _readBounded(
-      process.stdout,
-      conversationProtocolMaxResponseBytes,
-    );
-    final stderrFuture = _readProgress(process.stderr, onPhase);
-    // Attach handlers before sending the request. The two output streams can
-    // finish before the process-exit future wakes this coroutine; Future.wait
-    // keeps their bounded-reader failures observed while still draining both.
-    final completion = Future.wait<dynamic>(<Future<dynamic>>[
-      process.exitCode,
-      stdoutFuture,
-      stderrFuture,
-    ], eagerError: false);
-    var requestSubmitted = false;
+    final result = rpc.call(method.wireName, params).result;
     try {
-      process.stdin.add(<int>[...request, 10]);
-      await process.stdin.close();
-      requestSubmitted = true;
-      final completed = await completion;
-      final exitCode = completed[0] as int;
-      final output = completed[1] as List<int>;
-      if (exitCode != 0) {
+      late int exit;
+      late RpcDocument document;
+      await Future.wait<void>([
+        process.stdin.close(),
+        process.exitCode.then<void>((value) => exit = value),
+        _readProgress(process.stderr, onPhase),
+        result.then<void>((value) => document = value),
+      ]);
+      if (exit != 0) {
         throw const LicoClientRpcException('data_home_operation_failed');
       }
-      return decodeDataHomeResponse(output, requestId);
-    } on Object {
-      if (!requestSubmitted) process.kill();
+      return document;
+    } on LicoClientRpcException {
       rethrow;
+    } on Object {
+      throw const LicoClientRpcException('data_home_operation_failed');
+    } finally {
+      await rpc.close();
     }
   }
 }
-
-List<int> encodeDataHomeRpcRequest({
-  required ConversationProtocolMethod method,
-  required Map<String, dynamic> params,
-  required String requestId,
-}) => ConversationCommand(
-  id: requestId,
-  workflowId: requestId,
-  method: method,
-  params: params,
-).encode();
 
 Map<String, String> environmentWithoutInheritedRoot(
   Map<String, String>? environment,
@@ -142,39 +140,6 @@ Map<String, String> environmentWithoutInheritedRoot(
   'LICOUP_HOME': '',
   'LICOUP_PORTABLE_DIR': '',
 };
-
-Map<String, dynamic> decodeDataHomeResponse(List<int> bytes, String requestId) {
-  if (bytes.isEmpty || bytes.length > conversationProtocolMaxResponseBytes) {
-    throw const LicoClientRpcException('transport_failed');
-  }
-  try {
-    final decoded = jsonDecode(utf8.decode(bytes));
-    if (decoded is! Map<String, dynamic> ||
-        decoded['protocol'] != conversationProtocolVersion ||
-        decoded['id'] != requestId ||
-        decoded['workflowId'] != requestId) {
-      throw const LicoClientRpcException('transport_failed');
-    }
-    if (decoded['ok'] != true) {
-      final error = decoded['error'];
-      final code = error is Map<String, dynamic> ? error['code'] : null;
-      throw LicoClientRpcException(
-        code is String && validStdioRpcErrorCode(code)
-            ? code
-            : 'data_home_operation_failed',
-      );
-    }
-    final result = decoded['result'];
-    if (result is! Map<String, dynamic>) {
-      throw const LicoClientRpcException('transport_failed');
-    }
-    return result;
-  } on LicoClientRpcException {
-    rethrow;
-  } on Object {
-    throw const LicoClientRpcException('transport_failed');
-  }
-}
 
 Future<List<int>> _readBounded(Stream<List<int>> stream, int limit) async {
   final output = BytesBuilder(copy: false);
@@ -200,7 +165,7 @@ Future<void> _readProgress(
   final lineBuffer = StringBuffer();
   await for (final chunk in stream) {
     totalBytes += chunk.length;
-    if (totalBytes > conversationProtocolMaxStderrBytes) oversized = true;
+    if (totalBytes > maxDataHomeStderrBytes) oversized = true;
     if (oversized) continue;
     final text = utf8.decode(chunk, allowMalformed: true);
     for (final codeUnit in text.codeUnits) {

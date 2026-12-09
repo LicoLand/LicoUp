@@ -16,11 +16,6 @@ import 'package:licoup/src/contracts/agent_conversation_tab_activity.dart';
 import 'package:licoup/src/contracts/agent_dispatch_lane.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 
-const _releaseConversationAcceptanceMode =
-    bool.fromEnvironment('LICO_AGENT_CONVERSATION_RELEASE_LIVE')
-    ? 'dispatch-lane-unified-1'
-    : '';
-
 /// Sends one native turn and coordinates only the state transitions around it.
 mixin AgentConversationMessageController
     on
@@ -388,6 +383,8 @@ mixin AgentConversationMessageController
       model: model,
       reasoningEffort: reasoningEffort,
       licoProfile: selectedConversationLicoProfile,
+      permissionMode:
+          this.selectedConversationPermissionMode, // ignore: unnecessary_this
       conversationOwnerAgentId: conversationOwnerAgentId,
       participantLabel: agent.label,
       participantRole: participantRole,
@@ -646,7 +643,6 @@ mixin AgentConversationMessageController
     sendingConversationTurnId = '';
     _clearPersistentTurn();
     var firstTerminalFailureCode = '';
-    var failureStage = 'prepare';
 
     statusCaption = 'Agent chat';
     agentWorkspaceNotifyActiveConversationChanged();
@@ -677,7 +673,6 @@ mixin AgentConversationMessageController
         var streamedText = '';
         final streamedTextByParticipant = <String, String>{};
         AgentDispatchTurnResult? turn;
-        failureStage = 'stream';
         await for (final event in conversationGateway.sendStreaming(
           agentId: agent.target,
           text: messageText,
@@ -689,11 +684,11 @@ mixin AgentConversationMessageController
             model: queuedTurn.model,
             reasoningEffort: queuedTurn.reasoningEffort,
             licoProfile: queuedTurn.licoProfile,
-            acceptanceMode: _releaseConversationAcceptanceMode,
-            // Native permission requests remain interactive. The shared
-            // one-shot route resumes the same turn after an explicit user
-            // decision; dispatch must never auto-allow them.
-            permissionMode: '',
+            acceptanceMode: '',
+            // The composer's explicit selection is the user's own decision;
+            // empty keeps the agent's interactive default so native requests
+            // are never auto-allowed without that choice.
+            permissionMode: queuedTurn.permissionMode,
             allowedTools: queuedTurn.allowedTools,
             runtimeConnection: agent.runtimeConnection,
           ),
@@ -704,7 +699,6 @@ mixin AgentConversationMessageController
           // Returning here would cancel the Dart subscription and close the
           // transport that carries the already accepted Agent work.
           if (agentWorkspaceDisposed) continue;
-          failureStage = 'projection';
           _capturePersistentTurn(event);
           final eventSessionId = event.sessionId.trim();
           final eventTurnId = event.turnId.trim();
@@ -808,9 +802,7 @@ mixin AgentConversationMessageController
               }
             }
           }
-          failureStage = 'stream';
         }
-        failureStage = 'result';
         result =
             (turn ??
                     AgentDispatchTurnResult(
@@ -943,7 +935,6 @@ mixin AgentConversationMessageController
         // The streamed turn is authoritative for immediate interaction. Keep
         // it selected and usable, then reconcile provider history in the
         // background once the runtime has finished persisting its transcript.
-        failureStage = 'readback';
         final projectionSaved = await conversationCommitTurnBoundNativeReadback(
           agentId: conversationOwnerAgentId,
           nativeSessionId: returnedSessionId,
@@ -997,8 +988,6 @@ mixin AgentConversationMessageController
     } catch (error) {
       lastError = firstTerminalFailureCode.isNotEmpty
           ? firstTerminalFailureCode
-          : _releaseConversationAcceptanceMode.isNotEmpty
-          ? _releaseTurnDiagnostic(failureStage, error)
           : 'native_agent_transport_failed';
       recordConversationTabSendOutcome(
         agentId: queuedTurn.agent.target,
@@ -1080,18 +1069,4 @@ mixin AgentConversationMessageController
   String runtimeAdapterFailureCode(Map<String, dynamic> result) {
     return ConversationRuntimeResultPolicy.surfacedFailureCode(result);
   }
-}
-
-String _releaseTurnDiagnostic(String stage, Object error) {
-  final safeStage = switch (stage) {
-    'prepare' || 'stream' || 'projection' || 'result' || 'readback' => stage,
-    _ => 'unknown',
-  };
-  final kind = switch (error) {
-    FormatException() => 'format',
-    StateError() => 'state',
-    ArgumentError() => 'argument',
-    _ => 'exception',
-  };
-  return 'release_ui_turn_${safeStage}_$kind';
 }

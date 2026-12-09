@@ -136,7 +136,7 @@ void main() {
     const fallbackAgents = <(String, String)>[
       ('antigravity', 'Antigravity'),
       ('copilot', 'GitHub Copilot'),
-      ('cursor', 'Cursor'),
+      ('factory', 'Factory'),
       ('pi', 'Pi Agent'),
     ];
     const unavailableAgents = <(String, String)>[
@@ -201,10 +201,18 @@ void main() {
     );
 
     final tokenShare = find.byKey(const ValueKey('agent-usage-token-share'));
-    for (final agent in [...fallbackAgents, ...unavailableAgents]) {
+    for (final agent in fallbackAgents) {
       expect(
         find.descendant(of: tokenShare, matching: find.text(agent.$2)),
         findsOneWidget,
+      );
+    }
+    // Agents whose usage cannot be metered render no row at all — never a
+    // placeholder row of dashes.
+    for (final agent in unavailableAgents) {
+      expect(
+        find.descendant(of: tokenShare, matching: find.text(agent.$2)),
+        findsNothing,
       );
     }
     expect(
@@ -213,7 +221,7 @@ void main() {
     );
     expect(
       find.descendant(of: tokenShare, matching: find.text('Unavailable')),
-      findsNWidgets(unavailableAgents.length),
+      findsNothing,
     );
     expect(
       find.descendant(

@@ -63,13 +63,13 @@ Map<String, dynamic> boundedArchiveOperationResult(Map<String, dynamic> value) {
     'candidateCount',
   });
   if (validation.isNotEmpty) {
-    result['validation'] = Map.unmodifiable(validation);
+    result['validation'] = Map<String, Object?>.unmodifiable(validation);
   }
   if (workflow.isNotEmpty) {
-    result['workflow'] = Map.unmodifiable(workflow);
+    result['workflow'] = Map<String, Object?>.unmodifiable(workflow);
   }
   if (targetScan.isNotEmpty) {
-    result['targetScan'] = Map.unmodifiable(targetScan);
+    result['targetScan'] = Map<String, Object?>.unmodifiable(targetScan);
   }
   return Map.unmodifiable(result);
 }

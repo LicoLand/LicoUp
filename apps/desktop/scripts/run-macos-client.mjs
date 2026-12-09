@@ -1,187 +1,114 @@
-import { existsSync, statSync } from "node:fs";
-import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { packageClient } from "./package-client.mjs";
+import { fileURLToPath } from "node:url";
 
-const licoClientBundleId = "land.lico.licoup";
-const canonicalPackageArgs = ["--platform", "macos", "--mode", "release"];
-const sidecarScanTimeoutMillis = 45_000;
+const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
+const repoRoot = path.resolve(desktopRoot, "../..");
 
-function fail(message) {
-  throw new Error(`[client:run:macos] ${message}`);
+function canonical(file) {
+  if (existsSync(file)) return realpathSync(file);
+  return path.join(canonical(path.dirname(file)), path.basename(file));
 }
 
-function run(command, args, options = {}) {
-  const result = spawnSync(command, args, {
-    stdio: "inherit",
-    ...options
-  });
-  if (result.status !== 0) {
-    fail(`${command} ${args.join(" ")} failed`);
+export function developmentHome(home = os.homedir(), requested = process.env.LICOUP_HOME) {
+  const explicit = requested?.trim();
+  const sandbox = path.resolve(explicit || path.join(home, ".lico-up-dev"));
+  const actual = canonical(sandbox);
+  const live = canonical(path.join(home, ".lico-up"));
+  if (
+    actual === live ||
+    actual.startsWith(live + path.sep) ||
+    live.startsWith(actual + path.sep) ||
+    actual === path.parse(actual).root
+  ) {
+    throw new Error("Choose a dedicated development directory outside ~/.lico-up.");
+  }
+  if (!explicit && lstatSync(sandbox, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    throw new Error("The default development directory must not be a symbolic link.");
+  }
+  mkdirSync(sandbox, { recursive: true, mode: 0o700 });
+  if (!explicit) chmodSync(sandbox, 0o700);
+  return sandbox;
+}
+
+function run(command, args, options) {
+  const result = spawnSync(command, args, { stdio: "inherit", ...options });
+  if (result.error || result.status !== 0) {
+    throw new Error(`${command} ${args.join(" ")} failed`);
   }
 }
 
-function runCaptured(command, args, options = {}) {
-  return spawnSync(command, args, {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    ...options
-  });
-}
-
-function sleep(seconds) {
-  spawnSync("sleep", [String(seconds)], { stdio: "ignore" });
-}
-
-function runningClientPids() {
-  const result = runCaptured("ps", ["-axo", "pid=,command="]);
-  if (result.status !== 0) {
-    return [];
+function resolveLocalCliBinary(env) {
+  const explicit = (env.LICOUP_CLI_BIN || env.LICO_CLIENT_PATH || "").trim();
+  if (explicit) {
+    const resolved = path.resolve(explicit);
+    if (!existsSync(resolved)) throw new Error(`Explicit CLI binary does not exist: ${resolved}`);
+    return resolved;
   }
-  const currentPid = process.pid;
-  return result.stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const match = /^(\d+)\s+(.+)$/.exec(line);
-      return match ? { pid: Number(match[1]), command: match[2] } : null;
-    })
-    .filter((entry) => {
-      if (!entry || entry.pid === currentPid) {
-        return false;
-      }
-      return (
-        entry.command.includes("/Contents/MacOS/licoup") &&
-        (entry.command.includes("/LicoUp.app/") ||
-          entry.command.includes("/licoup.app/"))
-      );
-    })
-    .map((entry) => entry.pid);
-}
 
-function waitForClientExit(timeoutMillis) {
-  const deadline = Date.now() + timeoutMillis;
-  while (Date.now() < deadline) {
-    if (runningClientPids().length === 0) {
-      return true;
-    }
-    sleep(0.2);
+  const siblingRepo = path.resolve(repoRoot, "../LicoUp-CLI");
+  const candidates = [
+    path.join(siblingRepo, "build/crates/licoup/target/release/licoup"),
+    path.join(siblingRepo, "build/crates/licoup/target/debug/licoup"),
+    path.join(siblingRepo, "target/release/licoup"),
+    path.join(siblingRepo, "target/debug/licoup"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
   }
-  return runningClientPids().length === 0;
-}
 
-function quitRunningClient() {
-  try {
-    execFileSync(
-      "osascript",
-      [
-        "-e",
-        `if application id "${licoClientBundleId}" is running then tell application id "${licoClientBundleId}" to quit`
-      ],
-      { stdio: "ignore" }
-    );
-  } catch {
-    // Continue with process-level cleanup below.
-  }
-  if (waitForClientExit(5000)) {
-    return;
-  }
-  for (const pid of runningClientPids()) {
-    try {
-      process.kill(pid, "SIGTERM");
-    } catch {
-      // The process may have exited between listing and kill.
+  const siblingManifest = path.join(siblingRepo, "Cargo.toml");
+  if (existsSync(siblingManifest)) {
+    run("cargo", ["build", "-p", "licoup", "--bin", "licoup"], { cwd: siblingRepo, env });
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) return candidate;
     }
   }
-  if (waitForClientExit(3000)) {
-    return;
-  }
-  for (const pid of runningClientPids()) {
-    try {
-      process.kill(pid, "SIGKILL");
-    } catch {
-      // Best effort; the open step below will still target the canonical app.
-    }
-  }
-  waitForClientExit(1000);
-}
 
-function assertExecutable(filePath, label) {
-  if (!existsSync(filePath) || !statSync(filePath).isFile()) {
-    fail(`${label} is missing: ${filePath}`);
-  }
-  try {
-    execFileSync("test", ["-x", filePath], { stdio: "ignore" });
-  } catch {
-    fail(`${label} is not executable: ${filePath}`);
-  }
-}
+  const which = spawnSync("which", ["licoup"], { encoding: "utf8", env });
+  const fromPath = which.status === 0 ? which.stdout.trim() : "";
+  if (fromPath && existsSync(fromPath)) return fromPath;
 
-function verifyRunnable(appPath) {
-  const executable = path.join(appPath, "Contents", "MacOS", "LicoUp");
-  const sidecar = path.join(appPath, "Contents", "Helpers", "LicoUpCustody.app", "Contents", "MacOS", "licoup");
-  assertExecutable(executable, "canonical Flutter executable");
-  assertExecutable(sidecar, "canonical licoup sidecar");
-
-  const scan = runCaptured(sidecar, [
-    "targets",
-    "scan",
-    "--include-accessible-environments",
-    "true",
-    "--include-history-model-catalog",
-    "false"
-  ], {
-    timeout: sidecarScanTimeoutMillis,
-    killSignal: "SIGTERM"
-  });
-  if (scan.error?.code === "ETIMEDOUT") {
-    fail(`sidecar target scan exceeded ${sidecarScanTimeoutMillis}ms`);
-  }
-  if (scan.status !== 0) {
-    fail(`sidecar target scan failed: ${scan.stderr.trim() || scan.stdout.trim()}`);
-  }
-  let decoded;
-  try {
-    decoded = JSON.parse(scan.stdout);
-  } catch {
-    fail("sidecar target scan did not return JSON");
-  }
-  if (decoded?.ok !== true || !Array.isArray(decoded.candidates)) {
-    fail("sidecar target scan returned an invalid result");
-  }
-  const visibleTargets = decoded.candidates.filter(
-    (candidate) => candidate?.status !== "not-detected"
-  );
-  console.log(
-    `[client:run:macos] Sidecar scan OK: ${visibleTargets.length} visible target(s).`
+  throw new Error(
+    "Unable to locate local `licoup` CLI binary. Set LICOUP_CLI_BIN or build ../LicoUp-CLI."
   );
 }
 
-function main(argv = process.argv.slice(2)) {
-  if (process.platform !== "darwin") {
-    fail("This entry is only for macOS.");
-  }
-  if (argv.length > 0) {
-    fail("This entry is intentionally optionless; it always builds and opens the release runnable.");
-  }
-
-  quitRunningClient();
-  const result = packageClient(canonicalPackageArgs);
-  const appPath = result?.runnable?.appPath;
-  if (!appPath) {
-    fail("packaging did not produce a runnable macOS app");
-  }
-  verifyRunnable(appPath);
-  quitRunningClient();
-  run("open", [appPath]);
-  console.log(`[client:run:macos] Opened canonical client: ${appPath}`);
+function stageLocalCliSidecar(cliBin) {
+  const arch = process.arch === "x64" ? "macos-x64" : "macos-arm64";
+  const stagingDir = path.join(repoRoot, "build/native-artifacts", arch);
+  mkdirSync(stagingDir, { recursive: true });
+  const staged = path.join(stagingDir, "licoup");
+  copyFileSync(cliBin, staged);
+  chmodSync(staged, 0o755);
+  return stagingDir;
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
+function main() {
+  if (process.platform !== "darwin" || process.argv.length !== 2) {
+    throw new Error("Use this development command on macOS without arguments.");
+  }
+  const sandbox = developmentHome();
+  const mode = process.env.LICOUP_BUILD_MODE === "debug" ? "Debug" : "Release";
+  const buildFlag = mode === "Debug" ? "--debug" : "--release";
+  const env = { ...process.env, LICOUP_HOME: sandbox };
+  const cliBin = resolveLocalCliBinary(env);
+  env.LICO_CLI_ARTIFACTS_DIR = stageLocalCliSidecar(cliBin);
+
+  run("flutter", ["build", "macos", buildFlag], { cwd: desktopRoot, env });
+  const app = path.join(desktopRoot, `build/macos/Build/Products/${mode}/LicoUp.app`);
+  // Launch a fresh sandboxed instance and forward LICOUP_HOME through LaunchServices.
+  run("open", ["-n", "--env", `LICOUP_HOME=${sandbox}`, app], { cwd: desktopRoot, env });
+}
+
+if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] || "")) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }
 }

@@ -108,6 +108,7 @@ abstract class AgentWorkspaceCoordinator extends ApplicationStateOwner {
   String get selectedConversationModel;
   String get selectedConversationReasoningEffort;
   String get selectedConversationLicoProfile;
+  String get selectedConversationPermissionMode;
   void recordConversationTabSendOutcome({
     required String agentId,
     required bool ok,
@@ -211,6 +212,7 @@ abstract class AgentWorkspaceCoordinator extends ApplicationStateOwner {
   Map<String, String> pendingConversationNativeSessionIds = const {};
   Map<String, String> conversationModelsByAgent = const {};
   Map<String, String> conversationReasoningEffortsByAgent = const {};
+  Map<String, String> conversationPermissionModesByAgent = const {};
   Map<String, String> conversationLicoProfilesByAgent = const {};
   bool isSendingConversationMessage = false;
   bool isAuthorizingConversationRuntime = false;

@@ -87,7 +87,7 @@ void main() {
     // shift is not a reliable focus signal, so the ring is opaque and wider.
     expect(stroke.side.color, brandGold);
     expect(stroke.side.width, AppleControlMetrics.searchFocusRingWidth);
-    expect(stroke.side.color, isNot(kAppleMenuSelectionBlue));
+    expect(stroke.side.color, isNot(kAppleMenuSelectionViolet));
 
     expect(find.text('Beta'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsOneWidget);

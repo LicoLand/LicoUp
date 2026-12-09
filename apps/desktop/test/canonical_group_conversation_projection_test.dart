@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 
 import 'package:licoup/src/application/features/conversations/client_conversation_controller.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_quarter_ring_spinner.dart';
 import 'package:licoup/src/contracts/conversation_native_port.dart';
 import 'package:licoup/src/contracts/agent_conversation_models.dart';
 import 'package:licoup/src/contracts/client_conversation_models.dart';
@@ -840,7 +842,7 @@ void main() {
           'authorMembershipId': 'membership:codex',
           'kind': 'message',
           'finalized': true,
-          'parts': const [],
+          'parts': const <Map<String, Object?>>[],
         }),
       ], LicoStrings.forLocale(const Locale('en')));
       expect(unknown.messages, isEmpty);
@@ -1307,7 +1309,7 @@ void main() {
     expect(confirm.onPressed, isNotNull);
     await tester.tap(find.byKey(const Key('canonical-group-create-confirm')));
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LicoQuarterRingSpinner), findsOneWidget);
 
     runner.completeCreate();
     await tester.pumpAndSettle();
@@ -1402,6 +1404,95 @@ void main() {
     );
     expect(resolveCanonicalGroupSourceEventId('', events), '');
   });
+
+  test(
+    'finalized completed replay recovers the missing final reply bubble',
+    () {
+      final conversation = ClientConversation.fromJson({
+        'id': 'conversation:group',
+        'title': 'Lico',
+        'archived': false,
+        'isGroup': true,
+        'revision': 4,
+        'createdAtUnixMs': 1,
+        'updatedAtUnixMs': 20,
+        'eventCount': 1,
+        'assistantMembershipId': 'membership:codex',
+        'memberships': [
+          _membership(
+            id: 'membership:owner',
+            principalId: 'human:local',
+            kind: 'human',
+            label: 'Local User',
+            access: 'owner',
+          ),
+          _membership(
+            id: 'membership:codex',
+            principalId: 'agent:codex',
+            kind: 'agent',
+            label: 'Codex',
+            agentId: 'codex',
+          ),
+        ],
+      });
+      const commentary = '我会用工具查看最近的对话';
+      const finalReply = '我读了近期的 Agent 主对话，进展如下';
+      ClientConversationEvent buildEvent(List<Map<String, dynamic>> parts) =>
+          ClientConversationEvent.fromJson({
+            'id': 'event:agent',
+            'conversationId': conversation.id,
+            'sequence': 1,
+            'authorMembershipId': 'membership:codex',
+            'kind': 'message',
+            'createdAtUnixMs': 10,
+            'finalized': true,
+            'parts': parts,
+          });
+      final replayPart = _part(
+        'part:replay',
+        1,
+        'metadata',
+        jsonEncode({
+          'event': 'agent.message.completed',
+          'conversationId': 'c1',
+          'cursor': 2,
+          'payload': {'text': finalReply},
+        }),
+      );
+
+      // A commentary text plus a completed replay frame projects both the
+      // interim bubble and the recovered final-reply bubble.
+      final session = canonicalGroupConversationSession(conversation, [
+        buildEvent([_part('part:text', 0, 'text', commentary), replayPart]),
+      ], LicoStrings.forLocale(const Locale('en')));
+      final threadAssistant = session.messages
+          .where(
+            (message) =>
+                message.layer == AgentConversationSemanticLayer.thread &&
+                message.role == 'assistant',
+          )
+          .toList();
+      expect(threadAssistant, hasLength(2));
+      expect(threadAssistant[0].text, commentary);
+      expect(threadAssistant[1].text, finalReply);
+      expect(threadAssistant[1].id, 'event:agent:completed-reply');
+
+      // When the identical text already flushed as a thread bubble, the
+      // replay frame never duplicates it.
+      final deduped = canonicalGroupConversationSession(conversation, [
+        buildEvent([_part('part:text', 0, 'text', finalReply), replayPart]),
+      ], LicoStrings.forLocale(const Locale('en')));
+      final dedupedThread = deduped.messages
+          .where(
+            (message) =>
+                message.layer == AgentConversationSemanticLayer.thread &&
+                message.role == 'assistant',
+          )
+          .toList();
+      expect(dedupedThread, hasLength(1));
+      expect(dedupedThread.single.text, finalReply);
+    },
+  );
 }
 
 final class _DialogConversationBinding

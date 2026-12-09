@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
+import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_composer.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_composer_capsules.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_conversation_display_names.dart';
 import 'package:licoup/src/frontend/features/agents/ui/agent_participant_runtime_profile.dart';
@@ -631,55 +632,62 @@ final class AssistantModelReadout extends StatelessWidget {
           mouseCursor: SystemMouseCursors.click,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 260),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      modelLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: colors.text,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+            child: Builder(
+              builder: (context) {
+                final compact = ComposerCompactScope.of(context);
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        modelLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.text,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                  if (effortLabel.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      effortLabel,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: colors.textMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                    if (effortLabel.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        effortLabel,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: colors.textMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
+                    ],
+                    if (permissionLabel.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: permissionLabel,
+                        child: Icon(
+                          Icons.shield_outlined,
+                          size: 12,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                      if (!compact) ...[
+                        const SizedBox(width: 3),
+                        Text(
+                          permissionLabel,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: colors.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
                   ],
-                  if (permissionLabel.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.shield_outlined,
-                      size: 11,
-                      color: colors.textMuted,
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      permissionLabel,
-                      maxLines: 1,
-                      style: TextStyle(
-                        color: colors.textMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                );
+              },
             ),
           ),
         ),

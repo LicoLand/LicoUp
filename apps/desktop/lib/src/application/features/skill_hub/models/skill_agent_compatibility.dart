@@ -1,4 +1,4 @@
-import 'package:licoup/src/application/features/agents/agent_product_names.dart';
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 
 const skillCapableAgentIds = <String>{
   'antigravity',

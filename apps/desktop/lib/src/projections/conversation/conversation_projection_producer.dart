@@ -275,7 +275,8 @@ final class ConversationProjectionProducer {
             for (final slot in inspection.slots.where(
               (slot) => slot.kind == 'actor',
             ))
-              for (final binding in inspection.bindings[slot.id] ?? const [])
+              for (final binding
+                  in inspection.bindings[slot.id] ?? const <Never>[])
                 if (binding.valueId.trim().isNotEmpty)
                   ConversationParticipantRuntimeProjection(
                     agentId: binding.valueId.trim(),
@@ -788,7 +789,7 @@ CanonicalConversationProjection _readCanonical(
   final owner = controller.clientConversationController;
   final conversation = owner.selectedConversation;
   final memberships = <String, ClientConversationMembership>{
-    for (final membership in conversation?.memberships ?? const [])
+    for (final membership in conversation?.memberships ?? const <Never>[])
       membership.id: membership,
   };
   // A failure belongs to the Conversation that originated it. An unattributed
@@ -1025,6 +1026,8 @@ ComposerProjection _readComposer(ClientController controller) {
     selectedReasoningEffort: controller.selectedConversationReasoningEffort,
     defaultReasoningEffort:
         controller.selectedConversationDefaultReasoningEffort,
+    permissionModeOptions: controller.selectedConversationPermissionModes,
+    selectedPermissionMode: controller.selectedConversationPermissionMode,
     workingDirectory: controller.selectedConversationWorkingDirectory,
     workingDirectorySelectable:
         controller.canSelectNewConversationWorkingDirectory,

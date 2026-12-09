@@ -1,50 +1,11 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/composition/agent_conversation_gateway_adapter.dart';
 import 'package:licoup/src/application/features/agents/contracts/agent_conversation_gateway.dart';
 import 'package:licoup/src/backend/features/agents/services/agent_conversation_service.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'support/fake_conversation_transport.dart';
-import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/response_codec.dart';
 
 void main() {
-  test('reattached request sequence is independent from turn cursor', () {
-    final decoder = StdioRpcConversationDecoder(
-      requestId: 'request-attach',
-      workflowId: 'workflow-1',
-    );
-    final event = decoder.decode(
-      decodeStdioRpcEnvelope(
-        Uint8List.fromList(
-          utf8.encode(
-            jsonEncode({
-              'protocol': 'licoup.stdio.v1',
-              'id': 'request-attach',
-              'workflowId': 'workflow-1',
-              'kind': 'event',
-              'sequence': 1,
-              'event': {
-                'event': 'agent.message.chunk',
-                'sessionId': 'session-1',
-                'turnId': 'native-turn-1',
-                'turnHandle': 'turn-1',
-                'conversationId': 'conversation-1',
-                'cursor': 42,
-                'payload': {'ordinal': 42},
-              },
-            }),
-          ),
-        ),
-      ),
-    );
-
-    expect(event, isA<StdioRpcConversationEvent>());
-    expect((event as StdioRpcConversationEvent).event['cursor'], 42);
-    expect(event.event['turnHandle'], 'turn-1');
-  });
-
   test('replacement gateway discovers and attaches the active turn', () async {
     final runner = _RuntimeRunner();
     final gateway = AgentConversationGatewayAdapter(

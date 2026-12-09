@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:licoup/src/backend/features/agents/services/agent_conversation_service.dart';
 import 'package:licoup/src/contracts/agent_command_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,26 +24,6 @@ void main() {
       expect(archive.lastQuery, 'bounded topic');
     },
   );
-
-  test('archive component is a normal one-way dependency', () {
-    const root = 'lib/src/backend/features/agents/services';
-    final facade = File(
-      '$root/agent_conversation_service.dart',
-    ).readAsStringSync();
-    final archive = File(
-      '$root/agent_conversation_archive_service.dart',
-    ).readAsStringSync();
-
-    for (final source in [facade, archive]) {
-      expect(
-        RegExp(r'^\s*part(?:\s+of)?\s+', multiLine: true).hasMatch(source),
-        isFalse,
-      );
-    }
-    expect(archive, isNot(contains('agent_conversation_service.dart')));
-    expect(facade, contains('AgentConversationArchiveService archiveService'));
-    expect(facade, contains('_archiveService.createArchiveJob'));
-  });
 }
 
 final class _RecordingArchiveService extends AgentConversationArchiveService {

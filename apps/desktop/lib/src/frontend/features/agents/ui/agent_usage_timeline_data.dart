@@ -5,7 +5,10 @@ export 'agent_usage_timeline/agent_usage_series_color_policy.dart'
 export 'agent_usage_timeline/agent_usage_source_parser.dart'
     show agentUsageDateKey;
 export 'agent_usage_timeline/agent_usage_timeline_builder.dart'
-    show agentUsageTimelineDayCount, buildAgentUsageTimelineData;
+    show
+        agentUsageTimelineDayCount,
+        buildAgentUsagePlaceholderTimelineData,
+        buildAgentUsageTimelineData;
 export 'agent_usage_timeline/agent_usage_timeline_models.dart'
     show
         AgentUsageChartGrouping,

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:presentation_contract/presentation_contract.dart';
 
 import 'package:licoup/src/contracts/conversation_profile.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/features/agents/ui/acativa_multi_capsule_section.dart';
@@ -186,21 +187,18 @@ class _ConversationProfileCreateDialogState
         : modes.first;
     return _advancedRow(
       label: strings.permissionMode,
-      child: DropdownMenu<String>(
+      child: ApplePopupSelect<String>(
         key: const Key('agent-profile-permission-mode'),
-        initialSelection: current,
-        requestFocusOnTap: false,
-        textStyle: TextStyle(color: colors.text, fontSize: 13),
-        inputDecorationTheme: _fieldDecorationTheme(colors),
-        dropdownMenuEntries: [
+        value: current,
+        dense: true,
+        options: [
           for (final mode in modes)
-            DropdownMenuEntry<String>(
+            ApplePopupSelectOption<String>(
               value: mode,
               label: strings.permissionModeOptionLabel(mode, mode),
             ),
         ],
-        onSelected: (mode) {
-          if (mode == null) return;
+        onChanged: (mode) {
           setState(() => _draft = _draft.copyWith(permissionMode: mode));
         },
       ),

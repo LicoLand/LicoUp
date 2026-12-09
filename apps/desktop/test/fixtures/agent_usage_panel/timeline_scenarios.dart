@@ -119,7 +119,7 @@ void registerAgentUsageTimelineScenarios() {
     'usage chart tooltip follows the active agent or model grouping',
     (tester) async {
       final controller = ClientController(agentService: UsageAgentService())
-        ..scannedTargets = testTargets(['codex', 'cursor', 'kimi-code'])
+        ..scannedTargets = testTargets(['codex', 'claude-code', 'kimi-code'])
         ..agentUsageReport = formalNamingUsageReport();
       final monitoring = MonitoringBindingFixture(controller);
       addTearDown(() async {

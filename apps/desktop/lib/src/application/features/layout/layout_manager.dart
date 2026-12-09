@@ -27,6 +27,7 @@ final class LayoutManager {
          effectiveId: catalog.defaultProfile.id,
          status: LayoutSelectionStatus.loading,
          operationEpoch: 0,
+         effectiveStyleId: catalog.defaultProfile.defaultStyleId,
        );
 
   final LayoutCatalog _catalog;
@@ -82,6 +83,7 @@ final class LayoutManager {
         committedId: _state.committedId,
         effectiveId: _state.committedId,
         status: LayoutSelectionStatus.loading,
+        effectiveStyleId: _effectiveStyleFor(_state.committedId),
         operationEpoch: epoch,
       ),
     );
@@ -473,8 +475,7 @@ final class LayoutManager {
     }
     // The selection projection reads effectiveId, effectiveStyleId and the
     // loading bit, so subscribers need an event when either moves or when
-    // the state leaves the initial loading bit — otherwise an unchanged
-    // stored preference would leave the shell on the loading spinner forever.
+    // preference hydration settles, even when the compiled profile remains active.
     final selectionChanged =
         next.effectiveId != _state.effectiveId ||
         next.effectiveStyleId != _state.effectiveStyleId ||

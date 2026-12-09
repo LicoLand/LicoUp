@@ -260,7 +260,13 @@ class _MessagingContactListState extends State<MessagingContactList> {
   }
 
   Future<void> _loadUnreadCursors() async {
-    final stored = await _unreadStore.load(_unreadData);
+    final MessagingUnreadCursorSnapshot? stored;
+    try {
+      stored = await _unreadStore.load(_unreadData);
+    } on Object {
+      // An unreadable file is not an empty file. Do not seed over it.
+      return;
+    }
     if (!mounted) {
       return;
     }
@@ -273,13 +279,14 @@ class _MessagingContactListState extends State<MessagingContactList> {
         _unreadBaselineAtUnixMs = DateTime.now().millisecondsSinceEpoch;
         _unreadLoaded = true;
       });
-      unawaited(_unreadStore.save(_unreadData, seeded));
+      unawaited(_saveUnreadCursors(seeded));
       _markSelectedConversationSeen();
       return;
     }
+    final snapshot = stored;
     setState(() {
-      _unreadCursors = stored.cursors;
-      _unreadBaselineAtUnixMs = stored.baselineAtUnixMs;
+      _unreadCursors = snapshot.cursors;
+      _unreadBaselineAtUnixMs = snapshot.baselineAtUnixMs;
       _unreadLoaded = true;
     });
     _markSelectedConversationSeen();
@@ -296,16 +303,24 @@ class _MessagingContactListState extends State<MessagingContactList> {
     final next = <String, int>{..._unreadCursors, ..._pendingUnreadAdoptions};
     _pendingUnreadAdoptions.clear();
     setState(() => _unreadCursors = next);
-    unawaited(_unreadStore.save(_unreadData, next));
+    unawaited(_saveUnreadCursors(next));
+  }
+
+  Future<void> _saveUnreadCursors(Map<String, int> cursors) async {
+    try {
+      await _unreadStore.save(_unreadData, cursors);
+    } on Object {
+      // Keep the live read position when the selected root cannot be written.
+    }
   }
 
   void _markSeen(String id, int total) {
-    if (total <= 0 || _unreadCursors[id] == total) {
+    if (!_unreadLoaded || total <= 0 || _unreadCursors[id] == total) {
       return;
     }
     final next = <String, int>{..._unreadCursors, id: total};
     setState(() => _unreadCursors = next);
-    unawaited(_unreadStore.save(_unreadData, next));
+    unawaited(_saveUnreadCursors(next));
   }
 
   /// An open conversation can never show unread — when its count grows while
@@ -1131,7 +1146,10 @@ class _MessagingContactListState extends State<MessagingContactList> {
           conversation.title,
           fallback: strings.groupConversation,
         ),
-        memberCount: conversation.membershipCount,
+        memberCount: resolveCanonicalGroupSummaryMemberCount(
+          conversation,
+          widget.targets,
+        ),
         avatar: MessagingGroupMosaicAvatar(
           rosterTargets: resolveCanonicalGroupSummaryMemberTargets(
             conversation.memberAgentIds,
@@ -1246,6 +1264,15 @@ class _MessagingCanonicalGroupRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
+    final resolvedMemberCount =
+        (hasLocalOwner ? 1 : 0) +
+        memberTargets
+            .map(
+              (target) =>
+                  target.target.trim().isEmpty ? target.id : target.target,
+            )
+            .toSet()
+            .length;
     final ramp = LicoListTypeRamp.of(context);
     final title = historySessionDisplayTitle(
       conversation.title,
@@ -1342,7 +1369,7 @@ class _MessagingCanonicalGroupRow extends StatelessWidget {
                                     ? Text(
                                         memberTagLabel ??
                                             strings.groupConversationMemberTag(
-                                              conversation.membershipCount,
+                                              resolvedMemberCount,
                                             ),
                                         maxLines: 1,
                                         style: ramp.meta,
@@ -1351,7 +1378,7 @@ class _MessagingCanonicalGroupRow extends StatelessWidget {
                                         label:
                                             memberTagLabel ??
                                             strings.groupConversationMemberTag(
-                                              conversation.membershipCount,
+                                              resolvedMemberCount,
                                             ),
                                         helper: true,
                                       ),
@@ -2008,14 +2035,18 @@ final class _MessagingRowTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
       decoration: BoxDecoration(
-        color: helper ? colors.accentSurface : colors.brandSurface,
+        color: helper
+            ? (colors.isDark
+                  ? Colors.white.withValues(alpha: 0.10)
+                  : colors.text.withValues(alpha: 0.06))
+            : colors.brandSurface,
         borderRadius: BorderRadius.circular(5),
       ),
       child: Text(
         label,
         maxLines: 1,
         style: ramp.tag.copyWith(
-          color: helper ? colors.accent : colors.primaryStrong,
+          color: helper ? colors.textSecondary : colors.primaryStrong,
         ),
       ),
     );

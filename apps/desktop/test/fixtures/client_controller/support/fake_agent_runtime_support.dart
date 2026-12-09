@@ -176,10 +176,10 @@ mixin FakeAgentRuntimeSupport
     Map<String, dynamic> decoded,
   ) async {
     if (method == ConversationProtocolMethod.clientConversationExecute) {
-      return {'ok': true, 'result': []};
+      return {'ok': true, 'result': <Map<String, Object?>>[]};
     }
     if (method == ConversationProtocolMethod.agentConversationActive) {
-      return {'ok': true, 'turns': []};
+      return {'ok': true, 'turns': <Map<String, Object?>>[]};
     }
     if (method == ConversationProtocolMethod.agentConversationOpen) {
       final sessionId = (decoded['sessionId'] ?? '').toString();

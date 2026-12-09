@@ -485,10 +485,21 @@ class _CanonicalGroupConversationPaneState
     );
     final ordered = resolveCanonicalGroupOrderedParticipantTargets(
       conversation,
-      [...participantTargets, ...allTargets],
+      participantTargets,
       canonical.recentParticipantAgentIds,
     );
-    final rosterTargets = ordered.isEmpty ? participantTargets : ordered;
+    // Every active member stays in the roster in recency-first order — the
+    // header count always matches the sidebar member count.
+    final rosterTargets = [
+      ...ordered,
+      for (final target in participantTargets)
+        if (!ordered.any(
+          (seen) =>
+              (seen.target.trim().isEmpty ? seen.id : seen.target) ==
+              (target.target.trim().isEmpty ? target.id : target.target),
+        ))
+          target,
+    ];
     final membersSidePanel =
         !isMobileClientPlatform(context) &&
         maybeLayoutAgentsPresentationOf(context)?.groupMembersPlacement ==

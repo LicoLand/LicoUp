@@ -325,7 +325,7 @@ final class SettingsPresentationHub {
           ),
       ],
       layoutStyleChoices: [
-        for (final style in committedProfile?.styles ?? const [])
+        for (final style in committedProfile?.styles ?? const <Never>[])
           PresentationChoice(
             id: style.id.value,
             label: style.label.english,

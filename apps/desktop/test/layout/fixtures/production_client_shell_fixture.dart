@@ -301,7 +301,11 @@ final class _FixtureAgentService extends AgentService {
   _FixtureAgentService({required this.targets, required this.primaryTargetId})
     : super(
         conversationNativePort: FakeConversationTransport(
-          command: (_, _) async => {'ok': true, 'turns': [], 'result': []},
+          command: (_, _) async => {
+            'ok': true,
+            'turns': <Map<String, Object?>>[],
+            'result': <Map<String, Object?>>[],
+          },
         ).native,
         runCliExecutable: (executable, arguments, environment) async =>
             ProcessResult(0, 0, '{}', ''),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/contracts/client_conversation_models.dart';
+import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/features/continuous_assistant/continuous_assistant.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
@@ -11,6 +12,8 @@ import 'package:licoup/src/frontend/shared/ui/lico_selection_highlight.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_section_header.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
+import 'projection.dart';
+
 class CanonicalGroupConversationSidebar extends StatelessWidget {
   const CanonicalGroupConversationSidebar({
     super.key,
@@ -19,6 +22,7 @@ class CanonicalGroupConversationSidebar extends StatelessWidget {
     required this.onSelect,
     required this.onCreate,
     this.highlightedChildConversationId = '',
+    this.targets = const <TargetCandidate>[],
   });
 
   final List<ClientConversationSummary> conversations;
@@ -26,6 +30,7 @@ class CanonicalGroupConversationSidebar extends StatelessWidget {
   final ValueChanged<String> onSelect;
   final VoidCallback onCreate;
   final String highlightedChildConversationId;
+  final List<TargetCandidate> targets;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +83,7 @@ class CanonicalGroupConversationSidebar extends StatelessWidget {
             _CanonicalGroupSidebarRow(
               conversation: conversation,
               selected: conversation.id == selectedConversationId,
+              targets: targets,
               onTap: () => onSelect(conversation.id),
             ),
             for (final child in conversation.children)
@@ -215,11 +221,13 @@ class _CanonicalGroupSidebarRow extends StatelessWidget {
     required this.conversation,
     required this.selected,
     required this.onTap,
+    this.targets = const <TargetCandidate>[],
   });
 
   final ClientConversationSummary conversation;
   final bool selected;
   final VoidCallback onTap;
+  final List<TargetCandidate> targets;
 
   @override
   Widget build(BuildContext context) {
@@ -285,7 +293,10 @@ class _CanonicalGroupSidebarRow extends StatelessWidget {
                         ),
                         Text(
                           strings.groupConversationMemberCount(
-                            conversation.membershipCount,
+                            resolveCanonicalGroupSummaryMemberCount(
+                              conversation,
+                              targets,
+                            ),
                           ),
                           style:
                               (selected &&

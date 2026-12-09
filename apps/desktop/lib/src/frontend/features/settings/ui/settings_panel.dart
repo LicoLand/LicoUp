@@ -29,6 +29,7 @@ import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
 import 'package:licoup/src/frontend/layout/layout_registry.dart';
 import 'package:licoup/src/frontend/layout/layout_scope.dart';
+import 'package:licoup/src/frontend/shared/messaging/messaging_traffic_light_anchor.dart';
 import 'package:licoup/src/frontend/shared/platform/client_platform.dart';
 import 'package:licoup/src/frontend/shared/ui/directory_path_field.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
@@ -478,6 +479,14 @@ class _SettingsPanelState extends State<SettingsPanel> {
     List<_SettingsSection> sections,
     LayoutSettingsPresentation presentation,
   ) {
+    final hasTrafficLightTop =
+        MessagingTrafficLightLeadingClearance.maybeOf(context) != null;
+    final resolvedPadding = presentation.contentPadding.resolve(
+      Directionality.of(context),
+    );
+    final effectivePadding = hasTrafficLightTop
+        ? resolvedPadding.copyWith(top: resolvedPadding.top + 48)
+        : resolvedPadding;
     return Scrollbar(
       key: _contentKey,
       controller: _scrollController,
@@ -486,7 +495,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
         child: ListView.builder(
           key: const Key('settings-content-scroll'),
           controller: _scrollController,
-          padding: presentation.contentPadding,
+          padding: effectivePadding,
           itemCount: sections.length * 2 - 1,
           itemBuilder: (context, index) {
             if (index.isOdd) {
@@ -1174,7 +1183,7 @@ class _StorageSettingsState extends State<_StorageSettingsBody> {
               Text(strings.moveDataHomeDescription),
               const SizedBox(height: 10),
               Align(
-                alignment: AlignmentDirectional.centerStart,
+                alignment: AlignmentDirectional.centerEnd,
                 child: FilledButton.icon(
                   key: const Key('settings-data-home-relocate'),
                   onPressed: _canRelocateDataHome(context)

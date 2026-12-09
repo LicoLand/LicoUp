@@ -27,7 +27,9 @@ import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_scaffold.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_sidebar_drag_handle.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_toast.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_window_drag_region.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_window_ground.dart';
 
 /// Desktop shell: the work area on the left hosts one app at a time under a
@@ -109,6 +111,9 @@ final class _DesktopDesktopShellState extends State<DesktopDesktopShell> {
   );
 
   bool _sidebarCollapsed = false;
+  // `桌面` ships the conversation sidebar on the right; the retained
+  // presentation channel flips it per profile.
+  bool _sidebarOnRight = true;
   bool _switcherOpen = false;
   double _sidebarExtent = DesktopDesktopMetrics.sidebarDefaultExtent;
   bool _sidebarDragging = false;
@@ -118,6 +123,7 @@ final class _DesktopDesktopShellState extends State<DesktopDesktopShell> {
   @override
   void initState() {
     super.initState();
+    LicoSidebarSideNotifier.instance.addListener(_syncSidebarSide);
     _dock = widget.dockModel ?? DesktopDockModel();
     _ownsDock = widget.dockModel == null;
     _dock.addListener(_handleDockChanged);
@@ -164,6 +170,7 @@ final class _DesktopDesktopShellState extends State<DesktopDesktopShell> {
 
   @override
   void dispose() {
+    LicoSidebarSideNotifier.instance.removeListener(_syncSidebarSide);
     _features?.collaborationApp.removeListener(_handleFeaturesChanged);
     _features?.pluginWindows.removeListener(_handleFeaturesChanged);
     _dock.removeListener(_handleDockChanged);
@@ -360,10 +367,29 @@ final class _DesktopDesktopShellState extends State<DesktopDesktopShell> {
           )
           .toDouble();
     }
+    _sidebarOnRight = readSidebarOnRight(
+      LayoutScope.maybeOf(context)?.state,
+      defaultRight: false,
+    );
+  }
+
+  void _syncSidebarSide() {
+    final scope = LayoutScope.maybeOf(context);
+    final next = readSidebarOnRight(scope?.state, defaultRight: false);
+    if (next != _sidebarOnRight && mounted) {
+      setState(() => _sidebarOnRight = next);
+    }
+  }
+
+  void _flipSidebarSide(bool onRight) {
+    if (_sidebarOnRight == onRight) return;
+    setState(() => _sidebarOnRight = onRight);
+    writeSidebarOnRight(LayoutScope.maybeOf(context)?.state, onRight);
   }
 
   void _resizeSidebar(double delta, double maxExtent) {
-    final next = (_sidebarExtent - delta)
+    final signedDelta = _sidebarOnRight ? delta : -delta;
+    final next = (_sidebarExtent - signedDelta)
         .clamp(DesktopDesktopMetrics.sidebarMinExtent, maxExtent)
         .toDouble();
     if (next == _sidebarExtent) return;
@@ -500,22 +526,41 @@ final class _DesktopDesktopShellState extends State<DesktopDesktopShell> {
             key: const Key('desktop-main-area'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (!_sidebarOnRight) ...[
+                AnimatedContainer(
+                  key: const Key('desktop-chat-sidebar-viewport'),
+                  duration: _sidebarDragging
+                      ? Duration.zero
+                      : context.motion(LicoMotion.medium),
+                  curve: LicoMotion.emphasized,
+                  width: sidebarWidth,
+                  child: _buildSidebar(context, sidebarWidth),
+                ),
+                _SidebarResizeHandle(
+                  enabled: !_sidebarCollapsed,
+                  onStart: () => setState(() => _sidebarDragging = true),
+                  onUpdate: (delta) => _resizeSidebar(delta, maxSidebar),
+                  onEnd: _endSidebarResize,
+                ),
+              ],
               Expanded(child: _buildWorkArea(context)),
-              _SidebarResizeHandle(
-                enabled: !_sidebarCollapsed,
-                onStart: () => setState(() => _sidebarDragging = true),
-                onUpdate: (delta) => _resizeSidebar(delta, maxSidebar),
-                onEnd: _endSidebarResize,
-              ),
-              AnimatedContainer(
-                key: const Key('desktop-chat-sidebar-viewport'),
-                duration: _sidebarDragging
-                    ? Duration.zero
-                    : context.motion(LicoMotion.medium),
-                curve: LicoMotion.emphasized,
-                width: sidebarWidth,
-                child: _buildSidebar(context, sidebarWidth),
-              ),
+              if (_sidebarOnRight) ...[
+                _SidebarResizeHandle(
+                  enabled: !_sidebarCollapsed,
+                  onStart: () => setState(() => _sidebarDragging = true),
+                  onUpdate: (delta) => _resizeSidebar(delta, maxSidebar),
+                  onEnd: _endSidebarResize,
+                ),
+                AnimatedContainer(
+                  key: const Key('desktop-chat-sidebar-viewport'),
+                  duration: _sidebarDragging
+                      ? Duration.zero
+                      : context.motion(LicoMotion.medium),
+                  curve: LicoMotion.emphasized,
+                  width: sidebarWidth,
+                  child: _buildSidebar(context, sidebarWidth),
+                ),
+              ],
             ],
           ),
         ),
@@ -550,6 +595,7 @@ final class _DesktopDesktopShellState extends State<DesktopDesktopShell> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _WorkAreaTitleRow(
+                suppressAnchor: !_sidebarOnRight,
                 item: shown,
                 hostedActions: _hostedPaneActions,
                 features: features,
@@ -809,31 +855,86 @@ final class _DesktopDesktopShellState extends State<DesktopDesktopShell> {
         child: base,
       );
     }
+    final colors = context.layoutPalette;
+    final sidebarBody = OverflowBox(
+      alignment: Alignment.topLeft,
+      minWidth: width,
+      maxWidth: width,
+      child: LayoutAgentsDirectiveScope(
+        directive: LayoutAgentsDirective(
+          sidebarMode: _sidebarCollapsed
+              ? LayoutAgentsSidebarMode.avatarRail
+              : LayoutAgentsSidebarMode.avatarColumn,
+          selectLocalGroupWhenIdle: true,
+          switcherOpen: _switcherOpen,
+          onToggleSwitcher: _toggleSwitcher,
+          onCollapseSidebar: _collapseSidebar,
+          onExpandSidebar: _expandSidebar,
+        ),
+        child: MessagingTrafficLightSuppression(reservedExtent: 0, child: base),
+      ),
+    );
+    final dragHandle = LicoSidebarDragHandle(
+      key: const Key('desktop-sidebar-drag-handle'),
+      sidebarOnRight: _sidebarOnRight,
+      onFlip: _flipSidebarSide,
+    );
     return _card(
       key: const Key('desktop-chat-sidebar'),
-      // The content lays out at its target width while the card animates,
-      // so neither mode ever renders squeezed between the two widths.
-      child: OverflowBox(
-        alignment: Alignment.topLeft,
-        minWidth: width,
-        maxWidth: width,
-        child: LayoutAgentsDirectiveScope(
-          directive: LayoutAgentsDirective(
-            sidebarMode: _sidebarCollapsed
-                ? LayoutAgentsSidebarMode.avatarRail
-                : LayoutAgentsSidebarMode.avatarColumn,
-            selectLocalGroupWhenIdle: true,
-            switcherOpen: _switcherOpen,
-            onToggleSwitcher: _toggleSwitcher,
-            onCollapseSidebar: _collapseSidebar,
-            onExpandSidebar: _expandSidebar,
-          ),
-          child: MessagingTrafficLightSuppression(
-            reservedExtent: 0,
-            child: base,
-          ),
-        ),
-      ),
+      // When pinned left (default), a dedicated 48px title strip hosts the
+      // native traffic lights at left==top==18pt and keeps the avatar rail
+      // cleanly below so the dots never collide with any avatar.
+      child: !_sidebarOnRight
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  key: const Key('desktop-sidebar-title-row'),
+                  height: DesktopDesktopMetrics.titleRowExtent,
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: colors.isDark
+                            ? const Color(0x0FFFFFFF)
+                            : const Color(0x12000000),
+                        width: 0.5,
+                      ),
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      const Positioned.fill(
+                        child: LicoWindowDragRegion(child: SizedBox.expand()),
+                      ),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: DesktopTrafficLightAnchor(
+                          key: Key('desktop-sidebar-traffic-light-anchor'),
+                        ),
+                      ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: Center(child: dragHandle),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: sidebarBody),
+              ],
+            )
+          : Stack(
+              children: [
+                sidebarBody,
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Center(child: dragHandle),
+                ),
+              ],
+            ),
     );
   }
 
@@ -874,7 +975,13 @@ final class _WorkAreaTitleRow extends StatelessWidget {
     required this.onOpenPluginCenter,
     required this.onClosePlugin,
     this.hostedActions,
+    this.suppressAnchor = false,
   });
+
+  /// True while the left conversation sidebar card owns the traffic-light
+  /// cluster (sidebar pinned left): the work-area row drops its anchor so
+  /// exactly one reporter feeds the window chrome.
+  final bool suppressAnchor;
 
   /// The destination's hosted title actions (published by
   /// [LicoPaneScaffold] panes); rendered in the right action slot.
@@ -943,9 +1050,12 @@ final class _WorkAreaTitleRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const DesktopTrafficLightAnchor(
-            key: Key('desktop-main-traffic-light-anchor'),
-          ),
+          if (!suppressAnchor)
+            const DesktopTrafficLightAnchor(
+              key: Key('desktop-main-traffic-light-anchor'),
+            )
+          else
+            const SizedBox(width: 14),
           Container(
             key: const Key('desktop-work-area-title-icon'),
             width: DesktopDesktopMetrics.titleIconExtent,

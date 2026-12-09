@@ -145,7 +145,7 @@ final class SettingsProjectionProducer
       layoutStyleChoices: [
         for (final style
             in layout.catalog.profile(layoutState.committedId)?.styles ??
-                const [])
+                const <Never>[])
           PresentationChoice(
             id: style.id.value,
             label: style.label.english,

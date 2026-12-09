@@ -17,17 +17,16 @@ void main() {
       final executable = File('${directory.path}/fixture');
       await executable.writeAsString(r'''#!/bin/sh
 while IFS= read -r line; do
-  request_id=$(printf '%s' "$line" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
-  workflow_id=$(printf '%s' "$line" | sed -n 's/.*"workflowId":"\([^"]*\)".*/\1/p')
+  request_id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
   case "$line" in
     *'"method":"agent.conversation.execution"'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":1,"event":{"event":"agent.execution.record","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":7,"partIndex":0,"partCount":2,"record":{"id":"record-7","cursor":7,"rawText":"first"}}}\n' "$request_id" "$workflow_id"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":2,"event":{"event":"agent.execution.record","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":7,"partIndex":1,"partCount":2,"record":{"id":"record-7","cursor":7,"rawText":"second"}}}\n' "$request_id" "$workflow_id"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":3,"event":{"event":"agent.execution.ready","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":7,"status":"completed","observationAvailable":false,"terminalPayloadAvailable":true}}\n' "$request_id" "$workflow_id"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"terminal","sequence":4,"ok":true,"result":{"turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":7,"status":"completed","observationAvailable":false,"terminalPayloadAvailable":true}}\n' "$request_id" "$workflow_id"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":1,"event":{"event":"agent.execution.record","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":7,"partIndex":0,"partCount":2,"record":{"id":"record-7","cursor":7,"rawText":"first"}}}}\n' "$request_id"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":2,"event":{"event":"agent.execution.record","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":7,"partIndex":1,"partCount":2,"record":{"id":"record-7","cursor":7,"rawText":"second"}}}}\n' "$request_id"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":3,"event":{"event":"agent.execution.ready","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":7,"status":"completed","observationAvailable":false,"terminalPayloadAvailable":true}}}\n' "$request_id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":7,"status":"completed","observationAvailable":false,"terminalPayloadAvailable":true}}\n' "$request_id"
       ;;
     *'"method":"shutdown"'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{}}\n' "$request_id" "$workflow_id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{}}\n' "$request_id"
       exit 0
       ;;
   esac
@@ -88,37 +87,33 @@ done
       final executable = File('${directory.path}/fixture');
       await executable.writeAsString(r'''#!/bin/sh
 live_id=
-live_workflow=
 live_sequence=0
 while IFS= read -r line; do
-  request_id=$(printf '%s' "$line" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
-  workflow_id=$(printf '%s' "$line" | sed -n 's/.*"workflowId":"\([^"]*\)".*/\1/p')
+  request_id=$(printf '%s' "$line" | sed -E 's/.*"id":([0-9]+).*/\1/')
   case "$line" in
     *'"method":"agent.conversation.send"'*)
       live_id=$request_id
-      live_workflow=$workflow_id
       live_sequence=1
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":1,"event":{"event":"agent.message.chunk","turnHandle":"other-dispatch","conversationId":"other-conversation","cursor":1,"payload":{"text":"still running"}}}\n' "$live_id" "$live_workflow"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":1,"event":{"event":"agent.message.chunk","turnHandle":"other-dispatch","conversationId":"other-conversation","cursor":1,"payload":{"text":"still running"}}}}\n' "$live_id"
       ;;
     *'"method":"agent.conversation.execution"'*)
       observed_id=$request_id
-      observed_workflow=$workflow_id
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":1,"event":{"event":"agent.execution.ready","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":0,"status":"running","observationAvailable":true,"terminalPayloadAvailable":false}}\n' "$observed_id" "$observed_workflow"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":1,"event":{"event":"agent.execution.ready","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":0,"status":"running","observationAvailable":true,"terminalPayloadAvailable":false}}}\n' "$observed_id"
       ;;
     *'"method":"agent.conversation.execution.detach"'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":2,"event":{"event":"agent.execution.record","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":3,"partIndex":0,"partCount":1,"record":{"id":"late-fixture","cursor":3,"rawText":"late frame"}}}\n' "$observed_id" "$observed_workflow"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"terminal","sequence":3,"ok":true,"result":{"turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":3,"status":"running","observationAvailable":false,"terminalPayloadAvailable":false,"detached":true}}\n' "$observed_id" "$observed_workflow"
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{"detached":true}}\n' "$request_id" "$workflow_id"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":2,"event":{"event":"agent.execution.record","turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":3,"partIndex":0,"partCount":1,"record":{"id":"late-fixture","cursor":3,"rawText":"late frame"}}}}\n' "$observed_id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"turnHandle":"dispatch-fixture","conversationId":"conversation-fixture","membershipId":"membership-fixture","cursor":3,"status":"running","observationAvailable":false,"terminalPayloadAvailable":false,"detached":true}}\n' "$observed_id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"detached":true}}\n' "$request_id"
       live_sequence=$((live_sequence + 1))
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"event","sequence":%s,"event":{"event":"agent.message.chunk","turnHandle":"other-dispatch","conversationId":"other-conversation","cursor":%s,"payload":{"text":"still running"}}}\n' "$live_id" "$live_workflow" "$live_sequence" "$live_sequence"
+      printf '{"jsonrpc":"2.0","method":"licoup.stream.event","params":{"topic":"conversation","requestId":%s,"sequence":%s,"event":{"event":"agent.message.chunk","turnHandle":"other-dispatch","conversationId":"other-conversation","cursor":%s,"payload":{"text":"still running"}}}}\n' "$live_id" "$live_sequence" "$live_sequence"
       ;;
     *'"method":"agent.conversation.steer"'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{"ok":true}}\n' "$request_id" "$workflow_id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"ok":true}}\n' "$request_id"
       live_sequence=$((live_sequence + 1))
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","kind":"terminal","sequence":%s,"ok":true,"result":{"ok":true}}\n' "$live_id" "$live_workflow" "$live_sequence"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"ok":true}}\n' "$live_id"
       ;;
     *'"method":"shutdown"'*)
-      printf '{"protocol":"licoup.stdio.v1","id":"%s","workflowId":"%s","ok":true,"result":{}}\n' "$request_id" "$workflow_id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{}}\n' "$request_id"
       exit 0
       ;;
   esac
@@ -176,7 +171,9 @@ final class _Context implements NativeCliProcessContext {
   @override
   Duration get requestTimeout => const Duration(seconds: 5);
   @override
-  Future<Map<String, String>?> buildEnvironment() async => null;
+  Future<Map<String, String>?> buildEnvironment() async => {
+    'LICOUP_HOME': executable.parent.path,
+  };
   @override
   Future<File?> resolveCliBinary() async => executable;
   @override

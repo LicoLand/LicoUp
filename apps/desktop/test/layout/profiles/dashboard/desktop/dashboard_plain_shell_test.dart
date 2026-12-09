@@ -350,7 +350,7 @@ void main() {
     // hosted section rather than Agent Hub, which has its own rail entry.
     await tester.tap(find.byKey(const Key('dashboard-rail-features')));
     await tester.pump();
-    expect(harness.selections.last, ClientSection.models);
+    expect(harness.selections.last, ClientSection.monitoring);
 
     await tester.tap(find.byKey(const Key('dashboard-rail-messages')));
     await tester.pump();
@@ -412,7 +412,14 @@ void main() {
     await tester.pump();
 
     expect(features.selfProfileOpens, 1);
-    expect(features.selfProfileAnchorRect, tester.getRect(selfButton));
+    final avatarRect = tester.getRect(selfButton);
+    final expectedAnchor = Rect.fromLTRB(
+      avatarRect.left,
+      avatarRect.top,
+      62.0,
+      avatarRect.bottom,
+    );
+    expect(features.selfProfileAnchorRect, expectedAnchor);
     expect(
       find.byKey(const Key('dashboard-fake-content-agentHub')),
       findsOneWidget,

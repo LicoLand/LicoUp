@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
@@ -10,111 +8,6 @@ import 'package:licoup/src/frontend/shared/ui/theme.dart';
 // Shared Demo `.profile-card` primitives: gradient cover band, avatar ring,
 // status pill, facts grid, capability chips and action pills. Agent Hub's
 // detail card and the member profile popover both compose these.
-
-/// A four-point sparkle for the profile cover — the demo's `✦` glyph, drawn
-/// as a rotated square so it never depends on font coverage.
-final class LicoCoverStar extends StatelessWidget {
-  const LicoCoverStar({super.key, required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Transform.rotate(
-      angle: math.pi / 4,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(size * 0.22),
-        ),
-      ),
-    );
-  }
-}
-
-/// The profile card's gradient cover band. In the dark preset it is the
-/// `linear-gradient(140deg, #241A4E, #120E26)` sky with scattered ✦ stars;
-/// light presets keep the pale violet wash of the demo's light cover.
-final class LicoProfileCover extends StatelessWidget {
-  const LicoProfileCover({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.licoColors;
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors.isDark
-              ? const [Color(0xFF241A4E), Color(0xFF120E26)]
-              : [colors.accentSurface, colors.surface],
-        ),
-      ),
-      child: colors.isDark
-          ? Stack(
-              children: [
-                for (final (left, top, size) in [
-                  (18.0, 22.0, 10.0),
-                  (204.0, 30.0, 7.0),
-                  (128.0, 12.0, 5.0),
-                  (250.0, 52.0, 4.0),
-                ])
-                  Positioned(
-                    left: left,
-                    top: top,
-                    child: LicoCoverStar(
-                      size: size,
-                      color: const Color(0x80FFF6D8),
-                    ),
-                  ),
-                Positioned(
-                  right: 16,
-                  top: 14,
-                  child: LicoCoverStar(size: 16, color: colors.primaryStrong),
-                ),
-              ],
-            )
-          : null,
-    );
-  }
-}
-
-/// The demo's avatar ring: a gold gradient ring in the dark preset, a flat
-/// `--bg-raised` ring in light presets.
-final class LicoProfileAvatarRing extends StatelessWidget {
-  const LicoProfileAvatarRing({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.licoColors;
-    final dark = colors.isDark;
-    return Container(
-      padding: EdgeInsets.all(dark ? 1.5 : 3),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: dark
-            ? LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  colors.primaryStrong,
-                  colors.primary,
-                  const Color(0xFFB8860B),
-                ],
-              )
-            : null,
-        color: dark ? null : colors.surfaceRaised,
-      ),
-      child: child,
-    );
-  }
-}
 
 /// The demo's `.pc-status` pill: a dot inside a subtle bordered capsule.
 final class LicoProfileStatusPill extends StatelessWidget {
@@ -298,9 +191,13 @@ final class LicoProfileAction extends StatelessWidget {
       background = Colors.transparent;
       borderColor = colors.error.withAlpha(120);
     } else if (filled) {
-      foreground = colors.textOnPrimary;
-      background = colors.primary;
-      borderColor = colors.primary;
+      foreground = colors.text;
+      background = colors.isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : colors.surfaceLow;
+      borderColor = colors.isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : colors.line;
     } else {
       foreground = colors.textSecondary;
       background = colors.surfaceLow;

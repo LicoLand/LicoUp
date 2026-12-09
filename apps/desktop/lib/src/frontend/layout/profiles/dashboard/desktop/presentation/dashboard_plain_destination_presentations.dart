@@ -75,28 +75,30 @@ final class DashboardPlainAgentsPresentation
     BuildContext context, {
     required Key key,
     required Widget child,
-  }) => ConversationMaterialScope(
-    key: key,
-    opaqueBubbles: true,
-    child: Card(child: child),
-  );
+  }) => ConversationMaterialScope(key: key, opaqueBubbles: true, child: child);
 
   @override
   Widget frameSidebar(
     BuildContext context, {
     required Key key,
     required Widget child,
-  }) =>
-      // No fill: the list column sits on the window ground and the detail
-      // begins at its right hairline.
-      CustomPaint(
-        key: key,
-        foregroundPainter: ContinuousEdgeHairlinePainter(
-          color: context.layoutPalette.line,
-          edge: AxisDirection.right,
-        ),
-        child: child,
-      );
+  }) {
+    final palette = context.layoutPalette;
+    // Light mode paints one gentle edge-to-edge warm off-white fill that
+    // meets both vertical hairlines flush; dark stays transparent so the
+    // galaxy and nav glass remain untouched.
+    final fill = palette.isDark
+        ? Colors.transparent
+        : Color.lerp(palette.background, palette.surface, 0.35)!;
+    return CustomPaint(
+      key: key,
+      foregroundPainter: ContinuousEdgeHairlinePainter(
+        color: palette.line,
+        edge: AxisDirection.right,
+      ),
+      child: ColoredBox(color: fill, child: child),
+    );
+  }
 
   @override
   Widget frameDetail(

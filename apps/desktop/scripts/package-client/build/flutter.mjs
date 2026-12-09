@@ -57,9 +57,6 @@ export function buildFlutterApp(options) {
   });
   runFlutterPubGet(stagedRoot, flutterEnv, options);
   const args = ["build", options.platform, `--${options.mode}`, "--no-pub"];
-  if (options.agentConversationReleaseLive === true) {
-    args.push("--dart-define=LICO_AGENT_CONVERSATION_RELEASE_LIVE=true");
-  }
   if (options.mode === "release") {
     const symbolsDir = path.join(buildSymbolsRoot(options), "dart");
     mkdirSync(symbolsDir, { recursive: true });

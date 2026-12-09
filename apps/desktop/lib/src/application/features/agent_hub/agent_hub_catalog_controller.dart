@@ -4,6 +4,8 @@ import 'package:licoup/src/application/state/application_signal.dart';
 
 import 'package:licoup/src/contracts/agent_hub.dart';
 
+import 'agent_hub_engine.dart';
+
 /// Application-owned Agent Hub catalog projection.
 ///
 /// The Shell and feature panels receive this controller instead of creating
@@ -21,8 +23,14 @@ final class AgentHubCatalogController extends ApplicationStateOwner {
     _settledRecipeIds.addAll(_idsOf(_catalog));
   }
 
+  /// Freshness window for the settled catalog: reopens inside it render the
+  /// cached cards without any redundant rescan, while a manual refresh or a
+  /// stale cache revalidates in the background with the cards still visible.
+  static const Duration cacheFreshnessTtl = Duration(minutes: 5);
+
   final AgentHubEnginePort _engine;
   AgentHubCatalogSnapshot? _catalog;
+  DateTime? _lastSettledAt;
   Future<AgentHubCatalogSnapshot>? _refreshFuture;
   final Set<String> _resolvingRecipeIds = {};
   final Set<String> _failedRecipeIds = {};
@@ -48,10 +56,27 @@ final class AgentHubCatalogController extends ApplicationStateOwner {
         !_settledRecipeIds.contains(recipeId);
   }
 
+  bool get _isFresh {
+    final settled = _lastSettledAt;
+    return settled != null &&
+        DateTime.now().difference(settled) < cacheFreshnessTtl;
+  }
+
   /// One shared catalog refresh. Later calls join the in-flight request.
-  Future<AgentHubCatalogSnapshot> refresh() {
+  /// Inside the freshness window a non-forced refresh answers the settled
+  /// catalog directly — the cards the user sees are already the latest scan,
+  /// so reopening the panel must not scan 17 agents again.
+  Future<AgentHubCatalogSnapshot> refresh({bool force = false}) {
     final active = _refreshFuture;
     if (active != null) return active;
+    final cached = _catalog;
+    if (!force &&
+        cached != null &&
+        cached.recipes.isNotEmpty &&
+        _isFresh &&
+        !_failed) {
+      return Future.value(cached);
+    }
     late final Future<AgentHubCatalogSnapshot> refresh;
     refresh = _load().whenComplete(() {
       if (identical(_refreshFuture, refresh)) {
@@ -114,6 +139,15 @@ final class AgentHubCatalogController extends ApplicationStateOwner {
   }
 
   Future<AgentHubCatalogSnapshot> _load() async {
+    // A cold session first adopts the catalog the previous session persisted,
+    // so the cards paint immediately and only their live state revalidates.
+    if (_catalog == null && _engine is NativeAgentHubEngine) {
+      final restored = await _engine.restorePersistedCatalog();
+      if (restored != null && restored.recipes.isNotEmpty && _catalog == null) {
+        _catalog = restored;
+        publishChange();
+      }
+    }
     _busy = true;
     _failedRecipeIds.clear();
     _resolvingRecipeIds.addAll(
@@ -125,6 +159,9 @@ final class AgentHubCatalogController extends ApplicationStateOwner {
       if (root.ok || root.recipes.isNotEmpty) {
         _catalog = root;
         _failed = false;
+        if (root.ok) {
+          _lastSettledAt = DateTime.now();
+        }
         _resolvingRecipeIds
           ..clear()
           ..addAll(root.recipes.map((recipe) => recipe.id));

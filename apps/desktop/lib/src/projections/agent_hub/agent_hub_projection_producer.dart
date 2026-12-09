@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:presentation_contract/presentation_contract.dart';
 
 import 'package:licoup/src/application/features/agent_hub/agent_hub_catalog_controller.dart';
-import 'package:licoup/src/application/features/agents/agent_product_names.dart';
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 import 'package:licoup/src/application/state/application_signal.dart';
 import 'package:licoup/src/contracts/agent_hub.dart';
 import 'package:licoup/src/presentation/agent_hub/agent_hub_projection.dart';

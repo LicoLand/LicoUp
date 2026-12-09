@@ -41,7 +41,9 @@ enum AdapterNativeCapabilityKind {
   gateway('gateway'),
   localServer('local-server'),
   webServer('web-server'),
-  tuiGateway('tui-gateway');
+  tuiGateway('tui-gateway'),
+  imageInput('image-input'),
+  realInterface('real-interface');
 
   const AdapterNativeCapabilityKind(this.wireName);
 
@@ -57,6 +59,8 @@ enum AdapterNativeCapabilityKind {
     'local-server' => localServer,
     'web-server' => webServer,
     'tui-gateway' => tuiGateway,
+    'image-input' => imageInput,
+    'real-interface' => realInterface,
     _ => throw const FormatException('adapter_native_capability_kind_invalid'),
   };
 }

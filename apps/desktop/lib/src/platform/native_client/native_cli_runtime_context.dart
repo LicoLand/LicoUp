@@ -10,16 +10,21 @@ import 'package:licoup/src/platform/storage/portable_data_root.dart';
 class NativeCliRuntimeContext
     implements NativeCliProcessContext, NativeCliDataHomeMutationContext {
   NativeCliRuntimeContext({
+    this.requireInstance,
+    Map<String, String>? environment,
     Future<String> Function()? dataDirectory,
     Future<DataHomeSelection> Function()? dataHomeSelection,
     NativeResolveCliBinary? resolveCliBinary,
     NativeStartCliExecutable? startCliExecutable,
     this.requestTimeout = const Duration(seconds: 150),
-  }) : _dataDirectory = dataDirectory,
+  }) : _environment = environment ?? Platform.environment,
+       _dataDirectory = dataDirectory,
        _dataHomeSelection = dataHomeSelection,
        _resolveCliBinaryOverride = resolveCliBinary,
        _startCliExecutable = startCliExecutable ?? _defaultStartCliExecutable;
 
+  final Map<String, String> _environment;
+  final Future<void> Function()? requireInstance;
   final Future<String> Function()? _dataDirectory;
   final Future<DataHomeSelection> Function()? _dataHomeSelection;
   final NativeResolveCliBinary? _resolveCliBinaryOverride;
@@ -40,7 +45,7 @@ class NativeCliRuntimeContext
   Future<File?> resolveCliBinary() {
     return resolveCliBinaryFor(
       executablePath: File(Platform.resolvedExecutable).path,
-      environment: Platform.environment,
+      environment: _environment,
       workingDirectory: Directory.current.path,
     );
   }
@@ -186,8 +191,16 @@ class NativeCliRuntimeContext
 
   @override
   Future<Map<String, String>?> buildDataHomeMutationEnvironment() async {
-    final environment = _baseEnvironment();
-    return environment.isEmpty ? null : environment;
+    await requireInstance?.call();
+    // A locator mutation would leave the selected sandbox and operate on the
+    // permanent installation. A caller-owned root can only change at launch.
+    if ([
+      'LICOUP_HOME',
+      'LICOUP_PORTABLE_DIR',
+    ].any((name) => _environment[name]?.trim().isNotEmpty ?? false)) {
+      throw const LicoClientRpcException('data_home_environment_override');
+    }
+    return _baseEnvironment();
   }
 
   Map<String, String> _baseEnvironment() {
@@ -195,7 +208,7 @@ class NativeCliRuntimeContext
       ..._macOSLocalAuthenticationEnvironment(),
       'LICOUP_CLIENT_PID': '$pid',
     };
-    final executablePath = Platform.environment['PATH']?.trim() ?? '';
+    final executablePath = _environment['PATH']?.trim() ?? '';
     if (executablePath.isNotEmpty && executablePath.length <= 32 * 1024) {
       // Process APIs normally inherit the parent environment, but desktop app
       // launch contexts are platform-dependent. Preserve PATH explicitly once

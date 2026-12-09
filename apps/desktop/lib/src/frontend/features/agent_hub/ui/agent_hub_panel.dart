@@ -9,7 +9,6 @@ import 'package:licoup/src/contracts/target_candidate.dart';
 import 'package:licoup/src/frontend/binding/effect_listener.dart';
 import 'package:licoup/src/frontend/binding/projection_builder.dart';
 import 'package:licoup/src/frontend/features/agent_hub/ui/agent_hub_install_dialog.dart';
-import 'package:licoup/src/frontend/features/agent_hub/ui/agent_hub_detail_tabs.dart';
 import 'package:licoup/src/frontend/features/agent_hub/ui/agent_hub_uninstall_dialog.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/agent_brand_icon.dart';
@@ -19,13 +18,10 @@ import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_icon_button.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_scaffold.dart';
-import 'package:licoup/src/frontend/appearance/appearance_visuals.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_elevation.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_search_capsule.dart';
-import 'package:licoup/src/frontend/shared/ui/lico_profile_card.dart';
 import 'package:licoup/src/frontend/features/agent_hub/ui/agent_hub_surface.dart';
-import 'package:licoup/src/frontend/features/plugin_management/ui/adapter_plugin_panel.dart';
-import 'package:licoup/src/frontend/features/skill_hub/ui/skill_hub_panel.dart';
 import 'package:licoup/src/presentation/plugin_management/plugin_management_binding.dart';
 import 'package:licoup/src/presentation/plugin_management/plugin_management_intent.dart';
 import 'package:licoup/src/presentation/plugin_management/plugin_management_projection.dart';
@@ -88,8 +84,6 @@ List<AgentHubEntryProjection> shuffleAgentHubRecipes(
 typedef AgentHubExternalOpener = Future<void> Function(Uri uri);
 typedef AgentHubOpenAgent = ValueChanged<String>;
 
-enum _AgentHubDetailDestination { overview, plugins, skills }
-
 enum _AgentHubCatalogFilter { all, installed, missing }
 
 /// Pure semantic Agent Hub renderer. All catalog state and lifecycle work enter
@@ -121,7 +115,6 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
   final Set<String> _orderedIds = {};
   String _busyEntryId = '';
   String? _detailEntryId;
-  _AgentHubDetailDestination _detailTab = _AgentHubDetailDestination.overview;
   String _catalogQuery = '';
   _AgentHubCatalogFilter _catalogFilter = _AgentHubCatalogFilter.all;
   final Map<String, List<String>> _events = {};
@@ -131,12 +124,6 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
   /// dialog's in-place progress state until the operation effect arrives.
   final Map<String, ValueNotifier<AgentHubInstallStatus>> _installStatuses = {};
   int _refreshRevision = -1;
-
-  List<_AgentHubDetailDestination> get _detailDestinations => [
-    _AgentHubDetailDestination.overview,
-    if (widget.plugins != null) _AgentHubDetailDestination.plugins,
-    if (widget.skills != null) _AgentHubDetailDestination.skills,
-  ];
 
   AgentHubEntryProjection? get _detailEntry {
     final id = _detailEntryId;
@@ -259,8 +246,20 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
   void _openDetail(String entryId) {
     setState(() {
       _detailEntryId = entryId;
-      _detailTab = _AgentHubDetailDestination.overview;
     });
+    // The single-page detail renders the plugin and skill shelves at once;
+    // both catalogs load lazily so opening a card never shows empty sections
+    // that merely nobody refreshed yet.
+    final plugins = widget.plugins;
+    if (plugins != null &&
+        plugins.projection.current.phase == PresentationPhase.idle) {
+      plugins.intents.send(const RefreshPlugins());
+    }
+    final skills = widget.skills;
+    if (skills != null &&
+        skills.projection.current.phase == PresentationPhase.idle) {
+      skills.intents.send(const RefreshSkillHub());
+    }
     // Start both resources without making either one wait for its sibling.
     widget.plugins?.intents.send(const RefreshPlugins());
     widget.skills?.intents.send(const RefreshSkillHub());
@@ -343,17 +342,6 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
     final entries = _orderedProjection(projection);
     final strings = LicoStrings.of(context);
     final detail = _detailEntry;
-    final destinations = _detailDestinations;
-    final selectedIndex = math.max(0, destinations.indexOf(_detailTab));
-    final labels = [
-      for (final destination in destinations)
-        switch (destination) {
-          _AgentHubDetailDestination.overview =>
-            strings.isChinese ? '概览' : 'Overview',
-          _AgentHubDetailDestination.plugins => strings.pluginsNav,
-          _AgentHubDetailDestination.skills => strings.skillsNav,
-        },
-    ];
     // Cards enter the grid only as their own inspection settles, so an empty
     // grid while inspections are still in flight keeps the loading treatment.
     final settling = projection.entries.any((entry) => entry.pending);
@@ -390,8 +378,10 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
       );
     } else if (detail != null) {
       final resolving = detail.busy;
-      final overview = _AgentHubDetailCard(
+      final overview = _AgentHubDetailPage(
         recipe: detail,
+        plugins: widget.plugins,
+        skills: widget.skills,
         busy: _busyEntryId == detail.id,
         loading: resolving,
         visitFailed: _visitFailed.contains(detail.id),
@@ -409,24 +399,7 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
         onUninstall: () => _uninstall(detail),
         onVisit: () => _visit(detail),
       );
-      body = AgentHubDetailTabView(
-        selectedIndex: selectedIndex,
-        children: [
-          SingleChildScrollView(child: overview),
-          if (widget.plugins != null)
-            AdapterPluginPanel(
-              binding: widget.plugins!,
-              agentId: detail.id,
-              embedded: true,
-            ),
-          if (widget.skills != null)
-            SkillHubPanel(
-              binding: widget.skills!,
-              agentId: detail.id,
-              embedded: true,
-            ),
-        ],
-      );
+      body = overview;
     } else if (entries.isEmpty &&
         (projection.phase == PresentationPhase.loading || settling)) {
       body = const Center(
@@ -543,110 +516,36 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
         ],
       );
     }
-    Widget scaffold({
-      required bool refreshing,
-      required VoidCallback refresh,
-      required String refreshTooltip,
-    }) => LayoutBuilder(
-      builder: (context, constraints) {
-        final available = math.max(
-          0.0,
-          constraints.maxWidth - LicoContentSpacing.paneTitlePadding.horizontal,
-        );
-        final refreshExtent = LicoIconButtonSize.medium.extent;
-        const actionGaps = LicoContentSpacing.compact * 2;
-        final tabsWidth = detail == null
-            ? 0.0
-            : math.min(
-                AgentHubDetailTabs.preferredWidth(context, labels),
-                math.max(0.0, available - refreshExtent - actionGaps),
-              );
-        final titleExtent = MediaQuery.textScalerOf(context).scale(96);
-        final separateActions =
-            detail != null &&
-            available <
-                tabsWidth + refreshExtent * 2 + actionGaps * 2 + titleExtent;
-        return LicoPaneScaffold(
-          key: const Key('agent-hub-panel'),
-          titleBarKey: const Key('agent-hub-top-bar'),
-          title: strings.agentHub,
-          refreshTooltip: refreshTooltip,
-          onRefresh: refreshing ? null : refresh,
-          refreshing: refreshing,
-          refreshButtonKey: const Key('agent-hub-refresh'),
-          refreshingIconKey: const Key('agent-hub-catalog-refresh'),
-          leading: detail == null
-              ? null
-              : LicoIconButton(
-                  key: const Key('agent-hub-back'),
-                  tooltip: strings.agentHubBack,
-                  onPressed: () => setState(() => _detailEntryId = null),
-                  icon: const Icon(Icons.arrow_back),
-                ),
-          trailing: detail == null
-              ? null
-              : SizedBox(
-                  width: tabsWidth,
-                  child: AgentHubDetailTabs(
-                    labels: labels,
-                    selectedIndex: selectedIndex,
-                    onSelected: (index) =>
-                        setState(() => _detailTab = destinations[index]),
-                  ),
-                ),
-          actionsOnSeparateLine: separateActions,
-          body: body,
-        );
-      },
-    );
-    final active = detail == null
-        ? _AgentHubDetailDestination.overview
-        : destinations[selectedIndex];
-    Widget render(bool pluginsBusy, bool skillsBusy) => switch (active) {
-      _AgentHubDetailDestination.plugins => scaffold(
-        refreshing: pluginsBusy,
-        refresh: () => widget.plugins!.intents.send(const RefreshPlugins()),
-        refreshTooltip: strings.refresh,
-      ),
-      _AgentHubDetailDestination.skills => scaffold(
-        refreshing: skillsBusy,
-        refresh: () => widget.skills!.intents.send(const RefreshSkillHub()),
-        refreshTooltip: strings.refreshSkills,
-      ),
-      _AgentHubDetailDestination.overview => scaffold(
-        refreshing:
-            projection.phase == PresentationPhase.loading ||
-            entries.any((entry) => entry.busy),
-        refresh: () => widget.binding.intents.send(const RefreshAgentHub()),
-        refreshTooltip: strings.agentHubRefresh,
-      ),
-    };
-    // Keep the same wrapper slots across selection so the embedded page state
-    // survives. Only the active resource's phase participates in header updates.
-    Widget observeSkills(bool pluginsBusy) {
-      final binding = widget.skills;
-      if (binding == null) {
-        return render(pluginsBusy, false);
+    final refreshing =
+        projection.phase == PresentationPhase.loading ||
+        entries.any((entry) => entry.busy);
+    void refresh() {
+      widget.binding.intents.send(const RefreshAgentHub());
+      // The single-page detail renders every section at once, so one refresh
+      // revalidates all of them together.
+      if (detail != null) {
+        widget.plugins?.intents.send(const RefreshPlugins());
+        widget.skills?.intents.send(const RefreshSkillHub());
       }
-      return ProjectionBuilder<SkillHubProjection, bool>(
-        source: binding.projection,
-        select: (projection) =>
-            active == _AgentHubDetailDestination.skills &&
-            projection.phase == PresentationPhase.loading,
-        builder: (context, skillsBusy) => render(pluginsBusy, skillsBusy),
-      );
     }
 
-    final plugins = widget.plugins;
-    if (plugins == null) {
-      return observeSkills(false);
-    }
-    return ProjectionBuilder<PluginManagementProjection, bool>(
-      source: plugins.projection,
-      select: (projection) =>
-          active == _AgentHubDetailDestination.plugins &&
-          projection.phase == PresentationPhase.loading,
-      builder: (context, pluginsBusy) => observeSkills(pluginsBusy),
+    return LicoPaneScaffold(
+      key: const Key('agent-hub-panel'),
+      titleBarKey: const Key('agent-hub-top-bar'),
+      refreshTooltip: strings.agentHubRefresh,
+      onRefresh: refreshing ? null : refresh,
+      refreshing: refreshing,
+      refreshButtonKey: const Key('agent-hub-refresh'),
+      refreshingIconKey: const Key('agent-hub-catalog-refresh'),
+      leading: detail == null
+          ? null
+          : LicoIconButton(
+              key: const Key('agent-hub-back'),
+              tooltip: strings.agentHubBack,
+              onPressed: () => setState(() => _detailEntryId = null),
+              icon: const Icon(Icons.arrow_back),
+            ),
+      body: body,
     );
   }
 }
@@ -788,9 +687,13 @@ final class _HubFooterAction extends StatelessWidget {
     final foreground = !enabled
         ? colors.textDisabled
         : highlighted
-        ? colors.primary
+        ? colors.text
         : colors.textSecondary;
-    final background = enabled && highlighted ? colors.brandSurface : null;
+    final background = enabled && highlighted
+        ? (colors.isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : colors.text.withValues(alpha: 0.06))
+        : null;
     return Material(
       color: background ?? Colors.transparent,
       child: InkWell(
@@ -1012,123 +915,133 @@ final class _AgentHubRecipeCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: Stack(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        _hubTilePadding,
-                        _hubTilePadding,
-                        _hubTilePadding,
-                        0,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AgentBrandIcon(
-                            key: Key('agent-hub-header-${recipe.id}'),
-                            target: _brandTarget(recipe),
-                            size: _hubTileAvatarSize,
-                            iconSize: _hubTileAvatarGlyphSize,
-                          ),
-                          const SizedBox(height: _hubTileAvatarToNameGap),
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  recipe.displayName,
-                                  key: Key('agent-hub-name-${recipe.id}'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.titleSmall?.copyWith(
-                                    color: colors.text,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              for (final badge in _tileBadges(recipe)) ...[
-                                const SizedBox(width: 4),
-                                badge,
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: _hubTileNameToDescGap),
-                          // The summary gives way first: it is clipped to
-                          // whatever room remains while the status row keeps
-                          // its seat at the bottom of the upper region.
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                child: InkWell(
+                  key: Key('agent-hub-body-${recipe.id}'),
+                  onTap: onOpenDetail,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(LicoRadius.card),
+                  ),
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          _hubTilePadding,
+                          _hubTilePadding,
+                          _hubTilePadding,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AgentBrandIcon(
+                              key: Key('agent-hub-header-${recipe.id}'),
+                              target: _brandTarget(recipe),
+                              size: _hubTileAvatarSize,
+                              iconSize: _hubTileAvatarGlyphSize,
+                            ),
+                            const SizedBox(height: _hubTileAvatarToNameGap),
+                            Row(
                               children: [
-                                Expanded(
-                                  child: ClipRect(
-                                    child: Text(
-                                      recipe.summary,
-                                      key: Key(
-                                        'agent-hub-summary-${recipe.id}',
-                                      ),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: colors.textMuted,
-                                        fontSize: 12,
-                                        height: 1.4,
-                                      ),
+                                Flexible(
+                                  child: Text(
+                                    recipe.displayName,
+                                    key: Key('agent-hub-name-${recipe.id}'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.titleSmall?.copyWith(
+                                      color: colors.text,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: _hubStatusDotSize,
-                                      height: _hubStatusDotSize,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: recipe.present
-                                            ? colors.success
-                                            : colors.textDisabled,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
+                                for (final badge in _tileBadges(recipe)) ...[
+                                  const SizedBox(width: 4),
+                                  badge,
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: _hubTileNameToDescGap),
+                            // The summary gives way first: it is clipped to
+                            // whatever room remains while the status row keeps
+                            // its seat at the bottom of the upper region.
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: ClipRect(
                                       child: Text(
-                                        statusLabel,
-                                        maxLines: 1,
+                                        recipe.summary,
+                                        key: Key(
+                                          'agent-hub-summary-${recipe.id}',
+                                        ),
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: textTheme.bodySmall?.copyWith(
+                                          color: colors.textMuted,
                                           fontSize: 12,
-                                          color: recipe.present
-                                              ? colors.textSecondary
-                                              : colors.textMuted,
+                                          height: 1.4,
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
-                                const SizedBox(
-                                  height: _hubTileStatusToActionGap,
-                                ),
-                              ],
+                                  ),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: _hubStatusDotSize,
+                                        height: _hubStatusDotSize,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: recipe.present
+                                              ? colors.success
+                                              : colors.textDisabled,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          statusLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: textTheme.bodySmall?.copyWith(
+                                            fontSize: 12,
+                                            color: recipe.present
+                                                ? colors.textSecondary
+                                                : colors.textMuted,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(
+                                    height: _hubTileStatusToActionGap,
+                                  ),
+                                ],
+                              ),
                             ),
+                          ],
+                        ),
+                      ),
+                      // The detail affordance is a corner chevron; the whole
+                      // upper body opens the same detail page.
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: LicoIconButton(
+                          key: Key('agent-hub-intro-${recipe.id}'),
+                          tooltip: strings.isChinese ? '详情' : 'Details',
+                          onPressed: onOpenDetail,
+                          size: LicoIconButtonSize.small,
+                          shape: LicoIconButtonShape.circle,
+                          icon: const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                    // The detail affordance is a corner chevron, not the
-                    // whole tile: tapping a card performs no navigation.
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: LicoIconButton(
-                        key: Key('agent-hub-intro-${recipe.id}'),
-                        tooltip: strings.isChinese ? '详情' : 'Details',
-                        onPressed: onOpenDetail,
-                        size: LicoIconButtonSize.small,
-                        shape: LicoIconButtonShape.circle,
-                        icon: const Icon(Icons.chevron_right_rounded, size: 16),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               SizedBox(
@@ -1250,15 +1163,17 @@ final class _HubTileBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: continuousHairlineDecoration(
-        color: colors.brandSurface,
+        color: colors.isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : colors.text.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(5),
-        stroke: colors.brandBorder,
+        stroke: colors.line,
         strokeWidth: 0.5,
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: colors.accent,
+          color: colors.textSecondary,
           fontSize: 10,
           fontWeight: FontWeight.w700,
           height: 1.3,
@@ -1268,7 +1183,8 @@ final class _HubTileBadge extends StatelessWidget {
   }
 }
 
-/// The view-filter chips above the catalog grid (全部 / 已安装 / 未安装).
+/// The view-filter chips above the catalog grid (全部 / 已安装 / 未安装),
+/// matching the conversation list filter pills (zero gold/yellow fill or rim).
 final class _HubFilterChip extends StatelessWidget {
   const _HubFilterChip({
     required this.label,
@@ -1283,21 +1199,39 @@ final class _HubFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
-    final foreground = selected ? colors.selectionInk : colors.textSecondary;
+    final isDark = colors.isDark;
+    final foreground = selected ? colors.text : colors.textSecondary;
+    final fill = selected
+        ? (isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.white.withValues(alpha: 0.88))
+        : (isDark ? Colors.transparent : colors.surfaceLow);
+    final gradient = selected && isDark
+        ? RadialGradient(
+            center: const Alignment(0, 1.1),
+            radius: 1.4,
+            colors: [
+              colors.selectionInk.withValues(alpha: 0.22),
+              colors.selectionInk.withValues(alpha: 0),
+            ],
+          )
+        : null;
+    final stroke = selected
+        ? (isDark
+              ? Colors.white.withValues(alpha: 0.20)
+              : Colors.black.withValues(alpha: 0.10))
+        : colors.line;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: const BorderRadius.all(Radius.circular(999)),
-        child: Ink(
+        child: DecoratedBox(
           decoration: continuousHairlineDecoration(
-            color: selected
-                ? colors.brandSurface
-                : (colors.isDark
-                      ? LicoPaneGlass.contentInnerCardFill
-                      : colors.surfaceLow),
+            color: gradient == null ? fill : null,
+            gradient: gradient,
             borderRadius: const BorderRadius.all(Radius.circular(999)),
-            stroke: selected ? colors.brandBorder : colors.line,
+            stroke: stroke,
             strokeWidth: MessagingDesktopMetrics.hairline,
           ),
           child: Padding(
@@ -1318,9 +1252,11 @@ final class _HubFilterChip extends StatelessWidget {
   }
 }
 
-final class _AgentHubDetailCard extends StatelessWidget {
-  const _AgentHubDetailCard({
+final class _AgentHubDetailPage extends StatelessWidget {
+  const _AgentHubDetailPage({
     required this.recipe,
+    required this.plugins,
+    required this.skills,
     required this.busy,
     required this.loading,
     required this.visitFailed,
@@ -1340,6 +1276,8 @@ final class _AgentHubDetailCard extends StatelessWidget {
   });
 
   final AgentHubEntryProjection recipe;
+  final PluginManagementBinding? plugins;
+  final SkillHubBinding? skills;
   final bool busy;
   final bool loading;
   final bool visitFailed;
@@ -1357,302 +1295,660 @@ final class _AgentHubDetailCard extends StatelessWidget {
   final VoidCallback onUninstall;
   final VoidCallback onVisit;
 
+  static ButtonStyle _ctaStyle(double height) => FilledButton.styleFrom(
+    minimumSize: Size(64, height),
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LicoStrings.of(context);
+    final colors = context.licoColors;
+    final textTheme = Theme.of(context).textTheme;
+    const buttonHeight = 34.0;
+    return ListView(
+      key: Key('agent-hub-detail-${recipe.id}'),
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: colors.line.withValues(alpha: 0.35),
+                  width: 0.5,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Center(
+                child: AgentBrandIcon(
+                  target: _brandTarget(recipe),
+                  size: 72,
+                  iconSize: 44,
+                  selected: recipe.present,
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        recipe.displayName,
+                        style: textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: colors.text,
+                        ),
+                      ),
+                      _DetailStatusCapsule(
+                        installed: recipe.present,
+                        label: recipe.present
+                            ? (strings.isChinese ? '已安装' : 'Installed')
+                            : (strings.isChinese ? '未安装' : 'Not installed'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    recipe.summary,
+                    key: Key('agent-hub-summary-${recipe.id}'),
+                    style: textTheme.bodySmall?.copyWith(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (recipe.present)
+                        FilledButton(
+                          key: Key('agent-hub-open-${recipe.id}'),
+                          style: _ctaStyle(buttonHeight),
+                          onPressed: actions.openEnabled && !busy
+                              ? onOpen
+                              : null,
+                          child: Text(openLabel),
+                        )
+                      else
+                        FilledButton(
+                          key: Key('agent-hub-install-${recipe.id}'),
+                          style: _ctaStyle(buttonHeight),
+                          onPressed: actions.installEnabled && !busy
+                              ? onInstall
+                              : null,
+                          child: Text(installLabel),
+                        ),
+                      if (recipe.updateAvailable)
+                        FilledButton.tonal(
+                          key: Key('agent-hub-update-${recipe.id}'),
+                          style: _ctaStyle(buttonHeight),
+                          onPressed: actions.updateEnabled && !busy
+                              ? onUpdate
+                              : null,
+                          child: Text(updateLabel),
+                        ),
+                      if (recipe.officialHomepage != null)
+                        OutlinedButton(
+                          key: Key('agent-hub-visit-${recipe.id}'),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: Size(64, buttonHeight),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onPressed: onVisit,
+                          child: Text(
+                            visitFailed ? visitFailedLabel : visitLabel,
+                          ),
+                        ),
+                      if (recipe.showsManageActions)
+                        TextButton(
+                          key: Key('agent-hub-uninstall-${recipe.id}'),
+                          style: TextButton.styleFrom(
+                            minimumSize: Size(64, buttonHeight),
+                            foregroundColor: colors.error,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onPressed: actions.uninstallEnabled && !busy
+                              ? onUninstall
+                              : null,
+                          child: Text(uninstallLabel),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (loading || busy) ...[
+          const SizedBox(height: 10),
+          LinearProgressIndicator(
+            key: Key(
+              loading
+                  ? 'agent-hub-card-loading-${recipe.id}'
+                  : 'agent-hub-card-busy',
+            ),
+            minHeight: 2,
+          ),
+        ],
+        if (recipe.resolutionFailed) ...[
+          const SizedBox(height: 10),
+          Text(
+            strings.isChinese
+                ? '状态加载失败，请刷新重试。'
+                : 'Status unavailable. Refresh to try again.',
+            style: textTheme.bodySmall?.copyWith(color: colors.error),
+          ),
+        ],
+        const SizedBox(height: 16),
+        _DetailInfoStrip(recipe: recipe),
+        if (plugins != null) ...[
+          const SizedBox(height: 20),
+          _DetailPluginShelf(agentId: recipe.id, binding: plugins!),
+        ],
+        if (skills != null) ...[
+          const SizedBox(height: 20),
+          _DetailSkillShelf(agentId: recipe.id, binding: skills!),
+        ],
+        if (events.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            events.join(' · '),
+            key: Key('agent-hub-events-${recipe.id}'),
+            style: textTheme.bodySmall?.copyWith(color: colors.textMuted),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+final class _DetailStatusCapsule extends StatelessWidget {
+  const _DetailStatusCapsule({required this.installed, required this.label});
+
+  final bool installed;
+  final String label;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
-    final textTheme = Theme.of(context).textTheme;
+    final dot = installed ? colors.success : colors.textMuted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: colors.text.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(LicoRadius.chip),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: colors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _DetailInfoStrip extends StatelessWidget {
+  const _DetailInfoStrip({required this.recipe});
+
+  final AgentHubEntryProjection recipe;
+
+  @override
+  Widget build(BuildContext context) {
     final strings = LicoStrings.of(context);
-    final installedLabel = recipe.present
-        ? recipe.versionLabel.isEmpty
-              ? strings.agentHubInstalled
-              : '${strings.agentHubInstalled} ${recipe.versionLabel}'
-        : strings.agentHubNotInstalled;
-    final meta = [
-      if (recipe.channelLabel.isNotEmpty) recipe.channelLabel,
-      installedLabel,
-    ].join(' · ');
-    final statusText = recipe.actionStateLabel.isNotEmpty
-        ? recipe.actionStateLabel
-        : installedLabel;
-    final isChinese = strings.isChinese;
-    final facts = <(String, String)>[
+    final colors = context.licoColors;
+    final chinese = strings.isChinese;
+    final adaptation = switch (recipe.adaptation) {
+      AgentHubAdaptationProjection.deep => chinese ? '深度适配' : 'Deep',
+      AgentHubAdaptationProjection.partial => chinese ? '部分适配' : 'Partial',
+      AgentHubAdaptationProjection.pending => chinese ? '适配中' : 'Pending',
+    };
+    final homepage = recipe.officialHomepage;
+    final cells = <(String, String, Key?)>[
       (
-        isChinese ? '版本' : 'Version',
-        recipe.versionLabel.isEmpty ? '—' : recipe.versionLabel,
+        chinese ? '版本' : 'Version',
+        recipe.versionLabel,
+        Key('agent-hub-version-${recipe.id}'),
       ),
       (
-        isChinese ? '渠道' : 'Channel',
-        recipe.channelLabel.isEmpty ? '—' : recipe.channelLabel,
+        chinese ? '安装渠道' : 'Channel',
+        recipe.channelLabel.trim().isEmpty ? '—' : recipe.channelLabel,
+        null,
+      ),
+      (chinese ? '适配深度' : 'Adaptation', adaptation, null),
+      (
+        chinese ? '归属' : 'Ownership',
+        recipe.owned ? (chinese ? '本机' : 'This Mac') : '—',
+        null,
       ),
       (
-        isChinese ? '适配' : 'Adaptation',
-        switch (recipe.adaptation) {
-          AgentHubAdaptationProjection.deep => isChinese ? '深度适配' : 'Deep',
-          AgentHubAdaptationProjection.partial =>
-            isChinese ? '部分适配' : 'Partial',
-          AgentHubAdaptationProjection.pending => isChinese ? '检测中' : 'Pending',
-        },
-      ),
-      (
-        isChinese ? '归属' : 'Owner',
-        recipe.owned ? 'LicoUp' : (isChinese ? '第三方' : 'External'),
+        chinese ? '支持途径' : 'Support',
+        homepage == null ? '—' : homepage.host,
+        null,
       ),
     ];
-    // The design lab's `.profile-card`: a 320px glass pop — gradient cover,
-    // ringed avatar overlapping it, name + badge, meta line, status pill,
-    // description, a two-column fact grid, capability chips and a full-width
-    // action row.
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: 1),
-          duration: context.motion(LicoMotion.short),
-          curve: const Cubic(0.34, 1.56, 0.64, 1),
-          builder: (context, t, child) => Transform.scale(
-            scale: 0.96 + 0.04 * t,
-            child: Opacity(opacity: t.clamp(0.0, 1.0), child: child),
-          ),
-          child: Container(
-            key: Key('agent-hub-detail-${recipe.id}'),
-            margin: const EdgeInsets.only(top: 12, bottom: 24),
-            clipBehavior: Clip.antiAlias,
+    final hairline = colors.line.withValues(alpha: 0.35);
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(color: hairline, width: 0.5),
+          bottom: BorderSide(color: hairline, width: 0.5),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          for (var index = 0; index < cells.length; index++) ...[
+            if (index > 0) Container(width: 0.5, height: 28, color: hairline),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(left: index == 0 ? 0 : 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cells[index].$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      cells[index].$2,
+                      key: cells[index].$3,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colors.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+final class _DetailSectionHeader extends StatelessWidget {
+  const _DetailSectionHeader({required this.title, required this.count});
+
+  final String title;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    return Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+        if (count > 0) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
-              color:
-                  (colors.isDark
-                          ? LicoPaneGlass.contentInnerCardFill
-                          : colors.surfaceRaised)
-                      .withValues(
-                        alpha: context.appearanceVisuals.surfaceOpacity,
-                      ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: LicoElevation.raised.shadows(colors),
+              color: colors.text.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(LicoRadius.chip),
             ),
-            foregroundDecoration: continuousHairlineDecoration(
-              borderRadius: BorderRadius.circular(20),
-              color: Colors.transparent,
-              stroke: colors.isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : colors.line,
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: colors.textSecondary,
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: 112,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      const Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: 76,
-                        child: LicoProfileCover(),
-                      ),
-                      Positioned(
-                        top: 40,
-                        left: 18,
-                        child: LicoProfileAvatarRing(
-                          child: AgentBrandIcon(
-                            target: _brandTarget(recipe),
-                            size: 72,
-                            iconSize: 44,
-                          ),
-                        ),
-                      ),
-                    ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+final class _DetailPluginShelf extends StatelessWidget {
+  const _DetailPluginShelf({required this.agentId, required this.binding});
+
+  final String agentId;
+  final PluginManagementBinding binding;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LicoStrings.of(context);
+    final chinese = strings.isChinese;
+    return ProjectionBuilder<
+      PluginManagementProjection,
+      PluginManagementProjection
+    >(
+      source: binding.projection,
+      select: (projection) => projection,
+      builder: (context, projection) {
+        final item = projection.plugins
+            .where((plugin) => plugin.id == agentId)
+            .firstOrNull;
+        final entries = item?.plugins ?? const <PluginEntryProjection>[];
+        final loading = projection.phase == PresentationPhase.loading;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _DetailSectionHeader(
+              title: chinese ? '插件' : 'Plugins',
+              count: entries.length,
+            ),
+            const SizedBox(height: 10),
+            if (loading && entries.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LicoLoadingIndicator(size: 16),
+              )
+            else if (entries.isEmpty)
+              Text(
+                chinese ? '此智能体暂无可用插件' : 'No plugins available for this agent',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.licoColors.textMuted,
+                ),
+              )
+            else
+              SizedBox(
+                height: 118,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: entries.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) => _DetailPluginCard(
+                    agentId: agentId,
+                    entry: entries[index],
+                    binding: binding,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              recipe.displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleLarge?.copyWith(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w600,
-                                color: colors.text,
-                              ),
-                            ),
-                          ),
-                          for (final badge in _tileBadges(recipe)) ...[
-                            const SizedBox(width: 6),
-                            badge,
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        meta,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: colors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 9),
-                      LicoProfileStatusPill(
-                        label: statusText,
-                        dotColor: busy || loading
-                            ? colors.primary
-                            : recipe.present
-                            ? colors.success
-                            : colors.warning,
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        recipe.summary,
-                        key: Key('agent-hub-summary-${recipe.id}'),
-                        style: textTheme.bodySmall?.copyWith(
-                          fontSize: 13,
-                          color: colors.textSecondary,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      LicoProfileFactGrid(
-                        facts: facts,
-                        firstValueKey: Key('agent-hub-version-${recipe.id}'),
-                      ),
-                      if (recipe.channels.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final channel in recipe.channels.take(8))
-                              LicoProfileCapChip(label: channel.chipLabel),
-                          ],
-                        ),
-                      ],
-                    ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+final class _DetailPluginCard extends StatelessWidget {
+  const _DetailPluginCard({
+    required this.agentId,
+    required this.entry,
+    required this.binding,
+  });
+
+  final String agentId;
+  final PluginEntryProjection entry;
+  final PluginManagementBinding binding;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LicoStrings.of(context);
+    final colors = context.licoColors;
+    final chinese = strings.isChinese;
+    return Container(
+      key: Key('agent-hub-plugin-card-${entry.id}'),
+      width: 268,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.text.withValues(alpha: 0.035),
+        borderRadius: BorderRadius.circular(LicoRadius.card),
+        border: Border.all(
+          color: colors.line.withValues(alpha: 0.4),
+          width: 0.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  entry.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          if (!recipe.present && recipe.installable)
-                            Expanded(
-                              child: LicoProfileAction(
-                                actionKey: Key(
-                                  'agent-hub-install-${recipe.id}',
-                                ),
-                                icon: Icons.download_outlined,
-                                label: installLabel,
-                                enabled: actions.installEnabled,
-                                kind: LicoProfileActionKind.filled,
-                                onPressed: onInstall,
-                              ),
-                            ),
-                          if (recipe.present)
-                            Expanded(
-                              child: LicoProfileAction(
-                                actionKey: Key('agent-hub-open-${recipe.id}'),
-                                icon: Icons.chat_bubble_outline,
-                                label: openLabel,
-                                enabled: actions.openEnabled,
-                                kind: LicoProfileActionKind.filled,
-                                onPressed: onOpen,
-                              ),
-                            ),
-                          if (recipe.present && recipe.updateAvailable) ...[
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: LicoProfileAction(
-                                actionKey: Key('agent-hub-update-${recipe.id}'),
-                                icon: Icons.system_update_alt_outlined,
-                                label: updateLabel,
-                                enabled: actions.updateEnabled,
-                                kind: LicoProfileActionKind.filled,
-                                onPressed: onUpdate,
-                              ),
-                            ),
-                          ],
-                          if (recipe.officialHomepage != null) ...[
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: LicoProfileAction(
-                                actionKey: Key('agent-hub-visit-${recipe.id}'),
-                                label: visitFailed
-                                    ? visitFailedLabel
-                                    : visitLabel,
-                                trailingIcon: Icons.arrow_forward_rounded,
-                                onPressed: onVisit,
-                              ),
-                            ),
-                          ],
-                        ],
+              ),
+              const SizedBox(width: 8),
+              Text(
+                entry.installationState,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: Text(
+              entry.detail,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: colors.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: entry.installable
+                ? FilledButton.tonal(
+                    key: Key('adapter-install-$agentId-${entry.id}'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(56, 26),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
-                      if (recipe.showsManageActions) ...[
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: LicoProfileAction(
-                            actionKey: Key('agent-hub-uninstall-${recipe.id}'),
-                            icon: Icons.delete_outline,
-                            label: uninstallLabel,
-                            enabled: actions.uninstallEnabled,
-                            kind: LicoProfileActionKind.danger,
-                            onPressed: onUninstall,
-                          ),
-                        ),
-                      ],
-                      if (loading || busy) ...[
-                        const SizedBox(height: 12),
-                        LinearProgressIndicator(
-                          key: Key(
-                            loading
-                                ? 'agent-hub-card-loading-${recipe.id}'
-                                : 'agent-hub-card-busy',
-                          ),
-                          minHeight: 2,
-                        ),
-                      ],
-                      if (recipe.resolutionFailed) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          isChinese
-                              ? '状态加载失败，请刷新重试。'
-                              : 'Status unavailable. Refresh to try again.',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colors.error,
-                          ),
-                        ),
-                      ],
-                      if (events.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          events.join(' · '),
-                          key: Key('agent-hub-events-${recipe.id}'),
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ],
+                    ),
+                    onPressed: () => binding.intents.send(
+                      PlanPluginInstall(agentId, entry.id),
+                    ),
+                    child: Text(chinese ? '安装' : 'Install'),
+                  )
+                : entry.uninstallable
+                ? TextButton(
+                    key: Key('adapter-uninstall-$agentId-${entry.id}'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(56, 26),
+                      foregroundColor: colors.error,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: () => binding.intents.send(
+                      PlanPluginUninstall(agentId, entry.id),
+                    ),
+                    child: Text(chinese ? '卸载' : 'Uninstall'),
+                  )
+                : const SizedBox(height: 26),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final class _DetailSkillShelf extends StatelessWidget {
+  const _DetailSkillShelf({required this.agentId, required this.binding});
+
+  final String agentId;
+  final SkillHubBinding binding;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = LicoStrings.of(context);
+    final chinese = strings.isChinese;
+    return ProjectionBuilder<SkillHubProjection, SkillHubProjection>(
+      source: binding.projection,
+      select: (projection) => projection,
+      builder: (context, projection) {
+        final skills = projection.skills
+            .where((skill) => skill.agents.any((agent) => agent.id == agentId))
+            .toList(growable: false);
+        final loading = projection.phase == PresentationPhase.loading;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _DetailSectionHeader(
+              title: chinese ? '技能' : 'Skills',
+              count: skills.length,
+            ),
+            const SizedBox(height: 10),
+            if (loading && skills.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LicoLoadingIndicator(size: 16),
+              )
+            else if (skills.isEmpty)
+              Text(
+                chinese ? '此智能体暂无关联技能' : 'No skills linked to this agent',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.licoColors.textMuted,
+                ),
+              )
+            else
+              SizedBox(
+                height: 124,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: skills.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) =>
+                      _DetailSkillCard(skill: skills[index]),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+final class _DetailSkillCard extends StatelessWidget {
+  const _DetailSkillCard({required this.skill});
+
+  final SkillProjectionItem skill;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    return Container(
+      key: Key('agent-hub-skill-card-${skill.id}'),
+      width: 268,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.text.withValues(alpha: 0.035),
+        borderRadius: BorderRadius.circular(LicoRadius.card),
+        border: Border.all(
+          color: colors.line.withValues(alpha: 0.4),
+          width: 0.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  skill.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (skill.version.trim().isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Text(
+                  skill.version,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
                   ),
                 ),
               ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: Text(
+              skill.description,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: colors.textSecondary,
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

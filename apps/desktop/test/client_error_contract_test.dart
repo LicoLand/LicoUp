@@ -1,11 +1,7 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:licoup/src/application/features/agents/conversation/conversation_runtime_result_policy.dart';
 import 'package:licoup/src/application/localization/client_application_strings.dart';
 import 'package:licoup/src/contracts/generated/client_error.g.dart';
-import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/protocol.dart';
-import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc/response_codec.dart';
+import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _wireErrors = <Map<String, Object>>[
@@ -61,9 +57,6 @@ const _wireErrors = <Map<String, Object>>[
 
 final _wireError = _wireErrors[3];
 
-Map<String, dynamic> _frame(Map<String, Object?> value) =>
-    decodeStdioRpcEnvelope(Uint8List.fromList(utf8.encode(jsonEncode(value))));
-
 void main() {
   test('generated ClientError round trips every bounded field', () {
     final error = ClientError.fromJson(_wireError);
@@ -72,85 +65,13 @@ void main() {
     expect(error.presentationArgs, const {'agentLabel': 'Fixture Agent'});
   });
 
-  test('command and terminal decoders preserve every typed error field', () {
-    for (var index = 0; index < _wireErrors.length; index += 1) {
-      final error = _wireErrors[index];
-      final commandRequestId = 'command-$index';
-      final terminalRequestId = 'terminal-$index';
-      final command = decodeStdioRpcCommandReply(
-        _frame({
-          'protocol': stdioRpcProtocol,
-          'id': commandRequestId,
-          'workflowId': 'workflow-1',
-          'ok': false,
-          'error': error,
-        }),
-        requestId: commandRequestId,
-        workflowId: 'workflow-1',
-      );
-      final terminal =
-          StdioRpcConversationDecoder(
-            requestId: terminalRequestId,
-            workflowId: 'workflow-1',
-          ).decode(
-            _frame({
-              'protocol': stdioRpcProtocol,
-              'id': terminalRequestId,
-              'workflowId': 'workflow-1',
-              'kind': 'terminal',
-              'sequence': 1,
-              'ok': false,
-              'error': error,
-            }),
-          );
-
-      expect(command.error?.toJson(), error, reason: error['stage'] as String);
-      expect(terminal, isA<StdioRpcConversationTerminal>());
+  test('JSON-RPC error data preserves every bounded client error field', () {
+    for (final error in _wireErrors) {
       expect(
-        (terminal as StdioRpcConversationTerminal).error?.toJson(),
+        LicoClientRpcException.fromData(error).clientError?.toJson(),
         error,
-        reason: error['stage'] as String,
       );
     }
-  });
-
-  test('a stream event may be followed by a typed terminal error', () {
-    final decoder = StdioRpcConversationDecoder(
-      requestId: 'stream-request',
-      workflowId: 'workflow-1',
-    );
-    final event = decoder.decode(
-      _frame({
-        'protocol': stdioRpcProtocol,
-        'id': 'stream-request',
-        'workflowId': 'workflow-1',
-        'kind': 'event',
-        'sequence': 1,
-        'event': {
-          'event': 'dispatch.turn.started',
-          'sessionId': 'session-1',
-          'turnId': 'turn-1',
-        },
-      }),
-    );
-    final terminal = decoder.decode(
-      _frame({
-        'protocol': stdioRpcProtocol,
-        'id': 'stream-request',
-        'workflowId': 'workflow-1',
-        'kind': 'terminal',
-        'sequence': 2,
-        'ok': false,
-        'error': _wireErrors[4],
-      }),
-    );
-
-    expect(event, isA<StdioRpcConversationEvent>());
-    expect(terminal, isA<StdioRpcConversationTerminal>());
-    expect(
-      (terminal as StdioRpcConversationTerminal).error?.toJson(),
-      _wireErrors[4],
-    );
   });
 
   test(

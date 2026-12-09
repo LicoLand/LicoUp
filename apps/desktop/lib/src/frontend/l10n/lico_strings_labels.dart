@@ -3,6 +3,9 @@ import 'package:licoup/src/frontend/l10n/lico_strings_base.dart';
 
 extension LicoStringsLabels on LicoStrings {
   // Execution process and reply state.
+  String get sidebarPlacementLabel => isChinese ? '导航栏' : 'Sidebar';
+  String get sidebarLeft => isChinese ? '左侧' : 'Left';
+  String get sidebarRight => isChinese ? '右侧' : 'Right';
   String get executionProcess => isChinese ? '执行过程' : 'Execution process';
   String get executionProcessSearch =>
       isChinese ? '搜索全部记录，按 Enter 跳转' : 'Search all records · Enter to jump';
@@ -220,7 +223,8 @@ extension LicoStringsLabels on LicoStrings {
       'Conversation archive' => '对话归档',
       'Error' => '错误',
       'LicoUp client' => '客户端',
-      'Devices' => '设备',
+      'Devices' => '网络联机',
+      'Network' => '网络联机',
       'Project archive' => '项目归档',
       'Ready' => '就绪',
       'Runtime' => '运行时',
@@ -916,7 +920,7 @@ extension LicoStringsLabels on LicoStrings {
   String get reduceMotionTitle => isChinese ? '减少动态效果' : 'Reduce motion';
   String get reduceMotionOn => isChinese ? '开启' : 'On';
   String get reduceMotionOff => isChinese ? '关闭' : 'Off';
-  String get appearancePreset => isChinese ? '主题风格' : 'Theme style';
+  String get appearancePreset => isChinese ? '主题配色' : 'Theme colors';
   String get layoutProfile => isChinese ? '界面布局' : 'Interface Layout';
   String get layoutProfileDescription => isChinese
       ? '选择整套组件风格、页面排布与交互外观。'
@@ -1222,17 +1226,58 @@ extension LicoStringsLabels on LicoStrings {
   String get permissionMode => isChinese ? '权限模式' : 'Permission Mode';
   String permissionModeOptionLabel(String value, String fallback) {
     return switch (value.trim()) {
-      'default' => 'Default',
+      'default' => isChinese ? '常规' : 'Default',
       'plan' => 'Plan',
-      'acceptEdits' => isChinese ? '接受编辑' : 'Accept Edits',
+      'acceptEdits' || 'accept-edits' => isChinese ? '自动批准编辑' : 'Accept Edits',
       'bypassPermissions' => isChinese ? '跳过权限' : 'Bypass Permissions',
       'dangerously-skip-permissions' => isChinese ? '跳过权限' : 'Skip Permissions',
       'read-only' => isChinese ? '只读' : 'Read Only',
       'workspace-write' => isChinese ? '工作区写入' : 'Workspace Write',
       'danger-full-access' => isChinese ? '完全访问' : 'Full Access',
+      'normal' => isChinese ? '常规' : 'Normal',
+      'smart' => isChinese ? '智能审批' : 'Smart',
+      'dangerous' => isChinese ? '完全访问' : 'Dangerous',
+      'autonomous' => isChinese ? '自主沙盒' : 'Autonomous',
+      'low' => isChinese ? '低自主 (Low)' : 'Low Autonomy',
+      'medium' => isChinese ? '中自主 (Medium)' : 'Medium Autonomy',
+      'high' => isChinese ? '高自主 (High)' : 'High Autonomy',
       _ => fallback,
     };
   }
+
+  String get selectModel => isChinese ? '选择模型' : 'Select model';
+  String get loadingModels => isChinese ? '正在加载模型…' : 'Loading models…';
+  String permissionModeOptionDescription(String value) {
+    return switch (value.trim()) {
+      'default' => isChinese ? '操作前询问确认' : 'Ask before actions',
+      'plan' => isChinese ? '先规划，执行前确认' : 'Plan first, confirm to run',
+      'acceptEdits' || 'accept-edits' =>
+        isChinese ? '自动批准工作区文件编辑' : 'Auto-approve workspace edits',
+      'bypassPermissions' || 'dangerously-skip-permissions' =>
+        isChinese ? '不询问，直接执行所有操作' : 'Run everything without asking',
+      'read-only' => isChinese ? '只能读取，不能写入' : 'Read only, no writes',
+      'workspace-write' => isChinese ? '可写入工作区文件' : 'Can write workspace files',
+      'danger-full-access' =>
+        isChinese ? '完全访问，不做任何限制' : 'Full access, no restrictions',
+      'normal' => isChinese ? '自动批准只读工具' : 'Auto-approve read-only tools',
+      'smart' =>
+        isChinese ? '自动执行安全审查通过的操作' : 'Auto-run model-vetted safe actions',
+      'dangerous' => isChinese ? '自动批准全部工具操作' : 'Auto-approve all tools',
+      'autonomous' => isChinese ? '在沙盒中完全自主执行' : 'Sandboxed autonomous mode',
+      'low' => isChinese ? '只读与安全文件编辑' : 'Read & safe edits',
+      'medium' => isChinese ? '工作区命令与文件操作' : 'Workspace actions',
+      'high' => isChinese ? '高自主度自动执行' : 'Full autonomous execution',
+      _ => '',
+    };
+  }
+
+  String get archivedConversationsPreviousPage =>
+      isChinese ? '上一页' : 'Previous';
+  String get archivedConversationsNextPage => isChinese ? '下一页' : 'Next';
+  String archivedConversationsPageLabel(int page, int totalPages) =>
+      isChinese ? '第 $page / $totalPages 页' : 'Page $page of $totalPages';
+  String archivedConversationsTotalCount(int count) =>
+      isChinese ? '共 $count 条' : '$count total';
 
   String get reasoningEffort => isChinese ? '思考强度' : 'Reasoning Effort';
   String reasoningEffortOptionLabel(String value, String fallback) {
@@ -1432,15 +1477,10 @@ extension LicoStringsLabels on LicoStrings {
   String get memberProfileMention => isChinese ? '提及' : 'Mention';
   String get memberProfileEdit => isChinese ? '编辑资料' : 'Edit profile';
   String get memberProfileChangeAvatar => isChinese ? '更换头像' : 'Change avatar';
-  String get memberProfileDevice =>
-      isChinese ? '设备 · 本机 macOS' : 'Device · This Mac';
-  String get memberProfileIdentity =>
-      isChinese ? '身份 · 本地身份已保护' : 'Identity · local identity protected';
+  String memberProfileDevice(String host) =>
+      isChinese ? '设备 · $host' : 'Device · $host';
   String get memberProfileAvatarNote =>
       isChinese ? '头像仅保存在本机' : 'Avatar is stored only on this device';
-  String get memberProfileSelfNote => isChinese
-      ? '头像与昵称仅保存在本机'
-      : 'Avatar and nickname are stored only on this device';
   String memberProfileVendorInstalled(String vendor) =>
       isChinese ? '$vendor · 本机已安装' : '$vendor · installed';
   String memberProfileVendorMissing(String vendor) =>

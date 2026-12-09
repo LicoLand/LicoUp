@@ -12,12 +12,8 @@ final class ClientLifecycleComponentAssembly {
              return;
            }
            reportStatus(
-             chinese: report.stepId == 'client_state_migration'
-                 ? '本地数据初始化失败。'
-                 : '初始化失败。',
-             english: report.stepId == 'client_state_migration'
-                 ? 'Local data initialization failed.'
-                 : 'Initialization failed.',
+             chinese: '初始化失败。',
+             english: 'Initialization failed.',
              caption: 'Error',
              errorCode: report.stepId.isEmpty
                  ? report.code

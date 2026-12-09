@@ -841,6 +841,7 @@ void main() {
           updatedAtUnixMs: 10,
           membershipCount: 3,
           eventCount: 7,
+          memberAgentIds: ['codex', 'claude-code', 'kimi-code'],
         ),
       ],
       onSelectGroupConversation: selected.add,

@@ -126,37 +126,31 @@ apps/desktop/windows/flutter/ephemeral/
 .playwright-cli/
 test-results/
 
-# Local planning, agent, and one-off work
+# Local workspace, planning, and helper tool state
 /report/
 /docs/plans/
 /apps/desktop/docs/plans/
 /design-qa.md
 /docs/reports/
-/.agents/
-/.claude/
-/.codex/
-/.cursor/
-/.kilo/
 /skills/
 /scripts/local/
 /tools/local/
-
-# Local plan tooling retained only for private development notes
-/tools/scripts/client-better-plan-evidence-ledger.mjs
-/tools/scripts/lib/better-plan-evidence-ledger.mjs
-/tools/scripts/lib/better-plan-evidence-ledger/
-
-# AGENTS.md is the tracked Agent guide: stable boundaries and task routes.
-# Shared development Skills stay in lico-dev. The other agent entrypoints
-# remain retired.
+.agents/
+.aider*
+.better-plan.lock
+.claude/
+.codex/
+.commandcode/
+.cursor/
+.factory/
+.gemini/
+.kilo/
+.loopx/
+.windsurf/
 AGENT.md
 CLAUDE.md
-
-# Local-machine agent history replay corpus is developer-local only. It must
-# never enter the remote repository; regenerate via transcript-record ingest.
 tests/replay-corpus/
-.commandcode/
 
-# Client state written by migration tools or local runs must stay out of the
-# repository tree; real data roots live outside the checkout.
+# Client state written by local runs must stay out of the repository tree;
+# real data roots live outside the checkout.
 client-state/

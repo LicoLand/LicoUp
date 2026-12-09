@@ -164,4 +164,107 @@ void main() {
     expect(find.byKey(const Key('archived-conversation-list')), findsNothing);
     expect(find.textContaining('设计评审群'), findsOneWidget);
   });
+  testWidgets(
+    'paginates archived conversations at 10 per page and resets on search',
+    (tester) async {
+      final archived = List.generate(
+        23,
+        (index) => ArchivedConversationProjection(
+          id: 'conversation:archived-\$index',
+          title: '归档会话 $index',
+          isGroup: true,
+          membershipCount: 2,
+          updatedAtUnixMs: 1767234600000 + index,
+        ),
+      );
+      final source = SettingsProjectionFixture(
+        settingsProjectionFixture(archived: archived),
+      );
+      final presentation = SettingsPresentationFixture(
+        projection: settingsProjectionFixture(archived: archived),
+      );
+      final binding = settingsBindingFixture(source: source);
+      addTearDown(source.dispose);
+      addTearDown(presentation.dispose);
+
+      await tester.binding.setSurfaceSize(const Size(900, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: presentation.overrides,
+          child: MaterialApp(
+            builder: (context, child) =>
+                FixtureLayoutPresentationScope(child: child!),
+            locale: const Locale('zh'),
+            supportedLocales: LicoStrings.supportedLocales,
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            theme: buildLicoTheme(
+              platformBrightness: Brightness.dark,
+            ).copyWith(platform: TargetPlatform.macOS),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ArchivedConversationsSettingsSection(binding: binding),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      int visibleRowCount() => tester
+          .widgetList(
+            find.byKey(const Key('archived-conversations-pagination')),
+          )
+          .length;
+      // Count rendered rows via restore buttons.
+      int rowCount() => tester
+          .widgetList(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget.key != null &&
+                  widget.key.toString().contains(
+                    'restore-archived-conversation-',
+                  ),
+            ),
+          )
+          .length;
+      expect(visibleRowCount(), 1);
+      expect(rowCount(), 10);
+      expect(find.text('归档会话 0'), findsOneWidget);
+      expect(find.text('归档会话 10'), findsNothing);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('archived-conversations-next')),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('archived-conversations-next')));
+      await tester.pump();
+      expect(rowCount(), 10);
+      expect(find.text('归档会话 10'), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const Key('archived-conversations-next')),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('archived-conversations-next')));
+      await tester.pump();
+      expect(rowCount(), 3);
+      expect(find.text('归档会话 20'), findsOneWidget);
+      expect(find.text('归档会话 23'), findsNothing);
+
+      // Searching resets back to page 1.
+      await tester.enterText(
+        find.byKey(const Key('archived-conversation-search')),
+        '归档会话 2',
+      );
+      await tester.pump();
+      expect(find.text('归档会话 2'), findsWidgets);
+      expect(rowCount(), lessThan(10));
+    },
+  );
 }

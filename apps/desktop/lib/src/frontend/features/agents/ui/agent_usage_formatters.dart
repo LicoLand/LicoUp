@@ -13,19 +13,19 @@ String formatAgentUsageTooltipNumber(num value) {
 
 String formatAgentUsageNumber(num value) {
   if (value <= 0) {
-    return '-';
+    return '0';
   }
   if (value >= 1000000000000) {
-    return '${_trimTrailingZero((value / 1000000000000).toStringAsFixed(1))}T';
+    return '${_compactScaled(value / 1000000000000)}T';
   }
   if (value >= 1000000000) {
-    return '${_trimTrailingZero((value / 1000000000).toStringAsFixed(1))}B';
+    return '${_compactScaled(value / 1000000000)}B';
   }
   if (value >= 1000000) {
-    return '${_trimTrailingZero((value / 1000000).toStringAsFixed(1))}M';
+    return '${_compactScaled(value / 1000000)}M';
   }
   if (value >= 1000) {
-    return '${_trimTrailingZero((value / 1000).toStringAsFixed(1))}K';
+    return '${_compactScaled(value / 1000)}K';
   }
   final normalized = value is int || value == value.roundToDouble()
       ? value.round().toString()
@@ -35,6 +35,13 @@ String formatAgentUsageNumber(num value) {
 
 String formatCompactAgentUsageNumber(num value) {
   return formatAgentUsageNumber(value);
+}
+
+String _compactScaled(num scaled) {
+  if (scaled >= 100) {
+    return scaled.round().toString();
+  }
+  return _trimTrailingZero(scaled.toStringAsFixed(1));
 }
 
 String _trimTrailingZero(String value) {
@@ -63,7 +70,7 @@ String _withThousandsSeparators(String value) {
 
 String formatAgentUsagePercent(num value, num total) {
   if (value <= 0 || total <= 0) {
-    return '--%';
+    return '0%';
   }
   return '${((value / total) * 100).clamp(0, 999).round()}%';
 }
@@ -126,4 +133,16 @@ String agentUsageWarningLabel(String value, LicoStrings strings) {
       strings.isChinese ? 'Cursor 会话凭据无效' : 'Cursor session credential invalid',
     _ => strings.isChinese ? '用量统计存在未识别警告' : 'Unrecognized usage warning',
   };
+}
+
+/// Internal scan-skip noise that must never surface as a user-facing warning.
+bool agentUsageWarningIsInternalNoise(String value) {
+  final code = value.trim().toLowerCase();
+  return code.startsWith('excluded_') ||
+      code == 'symlink_not_followed' ||
+      code == 'openclaw_gateway_usage_query_failed' ||
+      code == 'unsupported_file_type' ||
+      code == 'native_usage_cache_failed' ||
+      code == 'native_usage_source_read_failed' ||
+      code.startsWith('cursor_');
 }

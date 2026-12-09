@@ -1,3 +1,4 @@
+import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -150,7 +151,10 @@ void main() {
       );
     }
     expect(runner.stdinCalls, hasLength(2));
+    // Create hot-reloads through one extra inventory refresh; update applies
+    // its returned inventory without another read.
     expect(runner.calls, [
+      const ['llm-gateway', 'credentials', 'list'],
       const ['llm-gateway', 'credentials', 'list'],
     ]);
   });
@@ -769,7 +773,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('添加模型 API 密钥'), findsOneWidget);
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(ApplePopupSelect<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kilo').last);
     await tester.pumpAndSettle();
@@ -1301,7 +1305,11 @@ final class _FakeServiceRunner implements AgentCommandRunner {
         final completion = authorizationCompletion;
         return completion == null ? authorizationResult : completion.future;
       case 'list':
-        return const {'ok': true, 'entries': [], 'leaseDays': 7};
+        return const {
+          'ok': true,
+          'entries': <Map<String, Object?>>[],
+          'leaseDays': 7,
+        };
       case 'status':
         final error = statusError;
         if (error != null) throw error;

@@ -9,6 +9,7 @@ import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/layout/layout_destination_presentation.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_section_header.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/settings/settings_binding.dart';
 import 'package:licoup/src/presentation/settings/settings_inputs.dart';
@@ -200,6 +201,7 @@ class _ClientUpdateSettingsCardState extends State<ClientUpdateSettingsCard> {
                   chinese: strings.isChinese,
                   colors: colors,
                 ),
+              const SizedBox(height: 12),
               _AdvancedDisclosure(
                 expanded: _advancedExpanded,
                 onToggle: () =>
@@ -230,7 +232,7 @@ class _ClientUpdateSettingsCardState extends State<ClientUpdateSettingsCard> {
                     ),
                     const SizedBox(height: LicoContentSpacing.compact),
                     Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.centerRight,
                       child: OutlinedButton(
                         key: const Key('client-update-download-local'),
                         style: _updateActionStyle(context),
@@ -443,29 +445,32 @@ class _AdvancedDisclosure extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        InkWell(
-          key: const Key('client-update-advanced-toggle'),
-          onTap: onToggle,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              vertical: LicoContentSpacing.compact,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  expanded ? Icons.expand_more : Icons.chevron_right,
-                  size: 16,
-                  color: colors.textSecondary,
-                ),
-                const SizedBox(width: LicoContentSpacing.inline),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+        Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: const Key('client-update-advanced-toggle'),
+            borderRadius: BorderRadius.circular(LicoRadius.chip),
+            hoverColor: colors.text.withValues(alpha: 0.05),
+            onTap: onToggle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    expanded ? Icons.expand_more : Icons.chevron_right,
+                    size: 16,
                     color: colors.textSecondary,
-                    fontWeight: FontWeight.w500,
                   ),
-                ),
-              ],
+                  const SizedBox(width: LicoContentSpacing.inline),
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

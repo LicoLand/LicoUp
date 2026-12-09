@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:licoup/src/contracts/generated/conversation_protocol.g.dart';
+import 'package:licoup/src/platform/native_client/native_json_rpc_connection.dart';
 import 'package:licoup/src/platform/native_client/data_home_executor.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
 
@@ -31,7 +30,11 @@ void main() {
 
       expect(context.normalEnvironmentBuilds, 0);
       expect(context.dataHomeEnvironmentBuilds, 1);
-      expect(context.startedArguments, ['rpc', 'data-home']);
+      expect(context.startedArguments, [
+        'serve',
+        '--stdio',
+        '--exclusive-data-home',
+      ]);
       expect(context.startedEnvironment?['LICOUP_HOME'], '');
       expect(context.startedEnvironment?['LICOUP_PORTABLE_DIR'], '');
       expect(context.startedEnvironment?['PATH'], '/synthetic/bin');
@@ -39,90 +42,65 @@ void main() {
   );
 
   test(
-    'relocation request is encoded through the generated method contract',
-    () {
-      final request = ConversationCommand.decode(
-        Uint8List.fromList(
-          encodeDataHomeRpcRequest(
-            method: ConversationProtocolMethod.dataHomeRelocate,
-            params: const {
-              'destinationParent': '/synthetic/destination',
-              'confirmed': true,
-            },
-            requestId: 'request-1',
-          ),
-        ),
-      );
-
-      expect(request.method, ConversationProtocolMethod.dataHomeRelocate);
-      expect(request.id, 'request-1');
-      expect(request.workflowId, 'request-1');
-      expect(request.params, {
-        'destinationParent': '/synthetic/destination',
-        'confirmed': true,
+    'one-shot sends one standard request and reads only admitted phase diagnostics',
+    () async {
+      final process = _DataHomeProcess();
+      final context = _ProcessContext(process);
+      final phases = <String>[];
+      final result = await DataHomeExecutor(
+        context,
+      ).relocate('/synthetic/destination', onPhase: phases.add);
+      expect(process.request, {
+        'jsonrpc': '2.0',
+        'id': isA<int>(),
+        'method': 'data.home.relocate',
+        'params': {
+          'destinationParent': '/synthetic/destination',
+          'confirmed': true,
+        },
       });
+      expect(result, {'status': 'relocated'});
+      expect(phases, ['copying-data']);
     },
   );
 
-  test(
-    'relocation response validates identity and projects only its result',
-    () {
-      final response = utf8.encode(
-        jsonEncode({
-          'protocol': conversationProtocolVersion,
-          'id': 'request-1',
-          'workflowId': 'request-1',
-          'ok': true,
-          'result': {'status': 'relocated'},
-        }),
-      );
-
-      expect(decodeDataHomeResponse(response, 'request-1'), {
-        'status': 'relocated',
-      });
-      expect(
-        () => decodeDataHomeResponse(response, 'another-request'),
-        throwsA(isA<LicoClientRpcException>()),
-      );
-    },
-  );
-
-  test('native relocation error remains a typed bounded code', () {
-    final response = utf8.encode(
-      jsonEncode({
-        'protocol': conversationProtocolVersion,
-        'id': 'request-1',
-        'workflowId': 'request-1',
-        'ok': false,
-        'error': {'code': 'data_home_destination_exists'},
-      }),
-    );
-
-    expect(
-      () => decodeDataHomeResponse(response, 'request-1'),
-      throwsA(
-        isA<LicoClientRpcException>().having(
-          (error) => error.code,
-          'code',
-          'data_home_destination_exists',
-        ),
-      ),
-    );
+  test('status uses normal environment and normal serve process', () async {
+    final process = _DataHomeProcess();
+    final context = _ProcessContext(process);
+    await DataHomeExecutor(context).status();
+    expect(context.startedArguments, ['serve', '--stdio']);
+    expect(context.normalEnvironmentBuilds, 1);
+    expect(process.request['method'], 'data.home.status');
   });
 
   test(
+    'backup uses exclusive process without discarding its selected data home',
+    () async {
+      final process = _DataHomeProcess();
+      final context = _ProcessContext(process);
+      await DataHomeExecutor(context).executeExclusive('cli.execute', {
+        'args': ['backup', 'export', '--json'],
+      });
+      expect(context.startedArguments, [
+        'serve',
+        '--stdio',
+        '--exclusive-data-home',
+      ]);
+      expect(context.startedEnvironment?['LICOUP_HOME'], '/old/root');
+      expect(process.request['method'], 'cli.execute');
+    },
+  );
+  test(
     'oversized stdout is drained without cancelling a submitted move',
     () async {
-      final process = _DataHomeProcess(
-        oversizedStdout: conversationProtocolMaxResponseBytes + 1,
-      );
+      final process = _DataHomeProcess(oversizedStdout: maxRpcFrameBytes + 1);
       final executor = DataHomeExecutor(_ProcessContext(process));
 
       final error = await _captureError(
         executor.relocate('/synthetic/destination'),
       );
 
-      expect(process.stdoutBytesRead, conversationProtocolMaxResponseBytes + 1);
+      expect(process.stdoutBytesRead, maxRpcFrameBytes + 1);
       expect(process.killCount, 0);
       expect(error, isA<LicoClientRpcException>());
       expect((error as LicoClientRpcException).code, 'response_too_large');
@@ -133,7 +111,7 @@ void main() {
     'oversized progress stderr is drained without cancelling a submitted move',
     () async {
       final process = _DataHomeProcess(
-        oversizedStderr: conversationProtocolMaxStderrBytes + 1,
+        oversizedStderr: maxDataHomeStderrBytes + 1,
       );
       final executor = DataHomeExecutor(_ProcessContext(process));
 
@@ -141,7 +119,7 @@ void main() {
         executor.relocate('/synthetic/destination'),
       );
 
-      expect(process.stderrBytesRead, conversationProtocolMaxStderrBytes + 1);
+      expect(process.stderrBytesRead, maxDataHomeStderrBytes + 1);
       expect(process.killCount, 0);
       expect(error, isA<LicoClientRpcException>());
       expect((error as LicoClientRpcException).code, 'stderr_too_large');
@@ -258,10 +236,9 @@ final class _DataHomeProcess extends Fake implements Process {
       output.add(
         utf8.encode(
           '${jsonEncode({
-            'protocol': conversationProtocolVersion,
+            'jsonrpc': '2.0',
             'id': request['id'],
-            'workflowId': request['workflowId'],
-            'ok': true,
+
             'result': {'status': 'relocated'},
           })}\n',
         ),
@@ -269,6 +246,13 @@ final class _DataHomeProcess extends Fake implements Process {
     }
     if (oversizedStderr case final size?) {
       errors.add(List<int>.filled(size, 120, growable: false));
+    }
+    if (oversizedStderr == null) {
+      errors.add(
+        utf8.encode(
+          'LICOUP_DATA_HOME_PHASE=copying-data\nprivate diagnostics\n',
+        ),
+      );
     }
     unawaited(output.close());
     unawaited(errors.close());

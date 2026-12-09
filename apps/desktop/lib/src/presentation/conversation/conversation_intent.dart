@@ -197,6 +197,12 @@ final class SelectConversationReasoningEffort extends ConversationIntent {
   final String effort;
 }
 
+final class SelectConversationPermissionMode extends ConversationIntent {
+  const SelectConversationPermissionMode(this.mode, {super.trace});
+
+  final String mode;
+}
+
 final class SelectConversationLicoProfile extends ConversationIntent {
   const SelectConversationLicoProfile(this.profile, {super.trace});
 

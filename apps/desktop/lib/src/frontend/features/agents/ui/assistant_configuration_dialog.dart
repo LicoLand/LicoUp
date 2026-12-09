@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:licoup/src/contracts/target_candidate.dart';
-import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
+import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'package:licoup/src/frontend/binding/effect_listener.dart';
 import 'package:licoup/src/frontend/binding/projection_builder.dart';
 import 'package:licoup/src/frontend/features/agents/ui/acativa_multi_capsule_section.dart';
@@ -10,6 +10,7 @@ import 'package:licoup/src/frontend/l10n/lico_strings.dart';
 import 'package:licoup/src/frontend/shared/ui/apple_control_metrics.dart';
 import 'package:licoup/src/frontend/shared/ui/assistant_sparkles_icon.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_glass_dialog.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/agents/acativa_projection.dart';
 import 'package:licoup/src/presentation/agents/agents_binding.dart';
@@ -18,7 +19,6 @@ import 'package:licoup/src/presentation/agents/agents_intent.dart';
 import 'package:licoup/src/presentation/agents/agents_projection.dart';
 import 'package:licoup/src/presentation/conversation/conversation_binding.dart';
 import 'package:licoup/src/presentation/conversation/conversation_projection.dart';
-import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 
 Future<void> showAssistantConfigurationDialog(
   BuildContext context, {
@@ -27,6 +27,7 @@ Future<void> showAssistantConfigurationDialog(
 }) {
   return showDialog<void>(
     context: context,
+    barrierColor: Colors.black.withValues(alpha: 0.14),
     builder: (context) =>
         ProjectionBuilder<AgentsProjection, AgentsDialogSlice>(
           source: agents.projection,
@@ -256,43 +257,18 @@ final class _AssistantConfigurationDialogState
           Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
-              child: DropdownMenu<String>(
+              child: ApplePopupSelect<String>(
                 key: const Key('assistant-configuration-permission-mode'),
-                initialSelection: current,
-                requestFocusOnTap: false,
-                textStyle: TextStyle(color: colors.text, fontSize: 13),
-                inputDecorationTheme: InputDecorationTheme(
-                  isDense: true,
-                  filled: true,
-                  fillColor: (colors.isDark
-                      ? LicoPaneGlass.contentInnerCardFill
-                      : colors.surfaceLow),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(LicoRadius.chip),
-                    borderSide: BorderSide(color: colors.line),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(LicoRadius.chip),
-                    borderSide: BorderSide(color: colors.line),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(LicoRadius.chip),
-                    borderSide: BorderSide(color: colors.accent),
-                  ),
-                ),
-                dropdownMenuEntries: [
+                value: current,
+                dense: true,
+                options: [
                   for (final mode in modes)
-                    DropdownMenuEntry<String>(
+                    ApplePopupSelectOption<String>(
                       value: mode,
                       label: strings.permissionModeOptionLabel(mode, mode),
                     ),
                 ],
-                onSelected: (mode) {
-                  if (mode == null) return;
+                onChanged: (mode) {
                   setState(() {
                     _dirty = true;
                     _draft = _draft.copyWith(permissionMode: mode);
@@ -331,13 +307,8 @@ final class _AssistantConfigurationDialogState
     return EffectListener<AgentsEffect>(
       source: widget.agents.effects,
       onEffect: _handleEffect,
-      child: Dialog(
+      child: LicoGlassDialog(
         key: const Key('assistant-configuration-dialog'),
-        backgroundColor: colors.surface,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(LicoRadius.floating),
-        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760, maxHeight: 430),
           child: Column(
@@ -375,7 +346,11 @@ final class _AssistantConfigurationDialogState
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (loading) ...[
-                        const LinearProgressIndicator(minHeight: 2),
+                        LinearProgressIndicator(
+                          minHeight: 2,
+                          color: colors.selectionInk,
+                          backgroundColor: colors.line.withValues(alpha: 0.25),
+                        ),
                         const SizedBox(height: 12),
                       ],
                       AgentRuntimeAssignmentCascadeCards(

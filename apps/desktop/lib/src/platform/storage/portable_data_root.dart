@@ -40,12 +40,12 @@ class PortableDataRoot {
   static const productDirectoryName = 'LicoUp';
   static const portableDataDirectoryName = 'portable-data';
 
-  /// Desktop state lives in a home-directory dot folder alongside other agent
-  /// state namespaces like `.claude` and `.codex`.
+  /// Default home-directory state folder for desktop installations.
   static const homeStateDirectoryName = '.lico-up';
 
   PortableDataRoot({
     Directory? dataDirectoryOverride,
+    this.requireInstance,
     Map<String, String>? environmentOverride,
     bool? mobileRuntimeOverride,
     Future<Directory> Function()? applicationSupportDirectoryResolver,
@@ -59,6 +59,7 @@ class PortableDataRoot {
        _workspaceManifestStore =
            workspaceManifestStore ?? ClientWorkspaceManifestStore();
 
+  final Future<void> Function()? requireInstance;
   final Directory? _dataDirectoryOverride;
   final Map<String, String>? _environmentOverride;
   final bool? _mobileRuntimeOverride;
@@ -120,6 +121,7 @@ class PortableDataRoot {
   }
 
   Future<DataHomeSelection> _resolveDataHomeSelection() async {
+    await requireInstance?.call();
     if (_dataDirectoryOverride != null) {
       return DataHomeSelection(
         path: p.normalize(p.absolute(_dataDirectoryOverride.path)),

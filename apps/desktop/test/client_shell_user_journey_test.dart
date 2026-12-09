@@ -31,7 +31,11 @@ void main() {
       final controller = ClientController(
         agentService: _UiAgentService(),
         conversationNativePort: FakeConversationTransport(
-          command: (_, _) async => {'ok': true, 'turns': [], 'result': []},
+          command: (_, _) async => {
+            'ok': true,
+            'turns': <Map<String, Object?>>[],
+            'result': <Map<String, Object?>>[],
+          },
         ).native,
         presentationPreferencesRepository: _JourneyPreferencesRepository(),
       );
@@ -180,7 +184,11 @@ void main() {
     final controller = ClientController(
       agentService: _UiAgentService(),
       conversationNativePort: FakeConversationTransport(
-        command: (_, _) async => {'ok': true, 'turns': [], 'result': []},
+        command: (_, _) async => {
+          'ok': true,
+          'turns': <Map<String, Object?>>[],
+          'result': <Map<String, Object?>>[],
+        },
       ).native,
       presentationPreferencesRepository: _JourneyPreferencesRepository(),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_title_bar.dart';
+import 'package:licoup/src/frontend/shared/messaging/messaging_traffic_light_anchor.dart';
 
 /// Generic feature-pane layout: title bar on top, padded content container
 /// below. Agent Hub, Skill Hub, Plugin Management, Devices, Monitoring,
@@ -17,7 +18,7 @@ import 'package:licoup/src/frontend/shared/ui/lico_pane_title_bar.dart';
 final class LicoPaneScaffold extends StatelessWidget {
   const LicoPaneScaffold({
     super.key,
-    required this.title,
+    this.title = '',
     required this.refreshTooltip,
     required this.onRefresh,
     required this.body,
@@ -67,7 +68,18 @@ final class LicoPaneScaffold extends StatelessWidget {
               leading: leading,
               trailing: trailing,
               actionsOnSeparateLine: actionsOnSeparateLine,
-              padding: LicoContentSpacing.paneTitlePadding,
+              // Card layout with a right-pinned sidebar anchors the native
+              // lights inside this detail card; the title row yields the
+              // cluster zone so titles never slide underneath.
+              padding: LicoContentSpacing.paneTitlePadding.add(
+                EdgeInsets.only(
+                  left:
+                      MessagingTrafficLightLeadingClearance.maybeOf(
+                        context,
+                      )?.leadingExtent ??
+                      0,
+                ),
+              ),
             )
           else
             _LicoPaneHostedActions(

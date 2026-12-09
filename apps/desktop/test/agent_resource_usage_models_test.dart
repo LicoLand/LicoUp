@@ -30,7 +30,7 @@ void main() {
             'target': 'openclaw',
             'label': 'OpenClaw',
             'running': false,
-            'processes': [],
+            'processes': <Map<String, Object?>>[],
             'totalRssBytes': 0,
             'totalDiskReadBytes': null,
             'totalDiskWriteBytes': null,
@@ -66,11 +66,11 @@ void main() {
             'target': 'codex',
             'label': 'Codex',
             'running': true,
-            'processes': [],
+            'processes': <Map<String, Object?>>[],
             'totalRssBytes': 5,
           },
         ],
-        'summary': {},
+        'summary': <String, Object?>{},
       });
       expect(report.agents.single.running, isTrue);
       expect(report.agents.single.totalRssBytes, 5);

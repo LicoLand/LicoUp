@@ -131,6 +131,7 @@ void main() {
       () async {
         var resolvedDataDirectory = false;
         final context = NativeCliRuntimeContext(
+          environment: const {},
           dataDirectory: () async {
             resolvedDataDirectory = true;
             throw StateError('the saved data root is unavailable');
@@ -142,6 +143,25 @@ void main() {
         expect(resolvedDataDirectory, isFalse);
         expect(environment?['LICOUP_HOME'], isNull);
         expect(environment?['LICOUP_CLIENT_PID'], '$pid');
+      },
+    );
+
+    test(
+      'an environment-selected root cannot mutate the boot locator',
+      () async {
+        final context = NativeCliRuntimeContext(
+          environment: const {'LICOUP_HOME': '/synthetic/dev'},
+        );
+        await expectLater(
+          context.buildDataHomeMutationEnvironment(),
+          throwsA(
+            isA<LicoClientRpcException>().having(
+              (e) => e.code,
+              'code',
+              'data_home_environment_override',
+            ),
+          ),
+        );
       },
     );
 
