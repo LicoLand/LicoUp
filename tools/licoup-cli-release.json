@@ -1,8 +1,8 @@
 {
   "repo": "LicoLand/LicoUp-CLI",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "sha256": {
-    "aarch64-apple-darwin": "20f5fe3887315fca8932c5566334c7bd7e24bfab766af1ee8ac51c02a14ab516",
+    "aarch64-apple-darwin": "a555ce25452d9afb25a3081a1c83edb4891d11418bd4ba099422e14c03568839",
     "aarch64-unknown-linux-gnu": null,
     "x86_64-pc-windows-msvc": null,
     "x86_64-unknown-linux-gnu": null
