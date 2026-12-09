@@ -39,16 +39,17 @@ Mac App Store 兼容。
 1. 元数据、隐私清单、entitlements、证书、Profile 与工具链预检通过；
 2. 所有嵌套可执行代码和外层应用均具备 Developer ID、Hardened Runtime 与安全时间戳；
 3. 应用完成公证、票据装订并通过 Gatekeeper；
-4. 仅在应用验收后生成更新 ZIP；随后由配置的 update 命令生成绑定发布授权摘要的
-   未签名清单数据，并由受信发布签名器签名为第五个发行资产；
+4. 应用通过 Gatekeeper 后才可生成更新 ZIP。`tools/scripts/macos-release/write-update-manifest.mjs`
+   对照 `tools/client-update-public-keys.json` 核验离线根（offline-root）和在线通道
+   （online-channel）两个角色的 Ed25519 签名密钥，并签署更新清单。签名后的清单作为第五项发行资产发布；
 5. 最终 DMG 完成签名、公证、装订、校验与 Gatekeeper 验收；
 6. 隐私政策、Privacy Manifest、AGPL、项目 Notice 和第三方许可证均存在于应用资源中，
    且用户可在 DMG 根目录直接阅读相应材料；
 7. 只有前序检查逐项通过后，才能推进摘要绑定的 Apple 会话；完成公开下载、安装与
    稳定启动验证后，才写入公开收据。
 
-远程工作流不得发布 macOS 直发产物。本机 the release plane 引擎只能执行单次不可变发布
-授权中逐项列明的上传与公开变更。
+远程工作流不得构建、签名、公证或发布 macOS 直发制品。只有在所有门禁通过后，
+才能从本机干净的 `release` 检出发布。
 
 ## 本机密钥托管验证
 
@@ -61,7 +62,7 @@ helper，不回退到外部或旧同级二进制。布局及公开入口由桌�
 `package-client/macos/metadata.mjs` 与 `package-client/resource-assembly.mjs` 维护。
 
 获得明确授权后，通过
-`npm run client:build -- --platform macos --macos-custody-signing` 进行本机
+`npm run client:package -- --macos-custody-signing` 进行本机
 Data Protection 验证。私人环境输入为 `LICO_MACOS_SIGNING_IDENTITY`（证书 SHA-1）、
 `LICO_MACOS_APP_IDENTIFIER_PREFIX`、`LICO_MACOS_APP_PROVISIONING_PROFILE` 和
 `LICO_MACOS_CUSTODY_PROVISIONING_PROFILE`。两个 profile 必须分别授权各自的应用
@@ -79,47 +80,6 @@ helper 路径。
 Apple 说明了[命令行程序的 app-like provisioning 要求](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles)，
 并建议用[公开符号链接指向 bundle 内 CLI](https://developer.apple.com/forums/thread/836816)
 来共享 Data Protection 钥匙串访问。
-
-## 本机授权
-
-先在独立的 `release-plane` 检出目录中执行 `npm install --global .` 安装私有 CLI，
-再在发布工作站上配置一次发布授权：
-
-```sh
-npm run client:release:authority:configure
-```
-
-配置过程选择 Developer ID Provisioning Profile，并填写现有签名身份与 `notarytool`
-钥匙串 Profile 的名称。CLI 把 Profile 副本保存在权限受限的权威目录；签名密钥、
-公证凭据与 GitHub 身份验证仍留在各自安全存储中。公开输出不保留证书、账户、供应商、
-凭据、原始输出或本机路径。
-
-更新清单签名增加一条授权前置条件：配置前先把两把 Ed25519 PEM 私钥导出到环境
-变量，CLI 会把它们登记进 Keychain，随后可取消导出：
-
-```sh
-export LICO_UPDATE_OFFLINE_ROOT_KEY=<offline-root-ed25519-pem>
-export LICO_UPDATE_ONLINE_SIGNING_KEY=<online-signing-ed25519-pem>
-npm run client:release:authority:configure
-unset LICO_UPDATE_OFFLINE_ROOT_KEY LICO_UPDATE_ONLINE_SIGNING_KEY
-```
-
-缺少任意一把密钥的发布运行会在预检阶段被拦截。
-
-Agent 使用一条命令发起一次精确发布：
-
-```sh
-npm run client:release:macos:publish
-```
-
-该命令从冻结 `release` 修订的版本文档推导版本号与构建号，一次授权后跟随发布
-直到终态收据。`npm run client:release:macos` 仍是交互变体。
-
-唯一一次授权提示之前只运行只读预检。接受后，CLI 拉起 detached runner 独占精确接受的
-release 来源、发布门禁、Developer ID 打包、App 与 DMG 公证/装订/Gatekeeper 检查、精确资产对账、公开发布、匿名公开下载、
-安装与稳定启动；不会再次提问。最终收据绑定不可变 release 来源、五个公开制品
-摘要、Apple 结果与公开安装证明。签名更新清单随其余资产一并上传，并通过同样的
-匿名公开下载核验。
 
 ## Apple 一手资料
 

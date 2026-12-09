@@ -70,11 +70,7 @@ licoup mcp reload --binary <built-lico-subagent-mcp>
 ```
 
 发布时由 LicoUp-CLI 仓库的打包通道在交付的 `.licopkg` 负载中填充包声明的原生入口。
-本仓库通过 `tools/client-release-package-set.json` 选择已交付负载，并用以下命令构建索引：
-
-```sh
-npm run client:release:package-index:build
-```
+本仓库通过 `tools/client-release-package-set.json` 选择已交付负载。
 
 模块也可直接执行 `service start|stop|status|reload`，通过 `LICOUP_CLI_BINARY`
 明确指定原生 CLI，通过 `LICOUP_HOME` 限定状态目录。已发布安装仍可使用优先级更低的

@@ -11,6 +11,7 @@ import 'package:licoup/src/platform/storage/portable_data_root.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'package:licoup/src/platform/native_client/agent_service_stdio_rpc.dart';
 import 'package:licoup/src/platform/native_client/native_cli_ports.dart';
+import 'package:licoup/src/platform/native_client/native_cli_runtime_context.dart';
 import 'package:licoup/src/platform/native_client/native_project_management_gateway.dart';
 import 'package:path/path.dart' as p;
 
@@ -338,9 +339,36 @@ void main() {
 File _binary() {
   final exe = Platform.isWindows ? 'licoup.exe' : 'licoup';
   final override = Platform.environment['LICOUP_CLI_BIN'];
+  final stagedTarget = resolveNativeCliTarget(
+    operatingSystem: Platform.operatingSystem,
+    version: Platform.version,
+    environment: Platform.environment,
+    uname: () {
+      try {
+        final result = Process.runSync('/usr/bin/uname', ['-m']);
+        return result.exitCode == 0 ? result.stdout.toString() : '';
+      } on ProcessException {
+        return '';
+      }
+    },
+  );
   final candidates = override != null && override.isNotEmpty
       ? [File(override)]
       : [
+          // The pinned release staged by `npm run client:stage:cli` is the
+          // same artifact the packaged client ships, so a standalone
+          // checkout needs no sibling LicoUp-CLI build.
+          if (stagedTarget != null)
+            File(
+              p.join(
+                '..',
+                '..',
+                'build',
+                'native-artifacts',
+                stagedTarget,
+                exe,
+              ),
+            ),
           for (final profile in ['release', 'debug'])
             File(
               p.join(

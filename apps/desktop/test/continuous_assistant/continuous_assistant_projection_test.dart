@@ -612,7 +612,7 @@ void main() {
     (tester) async {
       final relation = ContinuityTaskConversationRelation.parse(
         readContinuityFixture(
-          'legal/task-conversation-relation.json',
+          'legal/conversation-relation.json',
         )['payload'],
       );
       final progress = ContinuityGoalProgress.parse(

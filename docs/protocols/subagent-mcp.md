@@ -95,11 +95,7 @@ licoup mcp reload --binary <built-lico-subagent-mcp>
 A release fills the package's declared native entry in the delivered
 `.licopkg` payload, which the LicoUp-CLI repository's packaging lane produces.
 This repository selects the delivered payload through
-`tools/client-release-package-set.json` and indexes it with:
-
-```sh
-npm run client:release:package-index:build
-```
+`tools/client-release-package-set.json`.
 
 The module also accepts `service start|stop|status|reload` directly. Its native
 CLI executable is explicitly supplied in `LICOUP_CLI_BINARY`; state is scoped by

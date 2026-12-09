@@ -413,6 +413,59 @@ void main() {
     expect(controller.applyLockReasonCode, isEmpty);
   });
 
+  test('a verify answer without admission refreshes it from status', () async {
+    final gateway = _FakeClientUpdateGateway()..omitVerifyAdmission = true;
+    final controller = ClientUpdateController(
+      gateway: gateway,
+      agentService: _NoopAgentCommandRunner(),
+      onStatus: (_) {},
+    );
+    addTearDown(controller.dispose);
+
+    await controller.checkGithub();
+    await controller.downloadGithub();
+
+    expect(gateway.calls, ['status', 'check', 'download', 'verify', 'status']);
+    expect(controller.status.phase, ClientUpdatePhase.verified);
+    expect(controller.admission.observed, isTrue);
+    expect(controller.canApplyUpdate, isTrue);
+    expect(controller.applyLockReasonCode, isEmpty);
+  });
+
+  test(
+    'a verify answer without admission fails closed when status has none',
+    () async {
+      final gateway = _FakeClientUpdateGateway()
+        ..omitVerifyAdmission = true
+        ..admission = const ClientUpdateAdmission.unavailable();
+      final controller = ClientUpdateController(
+        gateway: gateway,
+        agentService: _NoopAgentCommandRunner(),
+        onStatus: (_) {},
+      );
+      addTearDown(controller.dispose);
+
+      await controller.checkGithub();
+      await controller.downloadGithub();
+
+      expect(gateway.calls, [
+        'status',
+        'check',
+        'download',
+        'verify',
+        'status',
+      ]);
+      expect(controller.status.phase, ClientUpdatePhase.blocked);
+      expect(controller.admission.observed, isFalse);
+      expect(
+        controller.applyLockReasonCode,
+        'client_update_admission_unavailable',
+      );
+      expect(controller.canApplyUpdate, isFalse);
+      expect(gateway.calls, isNot(contains('apply')));
+    },
+  );
+
   test(
     'a closed host admission states that another switch holds the host',
     () async {
@@ -440,6 +493,7 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
   final List<String> calls = [];
   bool failCheck = false;
   bool mismatchDownloadReceipt = false;
+  bool omitVerifyAdmission = false;
   ClientUpdatePhase checkPhase = ClientUpdatePhase.updateAvailable;
   String lastApplyDataRoot = '';
   String lastCheckTargetReleaseTrack = '';
@@ -565,7 +619,13 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
     String stateRoot = '',
   }) async {
     _record('verify');
-    return _status(ClientUpdatePhase.verified);
+    final status = _status(ClientUpdatePhase.verified);
+    // An older CLI or custom gateway may omit admission on verify; the
+    // controller must then refresh it from status instead of trusting a
+    // fail-open default.
+    return omitVerifyAdmission
+        ? status.copyWith(admission: const ClientUpdateAdmission.unavailable())
+        : status;
   }
 }
 

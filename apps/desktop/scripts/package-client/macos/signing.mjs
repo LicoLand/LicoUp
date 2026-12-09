@@ -105,8 +105,8 @@ export function signMacosRunnable(runnable, options, dependencies = {}) {
 export function signMacosArtifact(artifactPath, entitlementsPath = "", signing = null,
   { runProcess = runPackageProcess } = {}) {
   const args = ["--force", "--sign", signing?.identity || "-"];
-  // This mode performs local validation only; release timestamp/notarization
-  // remains owned by the separate release authority.
+  // This mode performs local validation only; secure timestamping and notarization
+  // apply only to full Developer ID release builds.
   if (signing) args.push("--options", "runtime", "--timestamp=none");
   if (entitlementsPath) args.push("--entitlements", entitlementsPath);
   args.push(artifactPath);

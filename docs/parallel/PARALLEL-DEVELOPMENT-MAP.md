@@ -33,7 +33,7 @@ verifies it:
   frontend layers).
 - **Node tooling and shared suites** — `tools/` (build and verification
   scripts) and `tests/` (client contract suites). `docs/`, `schemas/`,
-  `brand/`, and `packages/` are low-churn, cross-cutting directories.
+  and `packages/` are low-churn, cross-cutting directories.
 
 The Rust workspace — `crates/licoup/` and the component crates it
 integrates — lives in the sibling

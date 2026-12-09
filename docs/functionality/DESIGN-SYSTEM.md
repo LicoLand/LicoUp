@@ -814,4 +814,4 @@ continuous strokes, keyboard actions, activity ticker lifetime, asynchronous
 partial publication, usage caching, message paging and native lineage cards.
 Synthetic layout and feature renders provide visual evidence without real
 user content. The complete regression and installed-client verification follow
-[Contributing](../../CONTRIBUTING.md#local-client-verification).
+[Contributing](../../CONTRIBUTING.md).

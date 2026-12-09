@@ -2,118 +2,79 @@
 
 [Documentation](../README.md)
 
-This document describes the public receipt format and its verification boundary.
-The schema and release tooling are authoritative; this document does not define
-an independent receipt contract.
+This receipt records what consumers can verify about macOS direct-distribution
+artifacts. The release configuration and the repository's verification scripts
+in `tools/scripts/macos-release/` define the contract.
 
-The canonical selected-target receipt is produced by:
+## Declared contract
+
+`tools/release-plane/macos-direct-arm64.json` (schema `apple-release.config.v1`)
+specifies:
+
+- the accepted source (`origin/release`), version document
+  (`tools/client-version.json`), and the candidate branch with its required
+  `verify` check;
+- the source and promotion policy gates;
+- the build command, the resulting `LicoUp.app`, and the distribution
+  materials (license, notice, privacy policy) that ship inside the DMG;
+- the Apple target (`macos-direct-arm64`), bundle identifier, production
+  entitlements, privacy manifest, and DMG name;
+- the GitHub repository, tag, and release name templates;
+- the update manifest command and the exact public artifact set.
+
+## Gates and policy suite
+
+Two side-effect-free gates run before any packaging:
 
 ```bash
-LICO_CLIENT_RELEASE_TARGETS=macos-direct-arm64 \
-  npm run client:verify:artifact-verification-receipts
+node tools/scripts/macos-release/gate-source.mjs
+node tools/scripts/macos-release/gate-release-policy.mjs
 ```
 
-The target list is explicit and non-empty. Only selected targets are reduced;
-an unselected or deferred target is not an implicit blocker. In one release
-closure, the reducer creates a random closure challenge and a distinct random
-invocation nonce for every selected target, deletes any previous target report,
-and directly invokes the approved platform producer. Therefore selecting macOS
-can launch the installed app.
-Only an exit-zero producer result generated after that invocation and bound to
-both digests can be accepted; a producer failure can never reuse an older green
-JSON file. Report modification time is not an authority.
+`gate-source.mjs` runs the source guard, derives the product identity,
+requires a digest-pinned LicoUp-CLI release
+(`tools/licoup-cli-release.json`), and validates the update public keys
+(`tools/client-update-public-keys.json`).
 
-The reducer parses and hashes each evidence report from the same stable,
-no-follow file descriptor. Artifact, evidence, and producer paths must be
-canonical non-symlink paths inside their approved roots. File and directory
-mutation during hashing, escaping bundle symlinks, output traversal, and
-symlinked output paths fail closed. The receipt binds current source digest,
-product version and build number, exact target, exact artifact digest, producer
-source digest, report digest, closure challenge, and per-invocation nonce.
-For macOS it also binds the exact distribution-manifest digest; the
-receipt and final acceptance reducer must name the same artifact kind, archive,
-and manifest.
-Each ready target also binds the exact packaged runtime executable digest. The
-macOS receipt carries the user-presence child-proof reference and digest; the
-final reducer re-hashes that child and includes it in selected-closure
-redaction.
-The source-root set is code-owned and cannot be narrowed by editing the JSON
-config; it includes both package manifests and locks, Cargo manifests and lock,
-native/client/protocol sources, and release tooling. Tracked or untracked
-source symlinks, Git pathspec syntax, traversal, oversized untracked inputs,
-and source mutation while hashing are rejected.
+`gate-release-policy.mjs` asserts, for both the stable and nightly profiles,
+that production entitlements carry the exact application identifier and
+keychain access group, that library validation is never disabled, that debug
+entitlements stay out of every build, that local entitlements carry no
+application identifier, and that the privacy manifest declares no tracking,
+no tracking domains, and no collected data types.
+
+The policy and negative test suite runs with:
+
+```bash
+node --test tools/scripts/macos-release/release.test.mjs
+```
+
+It exercises bundle metadata stamping, the portable manifest, custody helper
+verification, and update manifest signing for both release tracks against
+synthetic fixtures. The suite writes only to temporary directories and never
+touches the Keychain, notarization credentials, or GitHub.
+
+## Verification boundary
 
 The accepted local-install boundary is:
 
 | Target | Required local evidence | Publication boundary |
 | --- | --- | --- |
-| `macos-direct-arm64` | A locally produced DMG and update ZIP bind source, version, build, and exact `.app` digest; every nested executable and the outer app pass Developer ID, Hardened Runtime, secure-timestamp, notarization-ticket, and Gatekeeper checks; the updater requires the exact installed designated requirement and team before replacement | Local-only Developer ID channel. Remote/GitHub publication and Mac App Store submission remain blocked and are not authorized by the receipt |
+| `macos-direct-arm64` | A locally produced DMG and update ZIP bind source, version, build, and exact `.app` digest; every nested executable and the outer app pass Developer ID, Hardened Runtime, secure-timestamp, notarization-ticket, and Gatekeeper checks; the updater requires the exact installed designated requirement and team before replacement | Local-only Developer ID channel; no remote workflow builds, signs, notarizes, or publishes artifacts. Mac App Store submission is not authorized by this receipt |
 
 Android and iOS artifact receipts are owned by the sibling LicoUp-Android and
-LicoUp-iOS repositories; this receipt surface no longer selects mobile targets.
+LicoUp-iOS repositories; this receipt surface does not select mobile targets.
 
-Validation signatures authenticate an artifact only within their declared
-verification policy. When the macOS Developer ID platform channel is explicitly requested, a separate
-non-public channel-status receipt reports only bounded pass/fail proof classes
-for publication and continuity; it omits the publisher identity and protected
-channel metadata. An absent or failing channel receipt does not block
-development, ordinary builds, client functionality, or GitHub Release
-readiness, and cannot substitute for required exact-artifact checks.
+## Receipt hygiene
 
-Public GitHub Release receipts expose only artifact identity, target/version,
-digest, verification outcome, signature or attestation, and the public
-verification material strictly required to authenticate the official package.
-They never expose publisher accounts, team/store identifiers, certificate
-subjects or stable fingerprints, credentials, private keys, custody details,
-or private-channel infrastructure.
+The release receipt binds the immutable release source, the five
+public artifact digests, Apple notarization and Gatekeeper results, and the
+anonymous public download, install, and stable launch proof. Public output
+excludes absolute paths, runtime or device identity, device model, signing
+identity, key material, certificates, and raw command output.
 
-the release plane owns the post-release macOS publication receipt. One immutable
-authorization binds the exact accepted `origin/release` source, version, build,
-tag, Release name, and public installer name. Repository source and the
-protected promotion train are read-only to this delegated operation.
-
-The long-running local service checkpoints every stage and reconciles the same
-source revision, digest-named notarization submission, tag, owned draft
-Release, and asset after restart. A provider failure reaches a typed terminal
-result without another authorization; an uncertain mutation is observed before
-any retry. Conflict, ambiguity, a changed required-check set, or a changed
-public asset blocks the job. A public Release is never modified in place.
-
-The canonical output schema excludes absolute paths, runtime or device
-identity, device model, signing identity, key material, certificates, and raw
-command output.
-
-The final acceptance reducer runs the artifact producers before its explicit
-generic-evidence DAG. Every generic producer receives the same closure
-challenge and a distinct nonce. Before publication, the reducer re-hashes all
-reports and producers, rechecks the support matrix and target catalog, and
-performs a second direct artifact plus manifest/signature/entitlements state
-capture. Any replacement between checks blocks the report. The fixed canonical
-output is removed before config parsing, so a config or producer failure cannot
-leave an older green report in place.
-
-The supported path is macOS arm64 Developer ID distribution. It verifies nested
-code and the outer app, Hardened Runtime, timestamp and entitlements, then
-requires notarization, stapling and Gatekeeper acceptance for both app and DMG.
-Apple and GitHub authority remains in local secure stores and is never
-materialized in GitHub Actions.
-
-Run the side-effect-free negative suite with:
-
-```bash
-npm run client:verify:artifact-verification-receipts:self-test
-npm run client:verify:release-artifact-io:self-test
-npm run client:verify:source-state-digest:self-test
-npm run client:verify:linux-tar-resource-bounds:self-test
-npm run client:verify:release-report-schema:self-test
-npm run client:verify:macos-nested-code-bounds:self-test
-npm run client:verify:package-client:self-test
-npm run client:native:smoke:policy:self-test
-npm run client:verify:closure-producer-writer:self-test
-npm run client:verify:client-release-acceptance:self-test
-```
-
-`client:gate:release-policy` runs these side-effect-free tests on the
-`stable` → `release` promotion edge. It is independent from the Node-only source
-policy and all platform build lanes. The real product-line evidence reducer remains explicitly
-callable through `client:verify:product-line-security`; it does not publish.
+The signed update manifest is produced by the configured update command
+(`tools/scripts/macos-release/write-update-manifest.mjs`) with the offline-root
+and online-channel Ed25519 roles verified against `tools/client-update-public-keys.json`.
+Like the other four assets, the manifest is downloaded anonymously and its
+digest is checked against the receipt.

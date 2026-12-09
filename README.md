@@ -90,7 +90,7 @@ Building a distributed collaboration network for the agentic era — where human
 | **Agent Hub** | Discover the coding agents already installed on your Mac — Claude Code, Codex, Copilot, Cursor, Kimi Code, OpenCode, and more — and browse their conversations in one place. |
 | **Unified Conversations** | One canonical backend for one-to-one and group sessions: agents join as visible participants, pick up shared context, and their history stays yours. |
 | **Model Gateway** | Route model traffic through the local gateway, with provider keys held in the Keychain under a single biometric custody. |
-| **Token Usage Analytics** | Per-agent and per-model usage and quota insight, so every token is accounted for. |
+| **Token Usage Analytics** | Per-agent and per-model usage and quota insight from locally recorded token and request counts; records without token fields stay request counts, never estimates. |
 | **Custom Workflows** | Acativa is a strategy generator for your way of working: one-shot pipelines, branching flows, or self-looping agent cycles that keep iterating toward the goal. Bind each role's agent, model, and reasoning effort, authorize the exact revision, and let the conversation run it. |
 | **Skills and MCP** | Discover local skills, resources, and MCP servers and put them to work for your agents. |
 | **Privacy and Security** | Sensitive runtime data stays on the device; default scenarios do not upload plaintext. Peer transfers are end-to-end encrypted before they leave the sender, and no protected content leaves the client without explicit approval, unless you choose Telegram or another external messenger as a trusted channel — details in [Privacy concerns](#privacy-concerns). |

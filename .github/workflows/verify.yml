@@ -32,11 +32,14 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Stage pinned LicoUp CLI for contract tests
+        run: npm run client:stage:cli
+
       - name: Verify release inputs and bundle identity
         run: |
           node tools/scripts/macos-release/gate-source.mjs
           node tools/scripts/macos-release/gate-release-policy.mjs
-          node --test tools/scripts/macos-release/release.test.mjs
+          LICOUP_CLI_BIN="$GITHUB_WORKSPACE/build/native-artifacts/macos-arm64/licoup" node --test tools/scripts/macos-release/release.test.mjs
 
       - name: Format, Analyze & Test Desktop
         run: |
@@ -44,4 +47,4 @@ jobs:
           flutter pub get
           dart format --output=none --set-exit-if-changed lib test
           flutter analyze
-          flutter test
+          LICOUP_CLI_BIN="$GITHUB_WORKSPACE/build/native-artifacts/macos-arm64/licoup" flutter test

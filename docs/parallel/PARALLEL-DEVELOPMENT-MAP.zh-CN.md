@@ -20,7 +20,7 @@
 本仓库承载 LicoUp 桌面客户端及其验证工具链：
 
 - **Flutter 客户端** — `apps/desktop/`（contracts、平台服务、后端服务、应用用例、composition、presentation/projections 与 frontend 各层）。
-- **Node 工具链与共享套件** — `tools/`（构建与验证脚本）与 `tests/`（客户端 contract 套件）。`docs/`、`schemas/`、`brand/`、`packages/` 是低变更率的横切目录。
+- **Node 工具链与共享套件** — `tools/`（构建与验证脚本）与 `tests/`（客户端 contract 套件）。`docs/`、`schemas/`、`packages/` 是低变更率的横切目录。
 
 Rust workspace——`crates/licoup/` 及其集成的组件 crate——位于兄弟组件仓库 [LicoUp-CLI](https://github.com/LicoLand/LicoUp-CLI)，Rust 构建归其所有。本仓库消费 `tools/licoup-cli-release.json` 记录的固定版本 sidecar 发布产物，不携带任何 Rust 源码；因此本仓库的任何改动与 LicoUp-CLI 的任何改动在构造上必然文件不相交。
 

@@ -49,10 +49,12 @@ Reliable Exchange、协商与 Transport Profile 语义。LicoUp 执行一条固�
 Line，同时保留私钥、本地 Provider 配置、明文、会话历史、备份、用户信任、审批和
 本地效果。通讯站不获得其中任何权威。
 
-[当前正在退役的端点保护预览](docs/STATUS.zh-CN.md)不是 Lico Arc Profile 或
-稳定兼容面。它不承诺未来互操作；完整固定 Lico Arc Protocol Line 替换它时会
-直接退役。已经实现的 `licoarc.relay.v1` 候选外层 adapter 是另一项当前事实；
-它的存在不会证明该预览符合 Lico Arc。
+原客户端专用端点保护预览[已退役并移除](docs/STATUS.zh-CN.md)，从未成为
+Lico Arc Profile 或稳定兼容面。当前活跃的 `devices` 模块运行在客户端自有的
+`licoarc-client` 协议线路上，经候选 `licoarc.mailbox.v1` 子协议以
+`BadTower.js` 为候选通讯站。早期五字段 `licoarc.relay.v1` 候选外层 adapter
+在当前活跃的 `devices` 运行时中已被替代；其存在既不证明符合 Lico Arc，也不
+构成稳定兼容面。
 
 ## 中转端威胁边界
 
@@ -61,10 +63,11 @@ LicoUp 不依赖中转端是否保存数据的承诺。发送端在网络传输�
 身份、数据完整性和重放状态，再使用内容。客户端不会向中转端发送用户内容明文或私钥。
 
 所有运输服务默认都是恶意环境。LicoUp 与对端端点配对，不与运输服务配对。
-运输配置和投递请求不会建立对通讯站的信任。BadTower 是独立 Lico Arc 通讯站，
-LicoUp 的客户端直接适配器使用固定的 `licoarc.relay.v1` 候选协议，并已通过实际
-BadTower 候选进程完成一次有界的双全新端点交换。这份本地候选证据不建立通讯站信任，
-也不代表已发布、稳定支持或已托管运营。
+运输配置和投递请求不会建立对通讯站的信任。BadTower 是独立 Lico Arc 通讯站。
+当前活跃的 `devices` 模块通过 `licoarc-client`（`MailboxClient`）经候选
+`licoarc.mailbox.v1` 子协议连接显式配置的 `BadTower.js` 候选通讯站；早期一次
+有界的双全新端点交换覆盖的是已被替代的 `licoarc.relay.v1` adapter。这份本地
+候选证据不建立通讯站信任，也不代表已发布、稳定支持或已托管运营。
 
 LicoUp 不接受中转端下发的加密算法、密钥、信任根或安全策略。中转端提供的投递回执、
 租约、时钟、过期报告和队列状态都是攻击者可控的运输提示，不能证明真实性、完整性、

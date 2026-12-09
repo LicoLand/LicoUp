@@ -19,9 +19,8 @@ Common launch and build commands are:
 
 ```bash
 npm run client:run:macos
-npm run client:build -- --platform macos
-npm run client:build -- --platform linux
-npm run client:build -- --platform windows
+npm run client:package -- --platform macos    # on an Apple silicon Mac
+npm run client:package -- --platform windows  # on a Windows host (windows-x64)
 ```
 
 The Android and iOS implementations live in the sibling LicoUp-Android and

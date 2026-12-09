@@ -6,8 +6,12 @@ import {
   rmSync,
 } from "node:fs";
 import path from "node:path";
+import process from "node:process";
 
-import { clientPubCacheRoot } from "../../../../tools/scripts/client-toolchain-env.mjs";
+import {
+  clientPubCacheRoot,
+  defaultSystemPubCacheRoot,
+} from "../../../../tools/scripts/client-toolchain-env.mjs";
 import {
   packageClientRuntime,
   packageFailure,
@@ -18,17 +22,35 @@ import {
   stagedPubCacheRoot,
 } from "./source-staging.mjs";
 
+function candidateSourcePubCaches(env = process.env) {
+  const primary = clientPubCacheRoot(env);
+  if (env.LICO_CLIENT_PUB_CACHE || env.PUB_CACHE) {
+    return [primary];
+  }
+  const system = defaultSystemPubCacheRoot(env);
+  return path.resolve(primary) === path.resolve(system)
+    ? [primary]
+    : [primary, system];
+}
+
 export function prepareStagedPubCache() {
   const stagedPubCache = stagedPubCacheRoot();
-  const sourcePubCache = clientPubCacheRoot();
+  const candidates = candidateSourcePubCaches();
   assertOutsideWorkspace(stagedPubCache, "clean_pub_cache_inside_workspace");
-  if (path.resolve(sourcePubCache) === path.resolve(stagedPubCache)) {
+  if (
+    candidates.length === 1 &&
+    path.resolve(candidates[0]) === path.resolve(stagedPubCache)
+  ) {
     mkdirSync(stagedPubCache, { recursive: true });
     return stagedPubCache;
   }
+  const existingSources = candidates.filter(
+    (dir) =>
+      path.resolve(dir) !== path.resolve(stagedPubCache) && existsSync(dir),
+  );
   rmSync(stagedPubCache, { recursive: true, force: true });
   mkdirSync(stagedPubCache, { recursive: true });
-  if (!existsSync(sourcePubCache)) {
+  if (existingSources.length === 0) {
     packageFailure("local_pub_cache_missing");
   }
   const lockFile = path.join(
@@ -36,7 +58,7 @@ export function prepareStagedPubCache() {
     "pubspec.lock",
   );
   for (const packageRef of lockedHostedPackages(lockFile)) {
-    copyLockedHostedPackage(sourcePubCache, stagedPubCache, packageRef);
+    copyLockedHostedPackage(existingSources, stagedPubCache, packageRef);
   }
   return stagedPubCache;
 }
@@ -81,17 +103,20 @@ export function lockedHostedPackages(lockFilePath) {
   return packages;
 }
 
-function copyLockedHostedPackage(sourceCache, stagedCache, packageRef) {
+function copyLockedHostedPackage(sourceCaches, stagedCache, packageRef) {
   const packageDirName = `${packageRef.name}-${packageRef.version}`;
+  const sourceCache = sourceCaches.find((root) =>
+    existsSync(path.join(root, "hosted", packageRef.host, packageDirName)),
+  );
+  if (!sourceCache) {
+    packageFailure("locked_pub_package_missing");
+  }
   const sourcePackageDir = path.join(
     sourceCache,
     "hosted",
     packageRef.host,
     packageDirName,
   );
-  if (!existsSync(sourcePackageDir)) {
-    packageFailure("locked_pub_package_missing");
-  }
   const stagedPackageDir = path.join(
     stagedCache,
     "hosted",

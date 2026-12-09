@@ -431,8 +431,18 @@ final class ClientUpdateController extends ApplicationStateOwner {
     _artifactVerified = true;
     // Re-project the visible phase from whatever admission answer rode along,
     // so a verified artifact whose host still refuses maintenance renders
-    // blocked rather than an unlocked restart.
-    _adoptAdmission(_status.admission);
+    // blocked rather than an unlocked restart. An older CLI or a custom
+    // gateway may omit admission on verify: refresh it from status then, and
+    // fail closed when the host never answers.
+    if (_status.admission.observed) {
+      _adoptAdmission(_status.admission);
+    } else {
+      try {
+        await _refreshAdmissionLocked();
+      } catch (_) {
+        _adoptAdmission(const ClientUpdateAdmission.unavailable());
+      }
+    }
   }
 
   Future<void> planApply() async {

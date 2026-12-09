@@ -16,7 +16,7 @@ manifests.
   Usage segmented control no longer overflows, and passive model catalogs stay
   available as fallbacks.
 - In-app update manifests are bound to the exact authorized release.
-- The embedded LicoUp-CLI sidecar is pinned to `0.3.2`.
+- The embedded LicoUp-CLI sidecar is pinned to `0.3.3`.
 - The README and brand banner were refreshed for the current Lico identity.
 
 ## 0.3.0 — 2026-09-14

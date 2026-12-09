@@ -64,12 +64,14 @@ LicoUp executes one pinned Protocol Line while retaining private keys, local
 Provider configuration, plaintext, conversation history, backups, user trust,
 approvals, and local effects. A Station receives none of those authorities.
 
-The [current retiring endpoint-protection Preview](docs/STATUS.md) is not a
-Lico Arc Profile or a stable compatibility surface. It has no future
-interoperability promise and is to be retired directly when a complete pinned
-Lico Arc Protocol Line replaces it. The implemented `licoarc.relay.v1`
-candidate outer adapter remains a separate current fact; its existence does
-not certify that preview as Lico Arc conformance.
+The former client-specific endpoint-protection preview is
+[retired and removed](docs/STATUS.md); it never became a Lico Arc Profile or
+a stable compatibility surface. The active `devices` module executes on the
+client-owned `licoarc-client` protocol line over the candidate
+`licoarc.mailbox.v1` subprotocol with `BadTower.js` as the candidate station.
+The earlier `licoarc.relay.v1` five-field candidate adapter is superseded in
+the active `devices` runtime; its existence certifies neither Lico Arc
+conformance nor a stable compatibility surface.
 
 ## Relay threat model
 
@@ -82,11 +84,12 @@ The client does not send the relay plaintext user content or private keys.
 Every transport service is hostile by default. LicoUp pairs with the peer
 endpoint, not the transport service. Transport configuration and delivery
 requests do not establish station trust. BadTower is an independent Lico Arc
-station. LicoUp's direct client-owned adapter uses the pinned
-`licoarc.relay.v1` candidate and has completed a bounded two-fresh-endpoint
-exchange through an actual BadTower candidate. This local candidate evidence
-does not establish station trust, publication, stable support, or hosted
-operation.
+station. The active `devices` module connects through `licoarc-client`
+(`MailboxClient`) over the candidate `licoarc.mailbox.v1` subprotocol to an
+explicitly configured `BadTower.js` candidate station; an earlier bounded
+two-fresh-endpoint exchange against a BadTower candidate covered the
+superseded `licoarc.relay.v1` adapter. This local candidate evidence does not
+establish station trust, publication, stable support, or hosted operation.
 
 LicoUp never accepts an encryption algorithm, key, trust root, or security
 policy from a relay. Relay acknowledgements, leases, clocks, expiry reports,

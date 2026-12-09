@@ -47,9 +47,11 @@ following in a single local release run:
 2. Every nested executable and the outer app are signed with Developer ID,
    Hardened Runtime, and a secure timestamp.
 3. The app is notarized, stapled, and accepted by Gatekeeper.
-4. The update ZIP is created only after the accepted app state; the configured
-   update command emits unsigned manifest data bound to the release authorization
-   digest, and the trusted release signer signs it as the fifth release asset.
+4. Create the update ZIP only after the app passes Gatekeeper.
+   `tools/scripts/macos-release/write-update-manifest.mjs` verifies the
+   offline-root and online-channel Ed25519 signing keys against
+   `tools/client-update-public-keys.json` and signs the update manifest.
+   Publish the signed manifest as the fifth release asset.
 5. The final DMG is signed, notarized, stapled, verified, and accepted by
    Gatekeeper.
 6. Privacy, license, open-source notice, and third-party notices exist in the
@@ -58,9 +60,8 @@ following in a single local release run:
    the public receipt is written only after public download, install, and
    stable-launch verification.
 
-No remote workflow may publish a macOS direct artifact. The local the release plane
-engine may upload and publish only the exact mutations in its one immutable
-per-release authorization.
+No remote workflow may build, sign, notarize, or publish a macOS direct
+artifact. Publish only from a clean local `release` checkout after all gates pass.
 
 ## Local custody validation
 
@@ -75,7 +76,7 @@ public alias are owned by `package-client/macos/metadata.mjs` and
 `package-client/resource-assembly.mjs` under the desktop scripts directory.
 
 Explicitly authorized local Data Protection validation uses
-`npm run client:build -- --platform macos --macos-custody-signing`. Private
+`npm run client:package -- --macos-custody-signing`. Private
 inputs are `LICO_MACOS_SIGNING_IDENTITY` (certificate SHA-1),
 `LICO_MACOS_APP_IDENTIFIER_PREFIX`, `LICO_MACOS_APP_PROVISIONING_PROFILE`, and
 `LICO_MACOS_CUSTODY_PROVISIONING_PROFILE`. The profiles must authorize their
@@ -97,56 +98,6 @@ authorization. Existing classic ACLs are never broadened.
 Apple documents [app-like provisioning for command-line executables](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles)
 and recommends a [public symlink to the bundled CLI](https://developer.apple.com/forums/thread/836816)
 for shared Data Protection keychain access.
-
-## Local authority
-
-Install the private `release-plane` CLI from its standalone checkout first
-(`npm install --global .` there), then configure the release authority once on
-a release workstation:
-
-```sh
-npm run client:release:authority:configure
-```
-
-Configuration selects the Developer ID provisioning profile and the names of
-the existing signing identity and `notarytool` Keychain profile. The CLI keeps
-the profile copy in its permission-bounded authority directory; signing keys,
-notarization credentials, and GitHub authentication stay in their owning
-secure stores. Public output retains no certificate, account, provider,
-credential, raw-output, or local-path value.
-
-Update-manifest signing adds one authorization precondition: export the two
-Ed25519 PEM keys into the environment before configuration so the CLI registers
-them into the Keychain, then unset them:
-
-```sh
-export LICO_UPDATE_OFFLINE_ROOT_KEY=<offline-root-ed25519-pem>
-export LICO_UPDATE_ONLINE_SIGNING_KEY=<online-signing-ed25519-pem>
-npm run client:release:authority:configure
-unset LICO_UPDATE_OFFLINE_ROOT_KEY LICO_UPDATE_ONLINE_SIGNING_KEY
-```
-
-A release run with either key missing is blocked at preflight.
-
-An Agent starts one exact release with a single command:
-
-```sh
-npm run client:release:macos:publish
-```
-
-The command derives the version and build from the version document at the
-frozen `release` revision, authorizes once, and follows the release to its
-terminal receipt. `npm run client:release:macos` remains the interactive
-variant.
-
-Read-only preflight runs before the only authorization prompt. After acceptance,
-the CLI launches a detached runner that owns the exact accepted release source, publication gates,
-Developer ID package, app and DMG notarization/stapling/Gatekeeper checks, exact asset reconciliation,
-publication, anonymous public download, install, and stable launch. It asks no
-second question. The final receipt binds the immutable release source,
-the five public artifact digests, Apple results, and public installation proof.
-The signed update manifest is uploaded with the other assets and verified by
-the same anonymous public download.
 
 ## Primary Apple references
 

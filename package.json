@@ -20,6 +20,7 @@
     "client:analyze": "cd apps/desktop && flutter analyze",
     "client:test": "cd apps/desktop && flutter test",
     "client:run:macos": "node apps/desktop/scripts/run-macos-client.mjs",
+    "client:get": "cd apps/desktop && flutter pub get",
     "client:stage:cli": "node apps/desktop/scripts/stage-cli-release.mjs",
     "client:package": "node apps/desktop/scripts/package-client.mjs",
     "guard:no-slop": "node tools/scripts/guard-no-slop.mjs",

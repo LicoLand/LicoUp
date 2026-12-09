@@ -18,9 +18,8 @@ npm run client:get
 
 ```bash
 npm run client:run:macos
-npm run client:build -- --platform macos
-npm run client:build -- --platform linux
-npm run client:build -- --platform windows
+npm run client:package -- --platform macos    # 在 Apple silicon Mac 上
+npm run client:package -- --platform windows  # 在 Windows 主机上（windows-x64）
 ```
 
 Android 与 iOS 实现位于兄弟仓库 LicoUp-Android 与 LicoUp-iOS。

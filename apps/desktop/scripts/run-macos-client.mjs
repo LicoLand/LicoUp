@@ -50,6 +50,13 @@ function resolveLocalCliBinary(env) {
     return resolved;
   }
 
+  // The pinned release staged by `npm run client:stage:cli` is the same
+  // artifact the packaged client ships, so a standalone checkout needs no
+  // sibling LicoUp-CLI build.
+  const stagedArch = process.arch === "x64" ? "macos-x64" : "macos-arm64";
+  const staged = path.join(repoRoot, "build/native-artifacts", stagedArch, "licoup");
+  if (existsSync(staged)) return staged;
+
   const siblingRepo = path.resolve(repoRoot, "../LicoUp-CLI");
   const candidates = [
     path.join(siblingRepo, "build/crates/licoup/target/release/licoup"),
@@ -74,7 +81,7 @@ function resolveLocalCliBinary(env) {
   if (fromPath && existsSync(fromPath)) return fromPath;
 
   throw new Error(
-    "Unable to locate local `licoup` CLI binary. Set LICOUP_CLI_BIN or build ../LicoUp-CLI."
+    "Unable to locate local `licoup` CLI binary. Run npm run client:stage:cli, set LICOUP_CLI_BIN, or build ../LicoUp-CLI."
   );
 }
 
@@ -83,7 +90,11 @@ function stageLocalCliSidecar(cliBin) {
   const stagingDir = path.join(repoRoot, "build/native-artifacts", arch);
   mkdirSync(stagingDir, { recursive: true });
   const staged = path.join(stagingDir, "licoup");
-  copyFileSync(cliBin, staged);
+  // The resolver may return the staged artifact itself; copying a file onto
+  // itself truncates it, so skip the copy when both paths are identical.
+  if (canonical(cliBin) !== canonical(staged)) {
+    copyFileSync(cliBin, staged);
+  }
   chmodSync(staged, 0o755);
   return stagingDir;
 }
