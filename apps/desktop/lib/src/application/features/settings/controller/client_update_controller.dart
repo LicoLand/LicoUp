@@ -28,11 +28,14 @@ final class ClientUpdateController extends ApplicationStateOwner {
     required AgentCommandRunner agentService,
     required ClientUpdateStatusSink onStatus,
     Future<String> Function()? dataDirectory,
+    this.beforeExit,
   }) : _gateway = gateway,
        _agentService = agentService,
        _onStatus = onStatus,
        _dataDirectory = dataDirectory;
 
+  /// Bounded native host shutdown; invoked only after confirmed live apply.
+  final Future<void> Function()? beforeExit;
   final ClientUpdateGateway _gateway;
   final AgentCommandRunner _agentService;
   final ClientUpdateStatusSink _onStatus;
@@ -140,7 +143,8 @@ final class ClientUpdateController extends ApplicationStateOwner {
   /// without treating a status failure as a user-facing check failure.
   Future<void> hydrateIdentity({String targetReleaseTrack = ''}) async {
     if (!_begin()) return;
-    _targetReleaseTrack = targetReleaseTrack.trim();
+    final requestedTrack = targetReleaseTrack.trim();
+    if (requestedTrack.isNotEmpty) _targetReleaseTrack = requestedTrack;
     try {
       await _resolveRoots();
       final next = await _gateway.status(
@@ -155,7 +159,12 @@ final class ClientUpdateController extends ApplicationStateOwner {
         _status = _status.copyWith(
           runningVersion: next.runningVersion,
           runningReleaseTrack: next.runningReleaseTrack,
-          targetReleaseTrack: next.targetReleaseTrack,
+          // Remounting reads identity, not a new artifact or track choice.
+          targetReleaseTrack:
+              (_artifactReceiptId.isNotEmpty ||
+                  (requestedTrack.isEmpty && _targetReleaseTrack.isNotEmpty))
+              ? _status.targetReleaseTrack
+              : next.targetReleaseTrack,
         );
       }
     } catch (_) {
@@ -436,6 +445,11 @@ final class ClientUpdateController extends ApplicationStateOwner {
   Future<void> applyThenExit(void Function() exitClient) async {
     final applied = await _apply(execute: true);
     if (applied && _status.phase == ClientUpdatePhase.applied) {
+      try {
+        await beforeExit?.call();
+      } catch (_) {
+        // The updater is already scheduled. A dead host must not prevent exit.
+      }
       exitClient();
     }
   }

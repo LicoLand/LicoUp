@@ -7,7 +7,6 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:licoup/src/application/composition/agent_resource_usage_gateway_adapter.dart';
 import 'package:licoup/src/application/controller/client_controller.dart';
 import 'package:licoup/src/application/features/settings/controller/agent_resource_usage_controller.dart';
-import 'package:licoup/src/application/features/settings/controller/client_resource_usage_controller.dart';
 import 'package:licoup/src/composition/renderer_intent_trace.dart';
 import 'package:licoup/src/contracts/presentation/layout_profile.dart';
 import 'package:licoup/src/contracts/presentation/layout_style.dart';
@@ -30,10 +29,18 @@ final class SettingsFeatureComposition {
        _presentationHub = SettingsPresentationHub(controller),
        _effects = _SettingsEffects() {
     _resourceUsage = SettingsResourceUsageProjectionSource(
-      client: createClientResourceUsageController(),
       agents: AgentResourceUsageController(
         gateway: AgentResourceUsageGatewayAdapter(
           runner: controller.agentService,
+          readKnownTargets: () => [
+            for (final target in controller.scannedTargets)
+              if (target.location == 'local' && target.isPresentOnHost)
+                {
+                  'target': target.target,
+                  'label': target.label,
+                  'binaryPath': target.binaryPath ?? '',
+                },
+          ],
         ),
       ),
     );

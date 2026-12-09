@@ -134,134 +134,45 @@ void main() {
     },
   );
 
-  test(
-    'cursor IDE history send injects one-time handoff and clears sessionId',
-    () async {
-      final ideSession =
-          buildFakeConversationSession(
-              id: 'ide-composer-1',
-              agentId: 'cursor',
-              agentLabel: 'Cursor',
-              text: 'Earlier IDE user turn',
-            )
-            ..['nativeSessionId'] = 'ide-composer-1'
-            ..['sourceKind'] = 'cursor-global-storage'
-            ..['sourcePath'] =
-                '/fixture-root/Cursor/User/globalStorage/state.vscdb'
-            ..['messages'] = [
-              {
-                'id': 'msg-user-ide',
-                'role': 'user',
-                'text': 'Earlier IDE user turn',
-                'createdAt': '2026-08-06T00:00:00Z',
-              },
-              {
-                'id': 'msg-agent-ide',
-                'role': 'assistant',
-                'text': 'Last IDE return about quota fallback.',
-                'createdAt': '2026-08-06T00:00:01Z',
-              },
-            ];
-      final service = FakeAgentService()
-        ..scanTargetsResult = [_cursorTarget(runtimeBound: true)]
-        ..conversationSessions['cursor'] = [ideSession];
-      final controller = ClientController(agentService: service);
-      addTearDown(controller.dispose);
+  for (final sourceKind in [
+    'cursor-global-storage',
+    'cursor-workspace-storage',
+  ]) {
+    test(
+      'retired Cursor cannot dispatch $sourceKind history, even on retry',
+      () async {
+        const composerId = 'ide-composer-1';
+        final ideSession =
+            buildFakeConversationSession(
+                id: composerId,
+                agentId: 'cursor',
+                agentLabel: 'Cursor',
+                text: 'Earlier IDE turn',
+              )
+              ..['nativeSessionId'] = composerId
+              ..['sourceKind'] = sourceKind;
+        // Simulate a stale discovery result that still advertises a ready CLI.
+        final service = FakeAgentService()
+          ..scanTargetsResult = [_cursorTarget()]
+          ..conversationSessions['cursor'] = [ideSession];
+        final controller = ClientController(agentService: service);
+        addTearDown(controller.dispose);
 
-      await controller.scanTargets();
-      await controller.selectConversationAgent('cursor');
-      await controller.refreshConversationCatalogInternal(
-        'cursor',
-        foreground: true,
-      );
-      controller.selectConversationSession('ide-composer-1');
+        await controller.scanTargets();
+        await controller.selectConversationAgent('cursor');
+        controller.selectConversationSession(composerId);
+        expect(controller.selectedConversationSession?.sourceKind, sourceKind);
 
-      await controller.sendConversationMessage('Continue from IDE');
-      await _settleAsyncProjection();
-
-      expect(service.runtimeMessageCalls, 1);
-      final firstText = (service.runtimeMessageRequests.first['text'] ?? '')
-          .toString();
-      expect(firstText, contains('[LicoUp IDE→CLI handoff — once]'));
-      expect(firstText, contains('composerSessionId: ide-composer-1'));
-      expect(firstText, contains('Last IDE return about quota fallback.'));
-      expect(firstText, contains('Continue from IDE'));
-      expect(service.runtimeMessageRequests.first['sessionId'], isNull);
-      expect(
-        controller.cursorIdeCliHandoffComposerIds.contains('ide-composer-1'),
-        isTrue,
-      );
-
-      await controller.sendConversationMessage('Second CLI turn');
-      expect(service.runtimeMessageCalls, 2);
-      final secondText = (service.runtimeMessageRequests.last['text'] ?? '')
-          .toString();
-      expect(secondText, isNot(contains('[LicoUp IDE→CLI handoff — once]')));
-      expect(secondText, 'Second CLI turn');
-    },
-  );
-
-  test('cursor IDE handoff survives a failed first send for retry', () async {
-    final ideSession =
-        buildFakeConversationSession(
-            id: 'ide-composer-2',
-            agentId: 'cursor',
-            agentLabel: 'Cursor',
-            text: 'IDE history',
-          )
-          ..['nativeSessionId'] = 'ide-composer-2'
-          ..['sourceKind'] = 'cursor-workspace-storage'
-          ..['sourcePath'] = '/fixture-root/workspace/state.vscdb'
-          ..['messages'] = [
-            {
-              'id': 'a1',
-              'role': 'assistant',
-              'text': 'Prior IDE assistant text',
-              'createdAt': '2026-08-06T00:00:01Z',
-            },
-          ];
-    final service = FakeAgentService()
-      ..scanTargetsResult = [_cursorTarget(runtimeBound: true)]
-      ..conversationSessions['cursor'] = [ideSession]
-      ..runtimeMessageResultQueue = [
-        {
-          'ok': false,
-          'error': {
-            'code': 'authorization_denied',
-            'message': 'Sign in required.',
-          },
-        },
-      ];
-    final controller = ClientController(agentService: service);
-    addTearDown(controller.dispose);
-
-    await controller.scanTargets();
-    await controller.selectConversationAgent('cursor');
-    await controller.refreshConversationCatalogInternal(
-      'cursor',
-      foreground: true,
+        expect(
+          await controller.sendConversationMessage('Continue from IDE'),
+          isFalse,
+        );
+        expect(await controller.sendConversationMessage('Retry'), isFalse);
+        expect(service.runtimeMessageCalls, 0);
+        expect(controller.cursorIdeCliHandoffComposerIds, isEmpty);
+      },
     );
-    controller.selectConversationSession('ide-composer-2');
-
-    await controller.sendConversationMessage('First attempt');
-    expect(service.runtimeMessageCalls, 1);
-    expect(
-      controller.cursorIdeCliHandoffComposerIds.contains('ide-composer-2'),
-      isFalse,
-    );
-
-    await controller.sendConversationMessage('Retry attempt');
-    expect(service.runtimeMessageCalls, 2);
-    final retryText = (service.runtimeMessageRequests.last['text'] ?? '')
-        .toString();
-    expect(retryText, contains('[LicoUp IDE→CLI handoff — once]'));
-    expect(retryText, contains('Prior IDE assistant text'));
-    expect(retryText, contains('Retry attempt'));
-    expect(
-      controller.cursorIdeCliHandoffComposerIds.contains('ide-composer-2'),
-      isTrue,
-    );
-  });
+  }
 
   test(
     'new conversation draft never inherits a refreshed previous session id',
@@ -319,13 +230,7 @@ void main() {
   );
 }
 
-Future<void> _settleAsyncProjection() async {
-  for (var index = 0; index < 8; index += 1) {
-    await Future<void>.delayed(Duration.zero);
-  }
-}
-
-TargetCandidate _cursorTarget({required bool runtimeBound}) {
+TargetCandidate _cursorTarget() {
   return TargetCandidate(
     target: 'cursor',
     label: 'Cursor',
@@ -333,7 +238,7 @@ TargetCandidate _cursorTarget({required bool runtimeBound}) {
     status: 'detected',
     configured: true,
     confidence: 1,
-    binaryPath: runtimeBound ? '/synthetic/bin/cursor-agent' : null,
+    binaryPath: '/synthetic/bin/cursor-agent',
     adapterStatus: 'implemented',
     adapterCapabilities: const <String, dynamic>{
       'conversationDriver': 'implemented',

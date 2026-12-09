@@ -33,7 +33,7 @@ void main() {
     expect(chinese.agentHubPendingCommand, '即将执行的命令');
     expect(chinese.pluginManagementRefresh, '刷新插件目录');
     expect(chinese.modelGateway, '模型网关');
-    expect(chinese.devices, '设备');
+    expect(chinese.devices, '网络联机');
     expect(chinese.chatChannels, '聊天频道');
     expect(chinese.exit, '退出');
     expect(english.byAgent, 'By Agent');
@@ -57,7 +57,7 @@ void main() {
     expect(english.agentHubPendingCommand, 'Command to run');
     expect(english.pluginManagementRefresh, 'Refresh plugin catalog');
     expect(english.modelGateway, 'Model Gateway');
-    expect(english.devices, 'Devices');
+    expect(english.devices, 'Network');
     expect(english.chatChannels, 'Chat Channels');
     expect(english.exit, 'Exit');
     expect(chinese.lastDays(30), '最近 30 天');
@@ -100,7 +100,7 @@ void main() {
   test(
     'status captions are translated while unknown source text is preserved',
     () {
-      expect(chinese.statusCaptionLabel('Devices'), '设备');
+      expect(chinese.statusCaptionLabel('Devices'), '网络联机');
       expect(english.statusCaptionLabel('Devices'), 'Devices');
       expect(chinese.statusCaptionLabel('ChatGPT'), 'ChatGPT');
       expect(english.statusCaptionLabel('ChatGPT'), 'ChatGPT');
@@ -147,7 +147,7 @@ void main() {
       controller.localePreference = 'zh';
       expect(_displayStatusMessage(controller), '等待扫描目标适配器。');
       controller.statusCaption = 'Devices';
-      expect(_displayStatusCaption(controller), '设备');
+      expect(_displayStatusCaption(controller), '网络联机');
 
       controller.localePreference = 'en';
       expect(

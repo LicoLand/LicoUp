@@ -1,7 +1,5 @@
-import 'dart:ffi';
 import 'dart:io';
 
-import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -19,16 +17,10 @@ import 'package:licoup/src/platform/storage/portable_data_root.dart';
 /// retained after release: deleting it could replace the inode while another
 /// process still holds a valid lock.
 class SingleInstanceGuard {
-  SingleInstanceGuard._(
-    this._lockKey, {
-    RandomAccessFile? handle,
-    int posixFd = -1,
-  }) : _handle = handle,
-       _posixFd = posixFd;
+  SingleInstanceGuard._(this._lockKey, this._raf);
 
   static final Set<String> _processLocks = <String>{};
-  final RandomAccessFile? _handle;
-  final int _posixFd;
+  final RandomAccessFile _raf;
   final String _lockKey;
   bool _released = false;
 
@@ -42,6 +34,9 @@ class SingleInstanceGuard {
 
   /// Claims the instance lock. Returns null when another running client owns
   /// it. Storage errors propagate to the caller without admitting writes.
+  static Future<SingleInstanceGuard?> acquire(String lockFilePath) =>
+      tryAcquire(File(lockFilePath));
+
   static Future<SingleInstanceGuard?> tryAcquire(File lockFile) async {
     final lockKey = p.normalize(p.absolute(lockFile.path));
     if (!_processLocks.add(lockKey)) {
@@ -62,20 +57,15 @@ class SingleInstanceGuard {
     String lockKey,
   ) async {
     await lockFile.parent.create(recursive: true);
-    final posixLock = _PosixFileLock.resolve();
-    if (posixLock != null) {
-      final fd = posixLock.tryAcquire(lockFile.path);
-      return fd == null ? null : SingleInstanceGuard._(lockKey, posixFd: fd);
-    }
-    final handle = await lockFile.open(mode: FileMode.append);
+    final handle = await lockFile.open(mode: FileMode.write);
     try {
       await handle.lock(FileLock.exclusive);
     } on FileSystemException catch (error) {
       await handle.close();
-      if ([11, 33, 35].contains(error.osError?.errorCode)) return null;
+      if ([11, 13, 33, 35].contains(error.osError?.errorCode)) return null;
       rethrow;
     }
-    return SingleInstanceGuard._(lockKey, handle: handle);
+    return SingleInstanceGuard._(lockKey, handle);
   }
 
   /// Releases the lock early. Process exit releases it regardless; this is for
@@ -84,130 +74,25 @@ class SingleInstanceGuard {
     if (_released) return;
     _released = true;
     try {
-      if (_posixFd >= 0) {
-        _PosixFileLock.resolve()!.release(_posixFd);
-      } else {
-        await _handle!.unlock();
-      }
+      await _raf.unlock();
     } finally {
       try {
-        await _handle?.close();
+        await _raf.close();
       } finally {
         _processLocks.remove(_lockKey);
       }
     }
   }
 
-  /// Drops the descriptor without unlocking, reproducing a process crash in
-  /// tests: the lock survives only while another descriptor on the same open
-  /// file description is still alive.
+  /// Simulates the owner exiting without explicitly releasing its lock.
   @visibleForTesting
   void debugCloseWithoutUnlock() {
+    if (_released) return;
     _released = true;
     try {
-      if (_posixFd >= 0) {
-        _PosixFileLock.resolve()!.closeOnly(_posixFd);
-      }
+      _raf.closeSync();
     } finally {
       _processLocks.remove(_lockKey);
     }
   }
-}
-
-typedef _NativeOpen = Int32 Function(Pointer<Utf8>, Int32, VarArgs<(Int32,)>);
-typedef _NativeFlock = Int32 Function(Int32, Int32);
-typedef _NativeErrno = Pointer<Int32> Function();
-typedef _DartErrno = Pointer<Int32> Function();
-typedef _NativeClose = Int32 Function(Int32);
-typedef _DartOpen = int Function(Pointer<Utf8>, int, int);
-typedef _DartFlock = int Function(int, int);
-typedef _DartClose = int Function(int);
-
-/// `flock(2)`-based claim used on macOS and Linux.
-///
-/// `RandomAccessFile.lock` keeps a plain descriptor: every spawned child
-/// inherits it through fork+exec, and POSIX locks bind to the open file
-/// description — so an orphaned sidecar outliving its client kept the
-/// instance lock held and silently rejected every later launch. Opening the
-/// lock file with `O_CLOEXEC` drops the descriptor from each child's table at
-/// exec time; only the owning process can ever hold the lock.
-final class _PosixFileLock {
-  _PosixFileLock._(this._open, this._flock, this._close, this._errno);
-
-  static _PosixFileLock? _resolved;
-  static bool _resolutionAttempted = false;
-
-  static _PosixFileLock? resolve() {
-    if (!_resolutionAttempted) {
-      _resolutionAttempted = true;
-      _resolved = _tryResolve();
-    }
-    return _resolved;
-  }
-
-  static _PosixFileLock? _tryResolve() {
-    if (!Platform.isMacOS && !Platform.isLinux) return null;
-    try {
-      final lib = DynamicLibrary.process();
-      return _PosixFileLock._(
-        lib.lookupFunction<_NativeOpen, _DartOpen>('open'),
-        lib.lookupFunction<_NativeFlock, _DartFlock>('flock'),
-        lib.lookupFunction<_NativeClose, _DartClose>('close'),
-        lib.lookupFunction<_NativeErrno, _DartErrno>(
-          Platform.isMacOS ? '__error' : '__errno_location',
-        ),
-      );
-    } on ArgumentError {
-      return null;
-    }
-  }
-
-  final _DartOpen _open;
-  final _DartFlock _flock;
-  final _DartClose _close;
-  final _DartErrno _errno;
-
-  static const int _oWronly = 0x0001;
-  static const int _lockExclusiveNonBlocking = 0x02 | 0x04; // LOCK_EX|LOCK_NB
-  static const int _lockUnlock = 0x08; // LOCK_UN
-
-  // O_CREAT and O_CLOEXEC differ between the BSD and Linux fcntl surfaces.
-  static int get _oCreat => Platform.isMacOS ? 0x0200 : 0x0040;
-  static int get _oCloexec => Platform.isMacOS ? 0x01000000 : 0x00080000;
-
-  /// Opens the lock file and claims an exclusive non-blocking flock. Returns
-  /// the owned descriptor, or null when the lock is held elsewhere.
-  int? tryAcquire(String path) {
-    final nativePath = path.toNativeUtf8();
-    try {
-      final fd = _open(
-        nativePath,
-        _oWronly | _oCreat | _oCloexec,
-        0x1A4, // 0644
-      );
-      if (fd < 0) {
-        throw FileSystemException(
-          "Cannot open instance lock",
-          path,
-          OSError("open", _errno().value),
-        );
-      }
-      if (_flock(fd, _lockExclusiveNonBlocking) != 0) {
-        final error = OSError("flock", _errno().value);
-        _close(fd);
-        if (error.errorCode == (Platform.isMacOS ? 35 : 11)) return null;
-        throw FileSystemException("Cannot claim instance lock", path, error);
-      }
-      return fd;
-    } finally {
-      malloc.free(nativePath);
-    }
-  }
-
-  void release(int fd) {
-    _flock(fd, _lockUnlock);
-    _close(fd);
-  }
-
-  void closeOnly(int fd) => _close(fd);
 }

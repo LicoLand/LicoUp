@@ -1,4 +1,3 @@
-import 'dart:ffi';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -116,19 +115,20 @@ class NativeCliRuntimeContext
     // or the conventional `build/native-artifacts/<runtime-target>` staging
     // root a fetch step populated, matching the packaging delivery seam.
     final artifactsDirectory = environment['LICO_CLI_ARTIFACTS_DIR'];
-    final runtimeTarget = _runtimeTargetDirectoryName();
+    final runtimeTarget = _runtimeTarget;
     final candidates = <String>[
       if (explicitBinary != null && explicitBinary.trim().isNotEmpty)
         explicitBinary.trim(),
       if (artifactsDirectory != null && artifactsDirectory.trim().isNotEmpty)
         p.join(artifactsDirectory.trim(), 'licoup$suffix'),
-      p.join(
-        workingDirectory,
-        'build',
-        'native-artifacts',
-        runtimeTarget,
-        'licoup$suffix',
-      ),
+      if (runtimeTarget != null)
+        p.join(
+          workingDirectory,
+          'build',
+          'native-artifacts',
+          runtimeTarget,
+          'licoup$suffix',
+        ),
     ];
     for (final candidate in candidates) {
       final normalized = p.normalize(p.absolute(candidate));
@@ -143,18 +143,19 @@ class NativeCliRuntimeContext
     return null;
   }
 
-  /// The release catalog `runtimeTargetId` naming used by the sidecar
-  /// staging root. `Abi` reports the toolchain ABI; Linux keeps the glibc
-  /// qualifier the catalog requires — Flutter desktop builds never target
-  /// musl — and every other platform maps through unchanged.
-  static String _runtimeTargetDirectoryName() {
-    final abi = Abi.current().toString().replaceAll('_', '-');
-    return switch (abi) {
-      'linux-x64' => 'linux-glibc-x64',
-      'linux-arm64' => 'linux-glibc-arm64',
-      _ => abi,
-    };
-  }
+  static final String? _runtimeTarget = resolveNativeCliTarget(
+    operatingSystem: Platform.operatingSystem,
+    version: Platform.version,
+    environment: Platform.environment,
+    uname: () {
+      try {
+        final result = Process.runSync('/usr/bin/uname', ['-m']);
+        return result.exitCode == 0 ? result.stdout.toString() : '';
+      } on ProcessException {
+        return '';
+      }
+    },
+  );
 
   Future<String> _canonicalPath(File file) async {
     try {
@@ -243,4 +244,36 @@ class NativeCliRuntimeContext
     }
     return const {'LICOUP_DEVICE_KEY_USER_PRESENCE': 'required'};
   }
+}
+
+/// Resolves the artifact for the running VM, not the physical CPU of a
+/// translated process. Unknown architectures have no staged candidate.
+String? resolveNativeCliTarget({
+  required String operatingSystem,
+  required String version,
+  required Map<String, String> environment,
+  required String Function() uname,
+}) {
+  final suffix = RegExp(
+    r'on "([a-z0-9]+)_([a-z0-9_]+)"$',
+  ).firstMatch(version.trim());
+  String? arch(String? machine) => switch (machine?.trim().toLowerCase()) {
+    'x64' || 'x86_64' || 'amd64' => 'x64',
+    'arm64' || 'aarch64' => 'arm64',
+    _ => null,
+  };
+  final vmArch = suffix?.group(1) == operatingSystem ? suffix?.group(2) : null;
+  final cpu =
+      arch(vmArch) ??
+      switch (operatingSystem) {
+        'windows' =>
+          arch(environment['PROCESSOR_ARCHITEW6432']) ??
+              arch(environment['PROCESSOR_ARCHITECTURE']),
+        'macos' || 'linux' => arch(uname()),
+        _ => null,
+      };
+  if (cpu == null) return null;
+  return operatingSystem == 'linux'
+      ? 'linux-glibc-$cpu'
+      : '$operatingSystem-$cpu';
 }

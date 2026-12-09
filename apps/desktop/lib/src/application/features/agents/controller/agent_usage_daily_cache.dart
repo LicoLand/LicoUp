@@ -3,6 +3,34 @@ import 'package:licoup/src/contracts/agent_usage_models.dart';
 /// Maximum calendar days retained in a native usage projection.
 const int agentUsageDailyCacheMaxDays = 90;
 
+/// Memoizes the last three viewport sizes for one immutable native report.
+/// A different report or local calendar day invalidates the whole window.
+final class AgentUsageDailyCache {
+  AgentUsageReport? _source;
+  int? _day;
+  final _views = <int, AgentUsageReport>{};
+
+  AgentUsageReport? read(
+    AgentUsageReport? source,
+    int days, {
+    DateTime? anchor,
+  }) {
+    final local = (anchor ?? DateTime.now()).toLocal();
+    final day = local.year * 10000 + local.month * 100 + local.day;
+    if (!identical(source, _source) || day != _day) {
+      _source = source;
+      _day = day;
+      _views.clear();
+    }
+    if (source == null) return null;
+    final size = days.clamp(1, agentUsageDailyCacheMaxDays);
+    final cached = _views[size];
+    if (cached != null) return cached;
+    if (_views.length == 3) _views.remove(_views.keys.first);
+    return _views[size] = projectViewport(source, size, anchor: local)!;
+  }
+}
+
 /// Read-only slice of one immutable native usage report. Flutter does not
 /// own or merge a full-report Map.
 AgentUsageReport? projectViewport(

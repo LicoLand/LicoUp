@@ -111,7 +111,7 @@ void main() {
 
   // -------------------------------------------------------------------
   // The mobile shell owns exactly three ordered bottom tabs:
-  // Pairing -> Chats -> Settings.
+  // Network -> Chats -> Settings.
   // -------------------------------------------------------------------
 
   /// The required tab order, spelled out literally so a reordering of
@@ -130,10 +130,10 @@ void main() {
     'messaging-mobile-nav-settings': ClientSection.settings,
   };
 
-  /// The visible labels, which is what makes the tabs Pairing/Chats/Settings
+  /// The visible labels, which is what makes the tabs Network/Chats/Settings
   /// rather than 功能/对话/设置.
   const requiredTabLabels = <String, String>{
-    'messaging-mobile-nav-devices': 'Devices',
+    'messaging-mobile-nav-devices': 'Network',
     'messaging-mobile-nav-conversations': 'Chats',
     'messaging-mobile-nav-settings': 'Settings',
   };
@@ -169,7 +169,7 @@ void main() {
   for (final viewport in mobileShellViewports.entries) {
     testWidgets(
       '${viewport.key} mounts the bottom bar as shell chrome with exactly '
-      'three ordered tabs Pairing/Chats/Settings',
+      'three ordered tabs Network/Chats/Settings',
       (tester) async {
         final size = Size(viewport.value.width, viewport.value.height);
         configureDashboardMobileTestView(tester, size);

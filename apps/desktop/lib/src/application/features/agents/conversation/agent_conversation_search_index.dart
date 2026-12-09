@@ -88,11 +88,10 @@ bool _isWordRune(int rune) =>
     rune == 0x5F; // _
 
 class _DocEntry {
-  _DocEntry(this.document, this.titleTokens, this.contentTokens);
+  _DocEntry(this.document, this.terms);
 
-  final AgentConversationSearchDocument document;
-  final List<String> titleTokens;
-  final List<String> contentTokens;
+  AgentConversationSearchDocument document;
+  final Set<String> terms;
 }
 
 /// Inverted index over conversation titles and message content with a
@@ -114,29 +113,63 @@ class AgentConversationSearchIndex {
 
   int get documentCount => _documents.length;
 
-  void rebuild(Iterable<AgentConversationSearchDocument> documents) {
-    _documents.clear();
-    _titlePostings.clear();
-    _contentPostings.clear();
-    _documentFrequency.clear();
+  /// Reconciles the snapshot; returns the number of documents retokenized.
+  int rebuild(Iterable<AgentConversationSearchDocument> documents) {
+    final retained = <String>{};
+    var indexed = 0;
     for (final document in documents) {
       final key = '${document.agentId}\u001F${document.sessionId}';
-      final titleTokens = tokenizeAgentConversationSearchText(document.title);
-      final contentTokens = tokenizeAgentConversationSearchText(
-        document.content,
-      );
-      _documents[key] = _DocEntry(document, titleTokens, contentTokens);
-      final terms = <String>{...titleTokens, ...contentTokens};
+      retained.add(key);
+      final previous = _documents[key];
+      if (previous != null) {
+        final old = previous.document;
+        if (identical(old, document) ||
+            (old.title == document.title && old.content == document.content)) {
+          // Recency and returned identity follow the current snapshot even
+          // when a timestamp-only change does not affect the postings.
+          previous.document = document;
+          continue;
+        }
+        _removePostings(key, previous);
+      }
+      final terms = <String>{};
+      void indexText(String text, Map<String, Map<String, int>> index) {
+        for (final term in tokenizeAgentConversationSearchText(text)) {
+          terms.add(term);
+          final postings = index[term] ??= {};
+          postings[key] = (postings[key] ?? 0) + 1;
+        }
+      }
+
+      indexText(document.title, _titlePostings);
+      indexText(document.content, _contentPostings);
+      _documents[key] = _DocEntry(document, terms);
       for (final term in terms) {
         _documentFrequency[term] = (_documentFrequency[term] ?? 0) + 1;
       }
-      for (final term in titleTokens) {
-        final postings = _titlePostings[term] ??= {};
-        postings[key] = (postings[key] ?? 0) + 1;
-      }
-      for (final term in contentTokens) {
-        final postings = _contentPostings[term] ??= {};
-        postings[key] = (postings[key] ?? 0) + 1;
+      indexed++;
+    }
+    _documents.removeWhere((key, entry) {
+      if (retained.contains(key)) return false;
+      _removePostings(key, entry);
+      return true;
+    });
+    return indexed;
+  }
+
+  void _removePostings(String key, _DocEntry entry) {
+    for (final term in entry.terms) {
+      final title = _titlePostings[term];
+      title?.remove(key);
+      if (title != null && title.isEmpty) _titlePostings.remove(term);
+      final content = _contentPostings[term];
+      content?.remove(key);
+      if (content != null && content.isEmpty) _contentPostings.remove(term);
+      final remaining = _documentFrequency[term]! - 1;
+      if (remaining == 0) {
+        _documentFrequency.remove(term);
+      } else {
+        _documentFrequency[term] = remaining;
       }
     }
   }

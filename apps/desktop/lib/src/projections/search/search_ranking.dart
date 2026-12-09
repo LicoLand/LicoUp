@@ -47,10 +47,15 @@ int scoreSkillHubSearchEntry(Map<String, dynamic> skill, String query) {
 List<SearchCatalogEntry> _matchingFeatures(
   List<SearchCatalogEntry> entries,
   String query,
-) => [
-  for (final entry in entries)
-    if (entry.matchScore(query) > 0) entry,
-]..sort((a, b) => b.matchScore(query).compareTo(a.matchScore(query)));
+) {
+  final ranked = <({double score, SearchCatalogEntry entry})>[];
+  for (final entry in entries) {
+    final value = entry.matchScore(query);
+    if (value > 0) ranked.add((score: value, entry: entry));
+  }
+  ranked.sort((a, b) => b.score.compareTo(a.score));
+  return [for (final item in ranked) item.entry];
+}
 
 List<Map<String, dynamic>> _matchingSkills({
   required List<Map<String, dynamic>> skills,
@@ -83,13 +88,13 @@ RankedSearchCatalog rankSearchCatalog({
   required double Function(Map<String, dynamic> skill, String query) skillScore,
   required List<SearchResultProjection> conversations,
 }) {
-  final needle = query.trim();
+  final needle = query.trim().toLowerCase();
   if (needle.isEmpty) return const RankedSearchCatalog();
 
-  final featureHits = _matchingFeatures(features, needle);
-  final settingsHits = _matchingFeatures(settingsFeatures, needle);
-  final agentHits = _matchingFeatures(agentFeatures, needle);
-  final pluginHits = _matchingFeatures(pluginFeatures, needle);
+  late final featureHits = _matchingFeatures(features, needle);
+  late final settingsHits = _matchingFeatures(settingsFeatures, needle);
+  late final agentHits = _matchingFeatures(agentFeatures, needle);
+  late final pluginHits = _matchingFeatures(pluginFeatures, needle);
 
   switch (destination) {
     case ClientSection.settings:

@@ -101,6 +101,33 @@ void main() {
     expect(index.search('  ', now: _now), isEmpty);
     expect(index.search('zzz-unknown', now: _now), isEmpty);
   });
+
+  test('rebuild only indexes changed text and removes stale postings', () {
+    final index = AgentConversationSearchIndex();
+    final untouched = _doc('a', 'same', title: 'shared', content: 'keep');
+    final old = _doc('b', 'same', title: 'shared', content: 'removed word');
+    final gone = _doc('a', 'gone', title: 'shared', content: 'vanish');
+    expect(index.rebuild([untouched, old, gone]), 3);
+    final newer = _doc(
+      'a',
+      'same',
+      title: 'shared',
+      content: 'keep',
+      daysAgo: 0,
+    );
+    final edited = _doc('b', 'same', title: 'shared', content: 'new term');
+    expect(index.rebuild([newer, edited]), 1);
+    expect(index.rebuild([newer, edited]), 0);
+    expect(index.documentCount, 2);
+    expect(index.search('removed vanish'), isEmpty);
+    expect(index.search('term').single.document.agentId, 'b');
+    expect(index.search('keep').single.document, same(newer));
+    final clean = _indexWith([newer, edited]);
+    expect(
+      index.search('shared term', now: _now).map((hit) => hit.score),
+      clean.search('shared term', now: _now).map((hit) => hit.score),
+    );
+  });
 }
 
 final DateTime _now = DateTime(2026, 7, 20, 12);

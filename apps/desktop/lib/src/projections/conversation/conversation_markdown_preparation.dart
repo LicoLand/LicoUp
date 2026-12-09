@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:presentation_contract/presentation_contract.dart';
 import 'package:presentation_runtime/presentation_runtime.dart';
@@ -8,7 +9,7 @@ import 'package:licoup/src/projections/conversation/conversation_markdown_presen
 
 /// Creates the engine that runs conversation markdown preparation.
 ///
-/// Production passes a measured worker pool; a test passes an engine it can
+/// Production uses a fixed-size worker pool; a test passes an engine it can
 /// inspect, so the same pipeline is exercised with real isolates and with
 /// scripted ones.
 typedef MarkdownPreparationEngineFactory =
@@ -49,8 +50,12 @@ final class ConversationMarkdownPreparation
     this.maxRetainedBodies = 512,
   }) : _engineFactory =
            engineFactory ??
-           (() => MarkdownPreparationEngine.spawnMeasured(
-             name: 'conversation-markdown',
+           (() async => MarkdownPreparationEngine(
+             workers: await PreparationWorkerPool.spawn(
+               name: 'conversation-markdown',
+               operations: MarkdownPreparationEngine.workerOperations,
+               workers: (Platform.numberOfProcessors ~/ 4).clamp(1, 2),
+             ),
            )),
        registry = registry ?? ConversationMarkdownSourceRegistry() {
     // Authority withdrawal is an application fact this owner has to reflect:
@@ -58,7 +63,7 @@ final class ConversationMarkdownPreparation
     runtime.onSourceInvalidated(_onSourceInvalidated);
   }
 
-  /// The production entry: one measured worker pool for this container.
+  /// The production entry: one lazily created worker pool for this container.
   ///
   /// The caller owns the returned instance and must dispose it when the
   /// container ends, so the worker isolates are stopped with the scope.
@@ -263,14 +268,12 @@ final class ConversationMarkdownPreparation
     if (ready != null) {
       await _stopWorkers(ready);
     } else {
-      // The pool may still be coming up. Its completion path stops it when the
-      // owner is already disposed; awaiting it here keeps the disposal future
-      // honest about the isolates having ended.
+      // Dispose a lazy pool even if creation finishes after the scope ends.
       final pending = _pendingEngine;
       _pendingEngine = null;
       if (pending != null) {
         try {
-          await pending;
+          await _stopWorkers(await pending);
         } on Object {
           // A pool that failed to come up has nothing to stop.
         }

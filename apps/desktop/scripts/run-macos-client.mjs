@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { macosCustodyHelperPaths, stampLocalMacosBundle } from "./package-client/macos/metadata.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const repoRoot = path.resolve(desktopRoot, "../..");
@@ -100,6 +101,10 @@ function main() {
 
   run("flutter", ["build", "macos", buildFlag], { cwd: desktopRoot, env });
   const app = path.join(desktopRoot, `build/macos/Build/Products/${mode}/LicoUp.app`);
+  stampLocalMacosBundle(app);
+  run("/usr/bin/codesign", ["--force", "--sign", "-", macosCustodyHelperPaths(app).appPath], { env });
+  run("/usr/bin/codesign", ["--force", "--sign", "-", "--preserve-metadata=entitlements,flags", app], { env });
+  run("/usr/bin/codesign", ["--verify", "--deep", "--strict", app], { env });
   // Launch a fresh sandboxed instance and forward LICOUP_HOME through LaunchServices.
   run("open", ["-n", "--env", `LICOUP_HOME=${sandbox}`, app], { cwd: desktopRoot, env });
 }

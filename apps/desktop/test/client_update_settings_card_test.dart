@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -6,6 +7,7 @@ import 'package:licoup/src/contracts/client_update_models.dart';
 import 'package:licoup/src/frontend/features/settings/ui/client_update_settings_card.dart';
 import 'package:licoup/src/frontend/features/settings/ui/settings_control_metrics.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_radius.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/settings/settings_binding.dart';
 import 'package:licoup/src/presentation/settings/settings_intent.dart';
@@ -14,30 +16,70 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'fixtures/settings_binding_fixture.dart';
 import 'fixtures/settings_presentation_fixture.dart';
 import 'layout/fixtures/layout_destination_presentation_fixture.dart';
+import 'support/bundled_font_loader.dart';
 
 void main() {
-  testWidgets('the update action keeps control height on any width', (
-    tester,
-  ) async {
-    final fixture = _fixture(
-      const ClientUpdateStatus(
-        phase: ClientUpdatePhase.idle,
-        runningVersion: '1.0.0',
-        runningReleaseTrack: ReleaseTrack.nightly,
-        targetReleaseTrack: ReleaseTrack.nightly,
-      ),
-    );
-    for (final width in [800.0, 360.0]) {
-      await tester.binding.setSurfaceSize(Size(width, 700));
-      await _pumpCard(tester, fixture);
-      final size = tester.getSize(
-        find.byKey(const Key('client-update-check-github')),
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadBundledVisualFonts);
+  for (final (phase, english, chinese, enabled) in [
+    (ClientUpdatePhase.idle, 'Check Update', '检查更新', true),
+    (ClientUpdatePhase.updateAvailable, 'Download update', '下载更新', true),
+    (ClientUpdatePhase.downloading, 'Downloading…', '正在下载…', false),
+    (ClientUpdatePhase.verifying, 'Verifying…', '正在校验…', false),
+    (ClientUpdatePhase.downloaded, 'Update and Restart', '更新并重启', false),
+    (ClientUpdatePhase.verified, 'Update and Restart', '更新并重启', true),
+    (ClientUpdatePhase.applyPlanned, 'Update and Restart', '更新并重启', true),
+    (ClientUpdatePhase.blocked, 'Update and Restart', '更新并重启', false),
+  ]) {
+    testWidgets('${phase.name}: localized action fits both panel widths', (
+      tester,
+    ) async {
+      final key = phase == ClientUpdatePhase.idle
+          ? 'client-update-check-github'
+          : 'client-update-apply-restart';
+      final action = find.byKey(Key(key));
+      final spinner = find.descendant(
+        of: action,
+        matching: find.byType(CircularProgressIndicator),
       );
-      expect(size.height, settingsControlHeight);
-      expect(tester.takeException(), isNull);
-    }
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-  });
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final (locale, label) in [
+        (const Locale('en'), english),
+        (const Locale('zh'), chinese),
+      ]) {
+        final fixture = _fixture(
+          ClientUpdateStatus(
+            phase: phase,
+            runningVersion: '1.0.0-nightly.3',
+            runningReleaseTrack: ReleaseTrack.nightly,
+            targetReleaseTrack: ReleaseTrack.nightly,
+            updateAvailable: phase != ClientUpdatePhase.idle,
+            availableVersion: '1.1.0-nightly.4',
+          ),
+        );
+        await _pumpCard(tester, fixture, locale: locale);
+        for (final width in [800.0, 360.0]) {
+          await tester.binding.setSurfaceSize(Size(width, 700));
+          await tester.pump();
+          expect(tester.getSize(find.byType(Scaffold)).width, width);
+          expect(tester.getSize(action).height, settingsControlHeight);
+          expect(
+            find.descendant(of: action, matching: find.text(label)),
+            findsOneWidget,
+          );
+          expect(_onPressed(tester, key) != null, enabled);
+          if (phase == ClientUpdatePhase.downloading ||
+              phase == ClientUpdatePhase.verifying) {
+            expect(tester.getSize(spinner), const Size.square(12));
+          } else {
+            expect(spinner, findsNothing);
+          }
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+  }
 
   testWidgets('headline and single action render; advanced stays collapsed', (
     tester,
@@ -52,7 +94,18 @@ void main() {
     );
     await _pumpCard(tester, fixture, locale: const Locale('zh'));
 
-    expect(find.text('0.1.0 · Nightly'), findsOneWidget);
+    final version = tester.widget<Text>(
+      find.byKey(const Key('client-update-version')),
+    );
+    expect(version.data, '0.1.0');
+    final channel = find.byKey(const Key('client-update-channel'));
+    expect(tester.widget<Text>(channel).data, 'Nightly');
+    expect(_badgeOf(channel), findsOneWidget);
+    expect(
+      find.ancestor(of: channel, matching: find.byType(InkWell)),
+      findsNothing,
+    );
+    expect(find.byKey(const Key('client-update-status')), findsNothing);
     expect(find.text('检查更新'), findsOneWidget);
     expect(find.text('更新并重启'), findsNothing);
     expect(find.text('下载到本地'), findsNothing);
@@ -145,6 +198,22 @@ void main() {
     final currentStatus = tester.widget<Text>(
       find.byKey(const Key('client-update-status')),
     );
+    final statusFinder = find.byKey(const Key('client-update-status'));
+    expect(_badgeOf(statusFinder), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: statusFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.liveRegion == true,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(of: statusFinder, matching: find.byType(InkWell)),
+      findsNothing,
+    );
     expect(currentStatus.data, 'Up to date');
     expect(
       currentStatus.style?.color,
@@ -222,6 +291,9 @@ void main() {
   testWidgets('a blocked host admission lists the tasks and locks apply', (
     tester,
   ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(360, 700));
+    const identity = 'dispatch-01J00000000000000000000001';
     final fixture = _fixture(
       const ClientUpdateStatus(
         phase: ClientUpdatePhase.blocked,
@@ -243,7 +315,7 @@ void main() {
             owner: ClientUpdateBlockerOwner.canonicalConversation,
             kind: 'conversation-dispatch',
             scope: 'conversation-1',
-            identity: 'dispatch-1',
+            identity: identity,
             state: 'claimed',
           ),
           ClientUpdateBlocker(
@@ -261,18 +333,41 @@ void main() {
       find.text('Unfinished work still blocks this update. Stop it first.'),
       findsOneWidget,
     );
-    expect(
-      find.text(
-        'canonical-conversation · conversation-dispatch · claimed · dispatch-1',
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.text('adaptive-flywheel · workflow-run · running · run-1'),
-      findsOneWidget,
-    );
+    for (final (owner, kind, state, id) in [
+      ('canonical-conversation', 'conversation-dispatch', 'claimed', identity),
+      ('adaptive-flywheel', 'workflow-run', 'running', 'run-1'),
+    ]) {
+      final row = find.byKey(Key('client-update-blocker-$owner-$id'));
+      for (final field in [owner, kind, state, id]) {
+        expect(
+          find.descendant(of: row, matching: find.text(field)),
+          findsOneWidget,
+        );
+      }
+      final idText = tester.widget<Text>(
+        find.descendant(of: row, matching: find.text(id)),
+      );
+      expect(idText.maxLines, 1);
+      expect(idText.overflow, TextOverflow.ellipsis);
+      expect(
+        find.descendant(of: row, matching: _badgeOf(find.text(state))),
+        findsOneWidget,
+      );
+    }
     expect(_onPressed(tester, 'client-update-apply-restart'), isNull);
     expect(fixture.intents.values.whereType<ApplyClientUpdate>(), isEmpty);
+    await _expandAdvanced(tester);
+    for (final width in [800.0, 360.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 520));
+      await tester.pump();
+      expect(
+        tester
+            .renderObject<RenderParagraph>(find.text(identity))
+            .didExceedMaxLines,
+        width == 360,
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('an unreadable admission keeps apply locked and says why', (
@@ -324,6 +419,8 @@ void main() {
     );
 
     expect(find.byKey(const Key('client-update-blockers')), findsOneWidget);
+    expect(find.text('Update locked'), findsOneWidget);
+    expect(find.text('Ready to restart'), findsNothing);
     expect(
       find.byKey(const Key('client-update-blockers-truncated')),
       findsOneWidget,
@@ -337,6 +434,17 @@ void main() {
     expect(_onPressed(tester, 'client-update-apply-restart'), isNull);
   });
 }
+
+Finder _badgeOf(Finder label) => find.ancestor(
+  of: label,
+  matching: find.byWidgetPredicate((widget) {
+    if (widget is! Container) return false;
+    final decoration = widget.decoration;
+    return decoration is BoxDecoration &&
+        decoration.borderRadius == BorderRadius.circular(LicoRadius.chip) &&
+        decoration.border != null;
+  }),
+);
 
 Future<void> _expandAdvanced(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('client-update-advanced-toggle')));

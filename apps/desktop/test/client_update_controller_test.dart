@@ -224,24 +224,67 @@ void main() {
     expect(controller.canApplyUpdate, isFalse);
   });
 
+  test(
+    'identity remount preserves the selected track and verified artifact',
+    () async {
+      final gateway = _FakeClientUpdateGateway();
+      final controller = ClientUpdateController(
+        gateway: gateway,
+        agentService: _NoopAgentCommandRunner(),
+        onStatus: (_) {},
+      );
+      addTearDown(controller.dispose);
+      await controller.hydrateIdentity();
+      controller.selectTargetReleaseTrack(ReleaseTrack.stable);
+      await controller.hydrateIdentity();
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
+      await controller.checkGithub();
+      expect(gateway.lastCheckTargetReleaseTrack, 'stable');
+      final receipt = controller.artifactReceiptId;
+      expect(receipt, isNotEmpty);
+      await controller.hydrateIdentity();
+      expect(controller.status.phase, ClientUpdatePhase.updateAvailable);
+      expect(controller.canDownloadUpdate, isTrue);
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
+      await controller.downloadGithub();
+      await controller.hydrateIdentity();
+      expect(controller.status.phase, ClientUpdatePhase.verified);
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
+      expect(controller.status.artifactReceiptId, receipt);
+      expect(controller.artifactReceiptId, receipt);
+      expect(controller.canApplyUpdate, isTrue);
+    },
+  );
+
   test('applyThenExit only exits after the applied phase confirms', () async {
     final gateway = _FakeClientUpdateGateway();
     final updates = <ClientUpdateStatusUpdate>[];
+    final calls = <String>[];
     final controller = ClientUpdateController(
       gateway: gateway,
       agentService: _NoopAgentCommandRunner(),
       onStatus: updates.add,
+      beforeExit: () async {
+        await Future<void>.value();
+        calls.add('stop');
+        throw StateError('host already gone');
+      },
     );
     addTearDown(controller.dispose);
 
     var exited = false;
     await controller.applyThenExit(() => exited = true);
     expect(exited, isFalse);
+    expect(calls, isEmpty);
     expect(updates.last.errorCode, 'client_update_apply_invalid');
 
     await controller.checkGithub();
     await controller.downloadGithub();
-    await controller.applyThenExit(() => exited = true);
+    await controller.applyThenExit(() {
+      calls.add('exit');
+      exited = true;
+    });
+    expect(calls, ['stop', 'exit']);
     expect(exited, isTrue);
     expect(controller.status.phase, ClientUpdatePhase.applied);
   });
@@ -427,6 +470,7 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
   Future<ClientUpdateStatus> apply({
     required AgentCommandRunner agentService,
     required bool execute,
+    int? guiPid,
     String manifestPath = '',
     String publicKeysPath = '',
     String revocationPath = '',

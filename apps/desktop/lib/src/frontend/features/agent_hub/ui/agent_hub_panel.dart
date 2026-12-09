@@ -68,18 +68,8 @@ const double _hubChipIconSize = 13;
 
 typedef AgentHubCatalogOrder =
     List<AgentHubEntryProjection> Function(
-      List<AgentHubEntryProjection> recipes, [
-      int? seed,
-    ]);
-
-List<AgentHubEntryProjection> shuffleAgentHubRecipes(
-  List<AgentHubEntryProjection> recipes, [
-  int? seed,
-]) {
-  final next = List<AgentHubEntryProjection>.from(recipes);
-  next.shuffle(seed == null ? math.Random() : math.Random(seed));
-  return next;
-}
+      List<AgentHubEntryProjection> entries,
+    );
 
 typedef AgentHubExternalOpener = Future<void> Function(Uri uri);
 typedef AgentHubOpenAgent = ValueChanged<String>;
@@ -96,7 +86,7 @@ final class AgentHubPanel extends StatefulWidget {
     this.onOpenAgent,
     this.plugins,
     this.skills,
-    this.orderEntries = shuffleAgentHubRecipes,
+    this.orderEntries,
   });
 
   final AgentHubBinding binding;
@@ -104,15 +94,13 @@ final class AgentHubPanel extends StatefulWidget {
   final AgentHubOpenAgent? onOpenAgent;
   final PluginManagementBinding? plugins;
   final SkillHubBinding? skills;
-  final AgentHubCatalogOrder orderEntries;
+  final AgentHubCatalogOrder? orderEntries;
 
   @override
   State<AgentHubPanel> createState() => _AgentHubPanelState();
 }
 
 final class _AgentHubPanelState extends State<AgentHubPanel> {
-  List<AgentHubEntryProjection> _entries = const [];
-  final Set<String> _orderedIds = {};
   String _busyEntryId = '';
   String? _detailEntryId;
   String _catalogQuery = '';
@@ -123,13 +111,6 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
   /// Live install status notifiers keyed by entry id, driving the install
   /// dialog's in-place progress state until the operation effect arrives.
   final Map<String, ValueNotifier<AgentHubInstallStatus>> _installStatuses = {};
-  int _refreshRevision = -1;
-
-  AgentHubEntryProjection? get _detailEntry {
-    final id = _detailEntryId;
-    if (id == null) return null;
-    return _entries.where((entry) => entry.id == id).firstOrNull;
-  }
 
   static Key _cardEntryKey(String entryId) =>
       ValueKey<String>('$_hubCardEntryKeyPrefix$entryId');
@@ -142,45 +123,6 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
     final id = key.value.substring(_hubCardEntryKeyPrefix.length);
     final index = entries.indexWhere((entry) => entry.id == id);
     return index < 0 ? null : index;
-  }
-
-  List<AgentHubEntryProjection> _orderedProjection(
-    AgentHubProjection projection,
-  ) {
-    final incoming = projection.entries;
-    final sameIds =
-        _orderedIds.length == incoming.length &&
-        incoming.every((entry) => _orderedIds.contains(entry.id));
-    final refreshStarted = projection.refreshRevision != _refreshRevision;
-    _refreshRevision = projection.refreshRevision;
-
-    if (incoming.isEmpty) {
-      _entries = const [];
-      _orderedIds.clear();
-      return _entries;
-    }
-    if (_entries.isEmpty || !sameIds || refreshStarted) {
-      _entries = List<AgentHubEntryProjection>.from(
-        widget.orderEntries(incoming, projection.refreshRevision),
-      );
-      _orderedIds
-        ..clear()
-        ..addAll(incoming.map((entry) => entry.id));
-    } else {
-      final byId = {for (final entry in incoming) entry.id: entry};
-      _entries = [for (final entry in _entries) byId[entry.id] ?? entry];
-    }
-    if (_detailEntryId != null &&
-        _entries.every((entry) => entry.id != _detailEntryId)) {
-      _detailEntryId = null;
-    }
-    // The pinned order covers the full catalog, so a card settling into the
-    // grid never reshuffles the ones already on screen. Only cards whose
-    // inspection has settled are rendered; the rest stay out of the grid.
-    return [
-      for (final entry in _entries)
-        if (!entry.pending) entry,
-    ];
   }
 
   Future<void> _install(AgentHubEntryProjection entry) async {
@@ -339,9 +281,21 @@ final class _AgentHubPanelState extends State<AgentHubPanel> {
   }
 
   Widget _buildProjection(AgentHubProjection projection) {
-    final entries = _orderedProjection(projection);
     final strings = LicoStrings.of(context);
-    final detail = _detailEntry;
+    final incoming = projection.entries;
+    final detail = _detailEntryId == null
+        ? null
+        : incoming.where((entry) => entry.id == _detailEntryId).firstOrNull;
+    if (detail == null && incoming.isNotEmpty) _detailEntryId = null;
+    // Keep catalog order within each group, independent of refresh count
+    // and the order in which individual inspections finish.
+    final catalog = widget.orderEntries?.call(incoming) ?? incoming;
+    final entries = [
+      for (final entry in catalog)
+        if (!entry.pending && entry.present) entry,
+      for (final entry in catalog)
+        if (!entry.pending && !entry.present) entry,
+    ];
     // Cards enter the grid only as their own inspection settles, so an empty
     // grid while inspections are still in flight keeps the loading treatment.
     final settling = projection.entries.any((entry) => entry.pending);

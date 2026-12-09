@@ -177,7 +177,7 @@ function copySidecar(binaryName, bundle, options) {
   );
   if (!existsSync(source)) packageFailure("sidecar_binary_missing");
   if (options.platform === "macos" && binaryName === "licoup") {
-    return stageMacosCustodyHelper(source, bundle);
+    return stageMacosCustodyHelper(source, bundle, options);
   }
   // Windows and Linux keep the sidecar under `helpers/` beside the GUI
   // executable — the frontend binary is itself named `licoup`, so the
@@ -192,10 +192,10 @@ function copySidecar(binaryName, bundle, options) {
   return target;
 }
 
-export function stageMacosCustodyHelper(source, bundle) {
+export function stageMacosCustodyHelper(source, bundle, options) {
   const appDir = macosAppDirFromBundle(bundle);
   rmSync(macosCustodyHelperPaths(appDir).appPath, { recursive: true, force: true });
-  const helper = stageMacosCustodyMetadata(appDir);
+  const helper = stageMacosCustodyMetadata(appDir, options);
   copyFileSync(source, helper.executablePath);
   chmodSync(helper.executablePath, 0o755);
   return helper.executablePath;

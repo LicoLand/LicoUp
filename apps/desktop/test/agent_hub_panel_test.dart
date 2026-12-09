@@ -23,7 +23,9 @@ import 'package:licoup/src/frontend/shared/ui/apple_popup_select.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_content_spacing.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_motion.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_pane_title_bar.dart';
-import 'package:licoup/src/presentation/agent_hub/agent_hub_projection.dart';
+import 'package:licoup/src/frontend/features/agent_hub/ui/agent_hub_panel.dart'
+    show AgentHubPanel;
+import 'package:licoup/src/frontend/shared/ui/theme.dart';
 
 import 'fixtures/agent_hub_renderer_binding_fixture.dart';
 import 'support/agent_hub_panel_test_support.dart';
@@ -55,9 +57,11 @@ List<String> _cardOrder(WidgetTester tester) {
   return [for (final entry in entries) entry.key];
 }
 
-AgentHubCatalogSnapshot _recipeSnapshot(String id) {
+AgentHubCatalogSnapshot _recipeSnapshot(String id, {bool present = false}) {
   return AgentHubCatalogSnapshot(
-    recipes: _recipes().where((recipe) => recipe.id == id).toList(),
+    recipes: _recipes(
+      presentIds: {if (present) id},
+    ).where((recipe) => recipe.id == id).toList(),
   );
 }
 
@@ -449,44 +453,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('cards settling one at a time never reshuffle the grid', (
-    tester,
-  ) async {
-    final calls = <int>[];
-    List<AgentHubEntryProjection> rotatingOrder(
-      List<AgentHubEntryProjection> entries, [
-      int? seed,
-    ]) {
-      calls.add(entries.length);
-      if (entries.isEmpty) {
-        return entries;
-      }
-      return entries.reversed.toList();
-    }
+  testWidgets(
+    'newly detected agents enter ahead of missing agents in catalog order',
+    (tester) async {
+      final gates = {
+        for (final id in _ids) id: Completer<AgentHubCatalogSnapshot>(),
+      };
+      final engine = _FakeHubEngine(inspectDelays: {...gates});
+      await _pumpHub(tester, _harness(engine));
 
-    final gates = {
-      for (final id in _ids) id: Completer<AgentHubCatalogSnapshot>(),
-    };
-    final engine = _FakeHubEngine(inspectDelays: {...gates});
-    await _pumpHub(tester, _harness(engine, orderRecipes: rotatingOrder));
+      gates['codex']!.complete(_recipeSnapshot('codex'));
+      await tester.pump();
+      await tester.pump();
+      expect(_cardOrder(tester), ['codex']);
 
-    // One order for the whole catalog, pinned before any card has settled.
-    expect(calls, [_ids.length]);
+      gates['opencode']!.complete(_recipeSnapshot('opencode', present: true));
+      await tester.pump();
+      await tester.pump();
+      expect(_cardOrder(tester), ['opencode', 'codex']);
 
-    gates['codex']!.complete(_recipeSnapshot('codex'));
-    await tester.pump();
-    await tester.pump();
-    expect(_cardOrder(tester), ['codex']);
-    expect(calls, [_ids.length], reason: 'a settled card must not reshuffle');
-
-    gates['cursor']!.complete(_recipeSnapshot('cursor'));
-    await tester.pump();
-    await tester.pump();
-    // The second card keeps the order pinned for the full catalog.
-    expect(_cardOrder(tester), ['cursor', 'codex']);
-    expect(calls, [_ids.length], reason: 'a settled card must not reshuffle');
-    expect(tester.takeException(), isNull);
-  });
+      gates['cursor']!.complete(_recipeSnapshot('cursor', present: true));
+      await tester.pump();
+      await tester.pump();
+      expect(_cardOrder(tester), ['cursor', 'opencode', 'codex']);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a failed card retries only its own inspection', (tester) async {
     final failure = Completer<AgentHubCatalogSnapshot>();
@@ -937,56 +929,35 @@ void main() {
   });
 
   testWidgets(
-    'a refresh shuffles once and keeps order across independent results',
+    'the default catalog keeps detected agents first across refresh and remount',
     (tester) async {
-      final calls = <int>[];
-      List<AgentHubEntryProjection> rotatingOrder(
-        List<AgentHubEntryProjection> entries, [
-        int? seed,
-      ]) {
-        calls.add(entries.length);
-        if (entries.isEmpty) {
-          return entries;
-        }
-        if (calls.length.isEven) {
-          return [entries.last, ...entries.sublist(0, entries.length - 1)];
-        }
-        return entries.reversed.toList();
-      }
-
-      final engine = _FakeHubEngine();
-      await _pumpHub(tester, _harness(engine, orderRecipes: rotatingOrder));
-
-      // Each Agent publishes independently without reordering the catalog.
-      final settled = calls.length;
-      expect(settled, greaterThan(0));
-      final order = _cardOrder(tester);
-      expect(
-        engine.catalogRecipeIds.where((id) => id.isNotEmpty).length,
-        _ids.length,
+      const detected = {'opencode', 'cursor'};
+      final engine = _FakeHubEngine(presentIds: detected);
+      final controller = AgentHubCatalogController(engine: engine);
+      final feature = AgentHubRendererBindingFixture(controller);
+      addTearDown(controller.dispose);
+      addTearDown(feature.dispose);
+      final app = MaterialApp(
+        theme: buildLicoTheme(),
+        home: Scaffold(body: AgentHubPanel(binding: feature.binding)),
       );
-
-      await tester.pump();
-      await tester.pump();
-      expect(calls.length, settled);
-      expect(_cardOrder(tester), order);
+      final expected = [
+        'cursor',
+        'opencode',
+        ..._ids.where((id) => !detected.contains(id)),
+      ];
+      await _pumpHub(tester, (app, controller));
+      await tester.pumpAndSettle();
+      expect(_cardOrder(tester), expected);
 
       await tester.tap(find.byKey(const Key('agent-hub-refresh')));
-      await tester.pump();
-      await tester.pump();
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(_cardOrder(tester), expected);
 
-      // One more shuffle for the new refresh.
-      expect(calls.length, settled + 1);
-      expect(engine.liveRootRequests, 0);
-      expect(
-        engine.catalogRecipeIds.where((id) => id.isNotEmpty).length,
-        _ids.length * 2,
-      );
-      final refreshed = _cardOrder(tester);
-      await tester.pump();
-      expect(_cardOrder(tester), refreshed);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      expect(_cardOrder(tester), expected);
       expect(tester.takeException(), isNull);
     },
   );

@@ -1,4 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:licoup/src/application/composition/agent_resource_usage_gateway_adapter.dart';
+import 'package:licoup/src/contracts/agent_command_runner.dart';
+import 'package:licoup/src/projections/settings/settings_resource_usage_projection_source.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/features/settings/controller/agent_resource_usage_controller.dart';
@@ -13,7 +18,7 @@ final class _SequenceGateway implements AgentResourceUsageGateway {
   bool failing = false;
 
   @override
-  Future<AgentResourceUsageReport> scan() async {
+  Future<AgentResourceUsageReport> scan({int? clientPid}) async {
     if (failing) {
       throw const FileSystemException('scan failed');
     }
@@ -75,22 +80,25 @@ void main() {
       addTearDown(controller.dispose);
 
       await controller.refresh();
-      expect(controller.samplesFor('codex'), isEmpty);
-      expect(controller.latestByAgent, isEmpty);
+      final first = controller.samplesFor('codex').single;
+      expect(first.rssBytes, 100);
+      expect(first.interval, Duration.zero);
+      expect(first.deltaReadBytes, 0);
+      expect(first.deltaWriteBytes, 0);
 
       now = now.add(const Duration(seconds: 5));
       await controller.refresh();
       var samples = controller.samplesFor('codex');
-      expect(samples, hasLength(1));
-      expect(samples.single.rssBytes, 120);
-      expect(samples.single.deltaReadBytes, 600);
-      expect(samples.single.deltaWriteBytes, 100);
-      expect(samples.single.interval, const Duration(seconds: 5));
+      expect(samples, hasLength(2));
+      expect(samples.last.rssBytes, 120);
+      expect(samples.last.deltaReadBytes, 600);
+      expect(samples.last.deltaWriteBytes, 100);
+      expect(samples.last.interval, const Duration(seconds: 5));
 
       now = now.add(const Duration(seconds: 5));
       await controller.refresh();
       samples = controller.samplesFor('codex');
-      expect(samples, hasLength(1));
+      expect(samples, hasLength(2));
       expect(controller.latestByAgent['codex']!.rssBytes, 120);
     });
 
@@ -145,8 +153,67 @@ void main() {
       gateway.failing = true;
       await controller.refresh();
       expect(controller.lastError, isNotNull);
-      expect(controller.samplesFor('codex'), isEmpty);
+      expect(controller.samplesFor('codex'), hasLength(1));
     });
+
+    testWidgets('subscribers share the immediate scan and five-second ticks', (
+      tester,
+    ) async {
+      final gateway = _SequenceGateway([
+        AgentResourceUsageReport.fromJson({
+          'schemaVersion': 1,
+          'client': {'pid': 10, 'rssBytes': 256},
+          'host': {'totalMemoryBytes': 8192},
+          'agents': [
+            {'target': 'codex', 'running': true, 'totalRssBytes': 64},
+          ],
+        }),
+      ]);
+      final agents = AgentResourceUsageController(gateway: gateway);
+      final source = SettingsResourceUsageProjectionSource(agents: agents);
+      addTearDown(source.dispose);
+      source.start();
+      source.start();
+      await tester.pump();
+      expect(gateway.calls, 1);
+      expect(source.current.clientRssBytes, 256);
+      expect(source.current.totalMemoryBytes, 8192);
+      expect(source.current.agentRssBytes, {'codex': 64});
+      source.stop();
+      await tester.pump(const Duration(seconds: 5));
+      expect(gateway.calls, 2);
+      source.stop();
+      await tester.pump(const Duration(seconds: 5));
+      expect(gateway.calls, 2);
+    });
+
+    test(
+      'gateway forwards the GUI pid and only non-empty known targets',
+      () async {
+        final runner = _ScanRunner();
+        final known = <Map<String, Object?>>[];
+        final gateway = AgentResourceUsageGatewayAdapter(
+          runner: runner,
+          readKnownTargets: () => known,
+        );
+        await gateway.scan();
+        expect(runner.args, ['resource-usage', 'scan', '--client-pid', '$pid']);
+        known.add({
+          'target': 'codex',
+          'label': 'Codex',
+          'binaryPath': '/fixture/codex',
+        });
+        await gateway.scan(clientPid: 123);
+        expect(runner.args.take(5), [
+          'resource-usage',
+          'scan',
+          '--client-pid',
+          '123',
+          '--targets-json',
+        ]);
+        expect(jsonDecode(runner.args.last), known);
+      },
+    );
 
     test('start schedules periodic sampling and stop cancels it', () async {
       final gateway = _SequenceGateway([
@@ -177,4 +244,16 @@ void main() {
       expect(notifications, 2);
     });
   });
+}
+
+final class _ScanRunner implements AgentCommandRunner {
+  late List<String> args;
+  @override
+  Future<Map<String, dynamic>> runCli(List<String> args) async {
+    this.args = args;
+    return {'schemaVersion': 1};
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

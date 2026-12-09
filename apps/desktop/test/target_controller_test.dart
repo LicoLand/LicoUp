@@ -9,20 +9,18 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('cached runtime binding does not wait for the model catalog', () async {
     final modelGate = Completer<void>();
-    final modelStarted = Completer<void>();
-    final candidate = _cursor(modelCatalog: const {});
+    final candidate = _openCode(modelCatalog: const {});
     final gateway = _Gateway(
-      probes: {'cursor': candidate},
+      probes: {'opencode': candidate},
       selectedProbes: {
-        'cursor': candidate.withModelCatalog({
-          'sources': ['cursor-cli'],
+        'opencode': candidate.withModelCatalog({
+          'sources': ['opencode-cli:models'],
           'models': [
             {'name': 'fresh-model'},
           ],
         }),
       },
       modelGate: modelGate,
-      modelStarted: modelStarted,
     );
     final controller = TargetController(
       gateway: gateway,
@@ -32,7 +30,7 @@ void main() {
         ],
       tabOrderRepository: _TabOrderRepository(),
       portableData: Object(),
-      packagedTargetIds: const ['cursor'],
+      packagedTargetIds: const ['opencode'],
       isMobileRuntime: () => false,
       onTargetsSettled: () {},
       loadSelectedConversation: () async {},
@@ -44,20 +42,12 @@ void main() {
       controller.dispose();
     });
     await controller.hydrateCache();
-    var bound = false;
-    final binding = controller
-        .ensureConversationRuntimeBinding('cursor')
-        .then((value) => bound = value);
-    await modelStarted.future;
-    await Future<void>.delayed(Duration.zero);
+    final bound = await controller.ensureConversationRuntimeBinding('opencode');
     expect(bound, isTrue, reason: 'Model discovery must not block history.');
-    expect(controller.isRefreshingNativeModelCatalog('cursor'), isTrue);
+    expect(controller.isRefreshingNativeModelCatalog('opencode'), isTrue);
     expect(gateway.catalogLookups, [false, true]);
     modelGate.complete();
-    await binding;
-    while (controller.isRefreshingNativeModelCatalog('cursor')) {
-      await Future<void>.delayed(Duration.zero);
-    }
+    await _waitForCatalog(controller, 'opencode');
     expect(
       (controller.targets.single.modelCatalog['models'] as List).single['name'],
       'fresh-model',
@@ -178,36 +168,38 @@ void main() {
     expect(next, ['codex', 'opencode', 'missing']);
   });
 
-  test('unused scan keeps a selected-agent model catalog', () {
-    final selected = _cursor(
+  test('scan without catalog status keeps a selected-agent model catalog', () {
+    final selected = _openCode(
       modelCatalog: {
-        'sources': ['cursor-cli'],
+        'sources': ['opencode-cli:models'],
         'models': [
-          {'name': 'composer-2.5'},
-          {'name': 'auto'},
+          {'name': 'provider/model-a'},
+          {'name': 'provider/model-b'},
         ],
       },
     );
-    final scan = _cursor(
+    final scan = _openCode(
       modelCatalog: {
+        'status': 'available',
         'sources': ['config'],
         'models': [
-          {'name': 'stale-cursor-model'},
+          {'name': 'cached-model'},
         ],
       },
     );
+    expect(scan.hasSelectedAgentModelCatalog, isFalse);
     final merged = TargetPolicy.mergeProbe(
       [selected],
-      'cursor',
+      'opencode',
       scan,
       replaceModelCatalog: false,
     );
-    expect(merged.single.modelCatalog['sources'], ['cursor-cli']);
+    expect(merged.single.modelCatalog['sources'], ['opencode-cli:models']);
     expect(
       (merged.single.modelCatalog['models'] as List).map(
         (model) => (model as Map)['name'],
       ),
-      ['composer-2.5', 'auto'],
+      ['provider/model-a', 'provider/model-b'],
     );
   });
 
@@ -285,9 +277,7 @@ void main() {
         await controller.ensureConversationRuntimeBinding('deepseek-harness'),
         isTrue,
       );
-      while (controller.isRefreshingNativeModelCatalog('deepseek-harness')) {
-        await Future<void>.delayed(Duration.zero);
-      }
+      await _waitForCatalog(controller, 'deepseek-harness');
       expect(gateway.catalogLookups, [true]);
       expect(controller.targets.single.hasSelectedAgentModelCatalog, isTrue);
       expect(
@@ -310,32 +300,32 @@ void main() {
   test(
     'a persisted native catalog is refreshed once in each process',
     () async {
-      final persisted = _cursor(
+      final persisted = _openCode(
         modelCatalog: {
-          'sources': ['cursor-cli'],
+          'sources': ['opencode-cli:models'],
           'models': [
             {'name': 'persisted'},
           ],
         },
       );
-      final refreshed = _cursor(
+      final refreshed = _openCode(
         modelCatalog: {
-          'sources': ['cursor-cli'],
+          'sources': ['opencode-cli:models'],
           'models': [
             {'name': 'fresh'},
           ],
         },
       );
       final gateway = _Gateway(
-        probes: {'cursor': persisted},
-        selectedProbes: {'cursor': refreshed},
+        probes: {'opencode': persisted},
+        selectedProbes: {'opencode': refreshed},
       );
       final controller = TargetController(
         gateway: gateway,
         snapshotRepository: _SnapshotRepository(),
         tabOrderRepository: _TabOrderRepository(),
         portableData: Object(),
-        packagedTargetIds: const ['cursor'],
+        packagedTargetIds: const ['opencode'],
         isMobileRuntime: () => false,
         onTargetsSettled: () {},
         loadSelectedConversation: () async {},
@@ -346,13 +336,10 @@ void main() {
       controller.replaceTargets([persisted]);
 
       expect(
-        await controller.ensureConversationRuntimeBinding('cursor'),
+        await controller.ensureConversationRuntimeBinding('opencode'),
         isTrue,
       );
-      await Future<void>.delayed(Duration.zero);
-      while (controller.isRefreshingNativeModelCatalog('cursor')) {
-        await Future<void>.delayed(Duration.zero);
-      }
+      await _waitForCatalog(controller, 'opencode');
       expect(gateway.catalogLookups, [true]);
       expect(
         (controller.targets.single.modelCatalog['models'] as List)
@@ -361,7 +348,7 @@ void main() {
       );
 
       expect(
-        await controller.ensureConversationRuntimeBinding('cursor'),
+        await controller.ensureConversationRuntimeBinding('opencode'),
         isTrue,
       );
       expect(gateway.catalogLookups, [true]);
@@ -371,33 +358,34 @@ void main() {
   test(
     'opening a bound agent conversation interface refreshes its native model catalog once',
     () async {
-      final incomplete = _cursor(
+      final incomplete = _openCode(
         modelCatalog: {
+          'status': 'available',
           'sources': ['config'],
           'models': [
-            {'name': 'stale-cursor-model'},
+            {'name': 'cached-model'},
           ],
         },
       );
-      final complete = _cursor(
+      final complete = _openCode(
         modelCatalog: {
-          'sources': ['cursor-cli'],
+          'sources': ['opencode-cli:models'],
           'models': [
-            {'name': 'auto'},
-            {'name': 'composer-2.5'},
+            {'name': 'provider/model-b'},
+            {'name': 'provider/model-a'},
           ],
         },
       );
       final gateway = _Gateway(
-        probes: {'cursor': incomplete},
-        selectedProbes: {'cursor': complete},
+        probes: {'opencode': incomplete},
+        selectedProbes: {'opencode': complete},
       );
       final controller = TargetController(
         gateway: gateway,
         snapshotRepository: _SnapshotRepository(),
         tabOrderRepository: _TabOrderRepository(),
         portableData: Object(),
-        packagedTargetIds: const ['cursor'],
+        packagedTargetIds: const ['opencode'],
         isMobileRuntime: () => false,
         onTargetsSettled: () {},
         loadSelectedConversation: () async {},
@@ -408,18 +396,14 @@ void main() {
       controller.replaceTargets([incomplete]);
 
       expect(
-        await controller.ensureConversationRuntimeBinding('cursor'),
+        await controller.ensureConversationRuntimeBinding('opencode'),
         isTrue,
       );
-      final deadline = DateTime.now().add(const Duration(seconds: 1));
-      while (!controller.targets.single.hasSelectedAgentModelCatalog &&
-          DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(Duration.zero);
-      }
+      await _waitForCatalog(controller, 'opencode');
       expect(gateway.catalogLookups, [true]);
       expect(
         controller.targets.single.modelCatalog['sources'],
-        contains('cursor-cli'),
+        contains('opencode-cli:models'),
       );
       expect(
         (controller.targets.single.modelCatalog['models'] as List).length,
@@ -427,7 +411,7 @@ void main() {
       );
 
       expect(
-        await controller.ensureConversationRuntimeBinding('cursor'),
+        await controller.ensureConversationRuntimeBinding('opencode'),
         isTrue,
       );
       expect(gateway.catalogLookups, [true]);
@@ -656,6 +640,14 @@ void main() {
   });
 }
 
+Future<void> _waitForCatalog(TargetController controller, String id) async {
+  if (controller.isRefreshingNativeModelCatalog(id)) {
+    await controller.changes.firstWhere(
+      (_) => !controller.isRefreshingNativeModelCatalog(id),
+    );
+  }
+}
+
 TargetCandidate _target(String id) => TargetCandidate(
   target: id,
   label: id,
@@ -666,15 +658,15 @@ TargetCandidate _target(String id) => TargetCandidate(
   adapterStatus: 'ready',
 );
 
-TargetCandidate _cursor({required Map<String, dynamic> modelCatalog}) =>
+TargetCandidate _openCode({required Map<String, dynamic> modelCatalog}) =>
     TargetCandidate(
-      target: 'cursor',
-      label: 'Cursor',
+      target: 'opencode',
+      label: 'OpenCode',
       kind: 'cli',
       status: 'detected',
       configured: true,
       confidence: 1,
-      binaryPath: ['', 'synthetic', 'bin', 'cursor-agent'].join('/'),
+      binaryPath: ['', 'synthetic', 'bin', 'opencode'].join('/'),
       adapterStatus: 'implemented',
       adapterCapabilities: const {'conversationDriver': 'implemented'},
       modelCatalog: modelCatalog,
@@ -703,7 +695,6 @@ class _Gateway implements TargetManagementGateway {
     this.catalogIds,
     this.failCatalog = false,
     this.modelGate,
-    this.modelStarted,
   });
 
   final Map<String, TargetCandidate?> probes;
@@ -713,7 +704,6 @@ class _Gateway implements TargetManagementGateway {
   final Set<String>? catalogIds;
   final bool failCatalog;
   final Completer<void>? modelGate;
-  final Completer<void>? modelStarted;
 
   var _inFlight = 0;
   var maxInFlight = 0;
@@ -754,7 +744,6 @@ class _Gateway implements TargetManagementGateway {
     try {
       await Future<void>.delayed(delays[targetId] ?? Duration.zero);
       if (enableAgentCliModelLookup) {
-        if (modelStarted?.isCompleted == false) modelStarted!.complete();
         await modelGate?.future;
       }
       if (enableAgentCliModelLookup && selectedProbes.containsKey(targetId)) {

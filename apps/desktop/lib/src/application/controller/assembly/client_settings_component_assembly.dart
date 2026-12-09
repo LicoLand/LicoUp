@@ -35,6 +35,7 @@ final class ClientSettingsComponentAssembly {
        updateController = ClientUpdateController(
          gateway: clientUpdateService,
          agentService: agentService,
+         beforeExit: agentService.stopConversationHostForUpdate,
          dataDirectory: () async => (await portableData.dataDirectory()).path,
          onStatus: (update) => reportStatus(
            chinese: update.chinese,

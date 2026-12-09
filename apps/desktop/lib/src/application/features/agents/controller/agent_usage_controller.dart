@@ -55,8 +55,7 @@ final class AgentUsageController extends ApplicationStateOwner {
 
   AgentUsageReport? _nativeProjection;
   int _projectionGeneration = 0;
-  AgentUsageReport? _viewportSource;
-  int? _viewportDays;
+  final _viewports = AgentUsageDailyCache();
   Timer? _pollingTimer;
   final Set<Object> _pollingOwners = <Object>{};
   final Object _defaultPollingOwner = Object();
@@ -92,7 +91,7 @@ final class AgentUsageController extends ApplicationStateOwner {
 
   /// Backward-compatible alias for tests and facades.
   AgentUsageReport? get scanCache =>
-      projectViewport(_nativeProjection, agentUsageDailyCacheMaxDays);
+      _viewports.read(_nativeProjection, agentUsageDailyCacheMaxDays);
 
   /// True when the native projection covers 90 days and was refreshed recently.
   bool get hasFreshScanCoverage =>
@@ -254,14 +253,7 @@ final class AgentUsageController extends ApplicationStateOwner {
   }
 
   void _applyViewport() {
-    if (identical(_viewportSource, _nativeProjection) &&
-        _viewportDays == historyDays &&
-        report != null) {
-      return;
-    }
-    _viewportSource = _nativeProjection;
-    _viewportDays = historyDays;
-    report = projectViewport(_nativeProjection, historyDays);
+    report = _viewports.read(_nativeProjection, historyDays);
   }
 
   AgentUsageReport _normalizeScanReport(

@@ -6,6 +6,13 @@ void main() {
     test('parses running and idle agents with process counters', () {
       final report = AgentResourceUsageReport.fromJson({
         'ok': true,
+        'host': {'totalMemoryBytes': '34359738368'},
+        'client': {
+          'pid': 42,
+          'name': 'LicoUp',
+          'rssBytes': 512,
+          'diskReadBytes': 40,
+        },
         'schemaVersion': 1,
         'generatedAt': '2026-07-31T12:00:00.000000000Z',
         'agents': [
@@ -44,6 +51,12 @@ void main() {
       });
 
       expect(report.schemaVersion, 1);
+      expect(report.hostTotalMemoryBytes, 34359738368);
+      expect(report.client!.pid, 42);
+      expect(report.client!.name, 'LicoUp');
+      expect(report.client!.rssBytes, 512);
+      expect(report.client!.diskReadBytes, 40);
+      expect(report.client!.diskWriteBytes, isNull);
       expect(report.agents, hasLength(2));
       final codex = report.agents.first;
       expect(codex.target, 'codex');
@@ -72,6 +85,16 @@ void main() {
         ],
         'summary': <String, Object?>{},
       });
+      expect(report.client, isNull);
+      expect(report.hostTotalMemoryBytes, isNull);
+      for (final invalid in [0, -1, 'not a number']) {
+        expect(
+          AgentResourceUsageReport.fromJson({
+            'host': {'totalMemoryBytes': invalid},
+          }).hostTotalMemoryBytes,
+          isNull,
+        );
+      }
       expect(report.agents.single.running, isTrue);
       expect(report.agents.single.totalRssBytes, 5);
     });

@@ -1,8 +1,43 @@
+import 'dart:io';
+
 import 'package:licoup/src/backend/features/settings/services/client_update_service.dart';
 import 'package:licoup/src/contracts/agent_command_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:licoup/src/platform/native_client/agent_service.dart';
+
+import 'stdio_transport_flow_control/transport_fixture.dart';
 
 void main() {
+  testWidgets(
+    'update shutdown starts only the stop helper and bounds a stuck wait',
+    (tester) async {
+      final process = SyntheticNativeProcess(
+        (_) => fail('not an RPC operation'),
+      );
+      final service = AgentService(
+        resolveCliBinary: () async => File('/synthetic/licoup'),
+        dataDirectory: () async => '/synthetic/isolated',
+        startCliExecutable: (binary, args, env) async {
+          expectSync(binary, '/synthetic/licoup');
+          expectSync(args, ['rpc', 'conversation-host', '--stop']);
+          expectSync(env?['LICOUP_CLIENT_PID'], '$pid');
+          expectSync(env?['LICOUP_HOME'], '/synthetic/isolated');
+          return process;
+        },
+      );
+      addTearDown(service.dispose);
+      var stopped = false;
+      final stop = service.stopConversationHostForUpdate().then(
+        (_) => stopped = true,
+      );
+      await tester.pump();
+      expect(stopped, isFalse);
+      await tester.pump(const Duration(milliseconds: 1500));
+      await stop;
+      expect(process.killed, isTrue);
+    },
+  );
+
   test(
     'update service binds every artifact phase to signed metadata',
     () async {
@@ -45,6 +80,7 @@ void main() {
       expect(runner.calls[0], containsAll(['--source-path', 'artifact.bin']));
       expect(runner.calls[1], isNot(contains('--source-path')));
       expect(runner.calls[2], containsAll(['--execute', 'false']));
+      expect(runner.calls[2], isNot(contains('--gui-pid')));
       expect(runner.calls[0], isNot(contains('--data-root')));
       expect(runner.calls[1], isNot(contains('--data-root')));
       expect(runner.calls[2], containsAll(['--data-root', '/data/lico']));
@@ -97,6 +133,7 @@ void main() {
         expect(args, isNot(contains('--target-release-track')));
       }
       expect(runner.calls[2], containsAll(['--execute', 'true']));
+      expect(runner.calls[2][runner.calls[2].indexOf('--gui-pid') + 1], '$pid');
       expect(runner.calls[0], isNot(contains('--data-root')));
       expect(runner.calls[1], isNot(contains('--data-root')));
       expect(runner.calls[2], containsAll(['--data-root', '/data/lico']));

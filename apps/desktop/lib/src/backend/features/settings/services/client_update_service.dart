@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:licoup/src/contracts/agent_command_runner.dart';
 import 'package:licoup/src/contracts/client_update_models.dart';
 import 'package:licoup/src/contracts/client_update_gateway.dart';
@@ -136,6 +138,7 @@ class ClientUpdateService implements ClientUpdateGateway {
   Future<ClientUpdateStatus> apply({
     required AgentCommandRunner agentService,
     required bool execute,
+    int? guiPid,
     String manifestPath = '',
     String publicKeysPath = '',
     String revocationPath = '',
@@ -155,6 +158,7 @@ class ClientUpdateService implements ClientUpdateGateway {
       repo.trim().isEmpty ? kClientUpdateGithubRepo : repo.trim(),
       '--execute',
       execute ? 'true' : 'false',
+      if (execute) ...['--gui-pid', '${guiPid ?? pid}'],
     ];
     if (!github) {
       args

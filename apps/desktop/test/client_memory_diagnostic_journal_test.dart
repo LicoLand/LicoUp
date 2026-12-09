@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/features/conversations/client_memory_diagnostic_journal.dart';
 import 'package:licoup/src/contracts/client_memory_diagnostics.dart';
-import 'package:licoup/src/platform/client_resource_usage_probe.dart';
 
 final class _CollectingSink implements ClientMemoryDiagnosticSink {
   final records = <ClientMemoryDiagnosticRecord>[];
@@ -12,25 +11,13 @@ final class _CollectingSink implements ClientMemoryDiagnosticSink {
   }
 }
 
-final class _RssProbe implements ClientResourceUsageProbe {
-  _RssProbe(this.readings);
-
-  final List<int> readings;
-  int calls = 0;
-
-  @override
-  bool get supported => true;
-
-  @override
-  ResourceProbeReading read() {
+int Function() _rssSequence(List<int> readings) {
+  var calls = 0;
+  return () {
     final rss = readings[calls < readings.length ? calls : readings.length - 1];
     calls += 1;
-    return ResourceProbeReading(
-      rssBytes: rss,
-      diskReadBytes: 0,
-      diskWriteBytes: 0,
-    );
-  }
+    return rss;
+  };
 }
 
 void main() {
@@ -38,7 +25,7 @@ void main() {
     final sink = _CollectingSink();
     final journal = ClientMemoryDiagnosticJournal(
       sink: sink,
-      probe: _RssProbe([10 * 1024 * 1024]),
+      rssBytes: _rssSequence([10 * 1024 * 1024]),
       now: () => DateTime.utc(2026, 9, 7, 9),
       maxRssBytes: () => 12 * 1024 * 1024,
     );
@@ -69,7 +56,11 @@ void main() {
     final sink = _CollectingSink();
     final journal = ClientMemoryDiagnosticJournal(
       sink: sink,
-      probe: _RssProbe([20 * 1024 * 1024, 30 * 1024 * 1024, 60 * 1024 * 1024]),
+      rssBytes: _rssSequence([
+        20 * 1024 * 1024,
+        30 * 1024 * 1024,
+        60 * 1024 * 1024,
+      ]),
       now: () => DateTime.utc(2026, 9, 7, 9),
       maxRssBytes: () => 60 * 1024 * 1024,
     );
@@ -114,7 +105,7 @@ void main() {
     final sink = _CollectingSink();
     final journal = ClientMemoryDiagnosticJournal(
       sink: sink,
-      probe: _RssProbe([8 * 1024 * 1024]),
+      rssBytes: _rssSequence([8 * 1024 * 1024]),
       now: () => DateTime.utc(2026, 9, 7, 9),
       maxRssBytes: () => 8 * 1024 * 1024,
     );

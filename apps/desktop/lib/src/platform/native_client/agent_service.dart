@@ -470,6 +470,38 @@ class AgentService
     return _mcpActions.executeHttpTransfer(preview, confirmed: confirmed);
   }
 
+  /// The CLI stop command waits for host-owner.lock to be released. It is
+  /// an executable control command, not a JSON-producing cli.execute request.
+  Future<void> stopConversationHostForUpdate() {
+    Process? helper;
+    var expired = false;
+    Future<void> stop() async {
+      final binary = await _processContext.resolveCliBinary();
+      if (binary == null || expired) return;
+      final environment = await _processContext.buildEnvironment();
+      if (expired) return;
+      final process = helper = await _processContext.startProcess(
+        binary.path,
+        const ['rpc', 'conversation-host', '--stop'],
+        environment,
+      );
+      process.stdout.drain<void>().ignore();
+      process.stderr.drain<void>().ignore();
+      if (expired) process.kill();
+      await process.stdin.close();
+      await process.exitCode;
+    }
+
+    return stop().timeout(
+      const Duration(milliseconds: 1500),
+      onTimeout: () {
+        expired = true;
+        // Only stop the helper waiting for the old host, never the host itself.
+        helper?.kill();
+      },
+    );
+  }
+
   Future<void> dispose() {
     return _stdioRpcTransport.dispose();
   }

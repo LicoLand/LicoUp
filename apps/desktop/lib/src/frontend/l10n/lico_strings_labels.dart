@@ -72,8 +72,12 @@ extension LicoStringsLabels on LicoStrings {
       ? '从 GitHub 发布源检测并安装已签名的公开更新。不需要商店账号。'
       : 'Detect and install signed public updates from the GitHub release source. No store account required.';
   String get checkUpdate => isChinese ? '检查更新' : 'Check Update';
+  String get downloadUpdate => isChinese ? '下载更新' : 'Download update';
+  String get downloadingUpdate => isChinese ? '正在下载…' : 'Downloading…';
+  String get verifyingUpdate => isChinese ? '正在校验…' : 'Verifying…';
   String get downloadToLocal => isChinese ? '下载到本地' : 'Download to local';
   String get updateAndRestart => isChinese ? '更新并重启' : 'Update and Restart';
+  String get updateLocked => isChinese ? '更新已锁定' : 'Update locked';
   String get updateSource => isChinese ? '更新源' : 'Source';
   String get updateSourceGithub => isChinese ? 'GitHub 发布源' : 'GitHub releases';
   String get sourceAddress => isChinese ? '源地址' : 'Source address';

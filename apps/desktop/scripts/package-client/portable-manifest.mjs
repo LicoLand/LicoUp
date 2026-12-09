@@ -28,6 +28,7 @@ import {
   targetSkippedModules,
 } from "./module-selection.mjs";
 import { packageSigningPolicyRecord } from "./macos/signing.mjs";
+import { clientProductIdentity } from "./product-identity.mjs";
 
 const clientSourceRoots = CANONICAL_CLIENT_SOURCE_ROOTS;
 
@@ -186,6 +187,7 @@ export function preparePortableManifest(
   const sourceBinding = packageSourceStateBinding(options);
   const manifest = {
     schemaVersion: packageClientSchemas.bundleManifest,
+    ...clientProductIdentity(options),
     generatedAt: new Date().toISOString(),
     sourceStateDigest: sourceBinding.digest,
     sourceStateDigestProvenance: sourceBinding.provenance,

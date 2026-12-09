@@ -37,30 +37,20 @@ void main() {
   test('state namespaces mirror the desktop channels per surface', () {
     final namespaces = dashboardMobileBundle.stateNamespaces;
 
-    expect(namespaces, hasLength(4));
-    for (final namespace in namespaces) {
-      expect(namespace.profileId, LayoutProfileId.parse('dashboard'));
-      expect(namespace.surface, LayoutRuntimeSurface.mobile);
-    }
-    expect(
-      namespaces
-          .where((value) => value.destination == ClientSection.agents)
-          .map((value) => value.surfaceId)
-          .toSet(),
-      {
-        LayoutStateChannels.agentsHistory.id,
-        LayoutStateChannels.agentsSidebar.id,
-      },
-    );
-    expect(
-      namespaces
-          .where((value) => value.destination == ClientSection.settings)
-          .map((value) => value.surfaceId)
-          .toSet(),
-      {
-        LayoutStateChannels.settingsScroll.id,
-        LayoutStateChannels.settingsSection.id,
-      },
-    );
+    expect(namespaces, {
+      for (final (destination, channel) in const [
+        (ClientSection.agents, LayoutStateChannels.agentsHistory),
+        (ClientSection.agents, LayoutStateChannels.agentsSidebar),
+        (ClientSection.agents, LayoutStateChannels.agentsSidebarSide),
+        (ClientSection.settings, LayoutStateChannels.settingsScroll),
+        (ClientSection.settings, LayoutStateChannels.settingsSection),
+      ])
+        LayoutStateNamespace(
+          profileId: LayoutProfileId.parse('dashboard'),
+          surface: LayoutRuntimeSurface.mobile,
+          destination: destination,
+          channel: channel,
+        ),
+    });
   });
 }

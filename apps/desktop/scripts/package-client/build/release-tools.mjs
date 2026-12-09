@@ -11,11 +11,10 @@ import {
 } from "../../../../../tools/scripts/lib/client-release-targets.mjs";
 import {
   binarySuffix,
-  clientProductVersion,
-  clientReleaseTrack,
   nativeArtifactsDirectory,
 } from "./native.mjs";
 import { CLI_RELEASE_MIGRATION_TOOL } from "../cli-release/release-pin.mjs";
+import { clientProductIdentity } from "../product-identity.mjs";
 
 // The standalone migration tool is a release asset, not a bundle resource. Its
 // binary arrives in the pinned LicoUp-CLI release archive beside the sidecars
@@ -104,8 +103,7 @@ export function buildReleaseTools(
   // Product identity inputs remain the Desktop-controlled publication contract;
   // resolving them here keeps an invalid manifest or track fail-closed even
   // though the binaries themselves are produced by the CLI workspace.
-  clientProductVersion();
-  clientReleaseTrack(process.env);
+  clientProductIdentity(options);
   if (!cliRelease?.members?.includes(CLI_RELEASE_MIGRATION_TOOL)) {
     packageFailure("migration_tool_cli_release_unstaged");
   }

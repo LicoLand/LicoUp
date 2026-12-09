@@ -71,6 +71,9 @@ final class SearchProjectionProducer
 
   final ClientController _controller;
   final SearchCatalogReader _readCatalog;
+  // Sessions are replaced on revision. Do not rejoin the same message thread
+  // on every keystroke or unrelated application notification.
+  final _documentsBySession = Expando<AgentConversationSearchDocument>();
   final AgentConversationSearchIndex _index = AgentConversationSearchIndex();
   late final List<StreamSubscription<ApplicationChange>> _subscriptions;
   final StreamController<ProjectionUpdate<SearchProjection>> _changes =
@@ -126,22 +129,17 @@ final class SearchProjectionProducer
 
   SearchProjection _read(String query, bool open) {
     final trimmed = query.trim();
-    final catalog = _readCatalog(_localeCode);
-    final documents = <AgentConversationSearchDocument>[];
-    for (final entry in _controller.conversationSessionsByAgent.entries) {
-      for (final session in entry.value) {
-        documents.add(
-          AgentConversationSearchDocument(
-            agentId: entry.key,
-            sessionId: session.id,
-            title: session.title,
-            content: _sessionContent(session),
-            updatedAt: DateTime.tryParse(session.updatedAt),
-          ),
-        );
-      }
+    if (trimmed.isEmpty) {
+      if (_index.documentCount > 0) _index.rebuild(const []);
+      return SearchProjection(
+        query: query,
+        open: open,
+        results: const [],
+        phase: PresentationPhase.idle,
+      );
     }
-    _index.rebuild(documents);
+    final catalog = _readCatalog(_localeCode);
+    _index.rebuild(_conversationDocuments());
     final conversationHits = [
       for (final hit in _index.search(trimmed, limit: 50))
         SearchResultProjection(
@@ -176,8 +174,29 @@ final class SearchProjectionProducer
       query: query,
       results: results,
       open: open,
-      phase: trimmed.isEmpty ? PresentationPhase.idle : PresentationPhase.ready,
+      phase: PresentationPhase.ready,
     );
+  }
+
+  Iterable<AgentConversationSearchDocument> _conversationDocuments() sync* {
+    for (final entry in _controller.conversationSessionsByAgent.entries) {
+      for (final session in entry.value) {
+        final cached = _documentsBySession[session];
+        if (cached != null && cached.agentId == entry.key) {
+          yield cached;
+        } else {
+          final document = AgentConversationSearchDocument(
+            agentId: entry.key,
+            sessionId: session.id,
+            title: session.title,
+            content: _sessionContent(session),
+            updatedAt: DateTime.tryParse(session.updatedAt),
+          );
+          _documentsBySession[session] = document;
+          yield document;
+        }
+      }
+    }
   }
 
   List<SearchResultProjection> _flattenResults(

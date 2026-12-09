@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { clientProductIdentity } from "../product-identity.mjs";
 
 import {
   packageClientRuntime,
@@ -32,16 +33,15 @@ export function macosCustodyHelperPaths(appDir) {
   };
 }
 
-export function stageMacosCustodyMetadata(appDir) {
+export function stageMacosCustodyMetadata(appDir, options) {
   const helper = macosCustodyHelperPaths(appDir);
-  const version = JSON.parse(readFileSync(path.join(
-    packageClientRuntime.workspaceRoot, "tools", "client-version.json",
-  ), "utf8"));
+  const version = clientProductIdentity(options);
   const plist = readFileSync(path.join(
     packageClientRuntime.flutterClientRoot, "macos", "CustodyHelper", "Info.plist",
   ), "utf8")
     .replaceAll("$(PRODUCT_VERSION)", version.productVersion)
-    .replaceAll("$(BUILD_NUMBER)", String(version.buildNumber));
+    .replaceAll("$(BUILD_NUMBER)", String(version.buildNumber))
+    .replaceAll("$(RELEASE_TRACK)", version.releaseTrack);
   mkdirSync(path.dirname(helper.executablePath), { recursive: true });
   writeFileSync(helper.infoPath, plist, "utf8");
   return helper;
@@ -49,16 +49,20 @@ export function stageMacosCustodyMetadata(appDir) {
 
 export function updateMacosAppMetadata(bundle, options) {
   if (options.platform !== "macos") return;
-  const plistPath = path.join(
-    macosAppDirFromBundle(bundle),
-    "Contents",
-    "Info.plist",
-  );
+  stampMacosAppPlist(macosAppDirFromBundle(bundle), options);
+}
+
+export function stampMacosAppPlist(appDir, options) {
+  const plistPath = path.join(appDir, "Contents", "Info.plist");
+  const version = clientProductIdentity(options);
   if (!existsSync(plistPath)) packageFailure("macos_info_plist_missing");
   for (const [key, value] of [
     ["CFBundleIdentifier", packageClientRuntime.bundleId],
     ["CFBundleName", "LicoUp"],
     ["CFBundleDisplayName", "LicoUp"],
+    ["CFBundleShortVersionString", version.productVersion],
+    ["CFBundleVersion", String(version.buildNumber)],
+    ["LicoReleaseTrack", version.releaseTrack],
     [
       "NSHumanReadableCopyright",
       "Copyright (c) 2026 LicoLand. All rights reserved.",
@@ -73,4 +77,12 @@ export function updateMacosAppMetadata(bundle, options) {
       },
     );
   }
+}
+
+// Direct Flutter builds assemble the helper through Xcode instead of package-client.
+// Stamp both plists before the caller seals the helper and then the enclosing app.
+export function stampLocalMacosBundle(appDir, options) {
+  if (!existsSync(macosCustodyHelperPaths(appDir).executablePath)) packageFailure("custody_helper_missing");
+  stageMacosCustodyMetadata(appDir, options);
+  stampMacosAppPlist(appDir, options);
 }

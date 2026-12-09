@@ -95,11 +95,17 @@ class TargetCandidate {
     if (sources.any((source) => selected.contains(source.toString()))) {
       return true;
     }
-    // Any catalog the native lookup already marked available with concrete
-    // models counts as discovered — the source vocabulary grows with the
-    // CLI's live lookup lanes and must not reject them here.
+    // Any non-passive catalog the native lookup already marked available with
+    // concrete models counts as discovered — passive config/history scans stay
+    // fallbacks so opening an Agent still triggers its live catalog lookup and
+    // background rescans never clobber a discovered live catalog.
+    const passiveSources = {'config', 'history', 'kilo-vscode-state'};
+    final hasLiveOrStoreSource = sources
+        .map((source) => source.toString().trim())
+        .any((source) => source.isNotEmpty && !passiveSources.contains(source));
     final models = modelCatalog['models'];
-    return modelCatalog['status'] == 'available' &&
+    return hasLiveOrStoreSource &&
+        modelCatalog['status'] == 'available' &&
         models is List &&
         models.isNotEmpty;
   }

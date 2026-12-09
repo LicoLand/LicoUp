@@ -53,6 +53,7 @@ abstract interface class ClientUpdateGateway {
   Future<ClientUpdateStatus> apply({
     required AgentCommandRunner agentService,
     required bool execute,
+    int? guiPid,
     String manifestPath = '',
     String publicKeysPath = '',
     String revocationPath = '',

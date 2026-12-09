@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import fs from "node:fs/promises";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sanitizeError } from "../../../tools/scripts/lib/sanitize-error.mjs";
 import { macosCustodyHelper, macosCustodyHelperPaths } from "./package-client/macos/metadata.mjs";
+import { clientProductIdentity } from "./package-client/product-identity.mjs";
 
 const workspaceRoot = path.resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const localProfile = process.argv.slice(2).includes("--local");
@@ -44,19 +45,17 @@ async function readJson(filePath) {
   return JSON.parse(await fs.readFile(filePath, "utf8"));
 }
 
-async function readText(filePath) {
-  return fs.readFile(filePath, "utf8");
+function readPlist(filePath) {
+  return JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", filePath]));
 }
 
 function appExecutablePath(root, appName, executableName = "licoup") {
   return path.join(root, appName, "Contents", "MacOS", executableName);
 }
 
-function plistHasString(plist, key, value) {
-  const pattern = new RegExp(
-    `<key>${key}</key>\\s*<string>${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</string>`
-  );
-  return pattern.test(plist);
+function matchesProductIdentity(plist, identity) {
+  return plist.CFBundleShortVersionString === identity.productVersion &&
+    plist.CFBundleVersion === String(identity.buildNumber) && plist.LicoReleaseTrack === identity.releaseTrack;
 }
 
 function executableArchitectures(executable) {
@@ -69,7 +68,7 @@ function executableArchitectures(executable) {
 }
 
 export async function verifyMacosCustodyHelper(appPath, {
-  provisioned = false, architectures = executableArchitectures,
+  provisioned = false, architectures = executableArchitectures, identity = clientProductIdentity(),
 } = {}) {
   const missing = [];
   const helper = macosCustodyHelperPaths(appPath);
@@ -79,13 +78,15 @@ export async function verifyMacosCustodyHelper(appPath, {
   if (!(await fileExists(helper.infoPath))) {
     missing.push("custody Info.plist missing");
   } else {
-    const plist = await readText(helper.infoPath);
+    const plist = readPlist(helper.infoPath);
+    if (!matchesProductIdentity(plist, identity)) missing.push("custody product identity mismatch");
     for (const [key, value] of [["CFBundleIdentifier", macosCustodyHelper.bundleId],
       ["CFBundleExecutable", macosCustodyHelper.executableName], ["CFBundlePackageType", "APPL"]]) {
-      if (!plistHasString(plist, key, value)) missing.push(`custody ${key} invalid`);
+      if (plist[key] !== value) missing.push(`custody ${key} invalid`);
     }
   }
-  for (const stale of ["licoup-cli", "licoup", "lico-gateway", "lico-agent", "licoup-migrate"]) {
+  // licoup in Contents/MacOS is the Flutter executable; the CLI is nested in Helpers.
+  for (const stale of ["licoup-cli", "lico-gateway", "lico-agent", "licoup-migrate"]) {
     const stalePath = path.join(appPath, "Contents", "MacOS", stale);
     if (await fileExists(stalePath) || await fs.lstat(stalePath).then(() => true).catch(() => false)) {
       missing.push(`unexpected MacOS entry: ${stale}`);
@@ -100,6 +101,7 @@ export async function verifyMacosCustodyHelper(appPath, {
 async function main() {
   if (localProfile && custodySigning) throw new Error("macOS signing verification modes conflict");
   const missing = [];
+  const identity = clientProductIdentity();
   for (const { kind, root, appName } of roots) {
     const appPath = path.join(root, appName);
     const flutterSize = await fileSize(appExecutablePath(root, appName));
@@ -119,15 +121,16 @@ async function main() {
     if (!(await fileExists(plistPath))) {
       missing.push(`${appPath} missing Info.plist`);
     } else {
-      const plist = await readText(plistPath);
-      if (!plistHasString(plist, "CFBundleName", "LicoUp")) {
+      const plist = readPlist(plistPath);
+      if (!matchesProductIdentity(plist, identity)) missing.push(`${kind}: app product identity mismatch`);
+      if (plist.CFBundleName !== "LicoUp") {
         missing.push(`${appPath} CFBundleName must be LicoUp`);
       }
-      if (!plistHasString(plist, "CFBundleDisplayName", "LicoUp")) {
+      if (plist.CFBundleDisplayName !== "LicoUp") {
         missing.push(`${appPath} CFBundleDisplayName must be LicoUp`);
       }
     }
-    missing.push(...(await verifyMacosCustodyHelper(appPath, { provisioned: custodySigning }))
+    missing.push(...(await verifyMacosCustodyHelper(appPath, { provisioned: custodySigning, identity }))
       .map((failure) => `${kind}: ${failure}`));
     for (const relativePath of [
       path.join("package-metadata", "licoup", "packaging-modules.json"),
@@ -143,6 +146,9 @@ async function main() {
     const manifestPath = path.join(root, "package-metadata", "licoup", "packaging-modules.json");
     if (await fileExists(manifestPath)) {
       const manifest = await readJson(manifestPath);
+      if (Object.entries(identity).some(([key, value]) => manifest[key] !== value)) {
+        missing.push(`${kind}: portable product identity mismatch`);
+      }
       if (manifest.platform !== "macos") {
         missing.push(`${root} macOS package manifest has platform=${manifest.platform}`);
       }

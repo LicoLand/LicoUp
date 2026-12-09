@@ -22,6 +22,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import { installMacosApplication } from "../../../tools/scripts/lib/macos-app-lifecycle.mjs";
+import { stampLocalMacosBundle } from "./package-client/macos/metadata.mjs";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 const repoRoot = path.resolve(desktopRoot, "../..");
@@ -219,6 +220,7 @@ async function main() {
   const sourceApp = path.join(desktopRoot, "build/macos/Build/Products/Release/LicoUp.app");
   if (!existsSync(sourceApp)) throw new Error("flutter build did not produce LicoUp.app");
 
+  stampLocalMacosBundle(sourceApp);
   signApp(sourceApp, options.signIdentity);
 
   const result = installMacosApplication({

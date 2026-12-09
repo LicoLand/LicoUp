@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -72,26 +72,6 @@ export function stageNativeSidecars(
     }
   }
   return release;
-}
-
-export function clientReleaseTrack(environment = process.env) {
-  const value = String(environment.LICO_CLIENT_RELEASE_TRACK || "nightly").trim();
-  if (value !== "nightly" && value !== "stable") {
-    throw new Error("LICO_CLIENT_RELEASE_TRACK must be nightly or stable");
-  }
-  return value;
-}
-
-export function clientProductVersion() {
-  const manifest = JSON.parse(readFileSync(
-    path.join(packageClientRuntime.workspaceRoot, "tools", "client-version.json"),
-    "utf8",
-  ));
-  const version = String(manifest.productVersion || "").trim();
-  if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) {
-    throw new Error(`Invalid productVersion in tools/client-version.json: ${version}`);
-  }
-  return version;
 }
 
 export function binarySuffix(platform) {

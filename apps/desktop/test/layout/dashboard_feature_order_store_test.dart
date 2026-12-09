@@ -27,9 +27,9 @@ void main() {
   test('first run yields the four-entry default order', () async {
     expect(await store.load(portableData), [
       'agentHub',
+      'statsPanel',
       'modelGateway',
       'devices',
-      'statsPanel',
     ]);
   });
 
@@ -40,23 +40,26 @@ void main() {
     expect(await store.load(portableData), custom);
   });
 
-  test('unknown stored ids are ignored and missing defaults appended', () async {
-    final file = File(
-      '${tempDir.path}/client-state/dashboard-feature-order.json',
-    );
-    await file.parent.create(recursive: true);
-    await file.writeAsString(
-      '{"schemaVersion": 1, "order": ["chatChannels", "retroPane", "agentHub",'
-      ' "agentHub", " "]}',
-    );
+  test(
+    'unknown stored ids are ignored and missing defaults appended',
+    () async {
+      final file = File(
+        '${tempDir.path}/client-state/dashboard-feature-order.json',
+      );
+      await file.parent.create(recursive: true);
+      await file.writeAsString(
+        '{"schemaVersion": 1, "order": ["chatChannels", "retroPane", "devices",'
+        ' "devices", " "]}',
+      );
 
-    expect(await store.load(portableData), [
-      'agentHub',
-      'modelGateway',
-      'devices',
-      'statsPanel',
-    ]);
-  });
+      expect(await store.load(portableData), [
+        'devices',
+        'agentHub',
+        'statsPanel',
+        'modelGateway',
+      ]);
+    },
+  );
 
   test('save normalizes unknown ids instead of persisting them', () async {
     await store.save(portableData, ['statsPanel', 'unknownPane']);

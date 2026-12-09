@@ -119,12 +119,12 @@ class _ClientUpdateSettingsCardState extends State<ClientUpdateSettingsCard> {
       repo: repository,
       githubReleaseUrl: status.githubReleaseUrl,
     );
-    final statusLabel = _updateStatusLabel(
-      phase,
-      strings.isChinese,
-      availableVersion: status.availableVersion,
-    );
-    final statusColor = _updateStatusColor(phase, colors);
+    final statusLabel = applyLocked && phase != ClientUpdatePhase.blocked
+        ? strings.updateLocked
+        : _updateStatusLabel(phase, strings, status.availableVersion);
+    final statusColor = applyLocked
+        ? colors.warning
+        : _updateStatusColor(phase, colors);
     final failureDetail = phase == ClientUpdatePhase.failed
         ? _updateFailureDetail(status.errorCode, strings.isChinese)
         : '';
@@ -149,23 +149,22 @@ class _ClientUpdateSettingsCardState extends State<ClientUpdateSettingsCard> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: LicoContentSpacing.item,
+                runSpacing: LicoContentSpacing.compact,
                 children: [
-                  Expanded(
-                    child: _UpdateHeadline(
-                      version: status.runningVersion.isEmpty
-                          ? strings.notSelected
-                          : status.runningVersion,
-                      channel:
-                          status.runningReleaseTrack == ReleaseTrack.nightly
-                          ? strings.nightlyChannel
-                          : strings.stableChannel,
-                      statusLabel: statusLabel,
-                      statusColor: statusColor,
-                    ),
+                  _UpdateHeadline(
+                    version: status.runningVersion.isEmpty
+                        ? strings.notSelected
+                        : status.runningVersion,
+                    channel: status.runningReleaseTrack == ReleaseTrack.nightly
+                        ? strings.nightlyChannel
+                        : strings.stableChannel,
+                    statusLabel: statusLabel,
+                    statusColor: statusColor,
                   ),
-                  const SizedBox(width: LicoContentSpacing.item),
                   _updateFlowPhase(phase)
                       ? FilledButton(
                           key: const Key('client-update-apply-restart'),
@@ -173,7 +172,27 @@ class _ClientUpdateSettingsCardState extends State<ClientUpdateSettingsCard> {
                           onPressed: canDownload
                               ? _downloadFromGithub
                               : (canApply ? _applyAndRestart : null),
-                          child: Text(strings.updateAndRestart),
+                          child: switch (phase) {
+                            ClientUpdatePhase.updateAvailable => Text(
+                              strings.downloadUpdate,
+                            ),
+                            ClientUpdatePhase.downloading ||
+                            ClientUpdatePhase.verifying => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: LicoContentSpacing.compact,
+                              children: [
+                                SizedBox.square(
+                                  dimension: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.6,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                                Text(statusLabel),
+                              ],
+                            ),
+                            _ => Text(strings.updateAndRestart),
+                          },
                         )
                       : OutlinedButton(
                           key: const Key('client-update-check-github'),
@@ -299,19 +318,11 @@ class _UpgradeBlockers extends StatelessWidget {
           if (admission.blockers.isNotEmpty) ...[
             const SizedBox(height: LicoContentSpacing.inline),
             for (final blocker in admission.blockers)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text(
-                  _blockerLine(blocker),
-                  key: Key(
-                    'client-update-blocker-${blocker.owner.wireName}-${blocker.identity}',
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+              _BlockerRow(
+                key: Key(
+                  'client-update-blocker-${blocker.owner.wireName}-${blocker.identity}',
                 ),
+                blocker: blocker,
               ),
           ],
           if (admission.truncated)
@@ -331,14 +342,81 @@ class _UpgradeBlockers extends StatelessWidget {
   }
 }
 
-String _blockerLine(ClientUpdateBlocker blocker) {
-  final parts = <String>[
-    if (blocker.owner.wireName.isNotEmpty) blocker.owner.wireName,
-    if (blocker.kind.isNotEmpty) blocker.kind,
-    if (blocker.state.isNotEmpty) blocker.state,
-    if (blocker.identity.isNotEmpty) blocker.identity,
-  ];
-  return parts.join(' · ');
+class _BlockerRow extends StatelessWidget {
+  const _BlockerRow({super.key, required this.blocker});
+
+  final ClientUpdateBlocker blocker;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.licoColors;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(top: LicoContentSpacing.inline),
+      padding: const EdgeInsets.all(LicoContentSpacing.compact),
+      decoration: BoxDecoration(
+        color: colors.text.withValues(alpha: 0.035),
+        borderRadius: BorderRadius.circular(LicoRadius.chip),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: LicoContentSpacing.inline,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: LicoContentSpacing.compact,
+            runSpacing: LicoContentSpacing.inline,
+            children: [
+              if (blocker.owner.wireName.isNotEmpty)
+                Text(
+                  blocker.owner.wireName,
+                  style: text.labelMedium?.copyWith(
+                    color: colors.text,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              if (blocker.state.isNotEmpty)
+                _UpdateBadge(
+                  fill: colors.warning.withValues(alpha: 0.10),
+                  stroke: colors.warning.withValues(alpha: 0.24),
+                  child: Text(
+                    blocker.state,
+                    style: text.labelSmall?.copyWith(color: colors.warning),
+                  ),
+                ),
+            ],
+          ),
+          Row(
+            spacing: LicoContentSpacing.compact,
+            children: [
+              Expanded(
+                child: Text(
+                  blocker.kind,
+                  style: text.bodySmall?.copyWith(color: colors.textSecondary),
+                ),
+              ),
+              if (blocker.identity.isNotEmpty)
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text(
+                      blocker.identity,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(
+                        color: colors.textMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 bool _updateFlowPhase(ClientUpdatePhase phase) => switch (phase) {
@@ -379,51 +457,93 @@ class _UpdateHeadline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    final text = Theme.of(context).textTheme;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: LicoContentSpacing.compact,
+      runSpacing: LicoContentSpacing.inline,
       children: [
-        Flexible(
-          child: Text(
-            '$version · $channel',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: colors.text,
-              fontWeight: FontWeight.w600,
-            ),
+        Text(
+          version,
+          key: const Key('client-update-version'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.titleSmall?.copyWith(
+            color: colors.text,
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        if (statusLabel.isNotEmpty) ...[
-          const SizedBox(width: LicoContentSpacing.item),
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: statusColor,
-              shape: BoxShape.circle,
-            ),
+        _UpdateBadge(
+          fill: colors.text.withValues(alpha: 0.05),
+          stroke: colors.line,
+          child: Text(
+            channel,
+            key: const Key('client-update-channel'),
+            style: text.labelSmall?.copyWith(color: colors.textSecondary),
           ),
-          const SizedBox(width: LicoContentSpacing.inline),
-          Flexible(
-            flex: 0,
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                statusLabel,
-                key: const Key('client-update-status'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: statusColor,
-                  fontWeight: FontWeight.w500,
+        ),
+        if (statusLabel.isNotEmpty)
+          _UpdateBadge(
+            fill: statusColor.withValues(alpha: 0.10),
+            stroke: statusColor.withValues(alpha: 0.24),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: LicoContentSpacing.inline,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
+                Flexible(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      statusLabel,
+                      key: const Key('client-update-status'),
+                      style: text.labelMedium?.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
       ],
     );
   }
+}
+
+class _UpdateBadge extends StatelessWidget {
+  const _UpdateBadge({
+    required this.fill,
+    required this.stroke,
+    required this.child,
+  });
+
+  final Color fill;
+  final Color stroke;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(
+      horizontal: LicoContentSpacing.compact,
+      vertical: 2,
+    ),
+    decoration: BoxDecoration(
+      color: fill,
+      borderRadius: BorderRadius.circular(LicoRadius.chip),
+      border: Border.all(color: stroke, width: 0),
+    ),
+    child: child,
+  );
 }
 
 class _AdvancedDisclosure extends StatelessWidget {
@@ -573,36 +693,38 @@ class _InfoLine extends StatelessWidget {
 
 String _updateStatusLabel(
   ClientUpdatePhase phase,
-  bool chinese, {
-  String availableVersion = '',
-}) => switch (phase) {
-  ClientUpdatePhase.idle => '',
-  ClientUpdatePhase.checking => chinese ? '正在检查…' : 'Checking…',
-  ClientUpdatePhase.upToDate => chinese ? '已是最新版本' : 'Up to date',
-  ClientUpdatePhase.unavailable => chinese ? '暂无更新资料' : 'No update info',
-  ClientUpdatePhase.updateAvailable =>
-    availableVersion.isNotEmpty
-        ? (chinese
-              ? '新版本 $availableVersion 可用'
-              : 'Version $availableVersion available')
-        : (chinese ? '有可用更新' : 'Update available'),
-  ClientUpdatePhase.downloading => chinese ? '正在下载…' : 'Downloading…',
-  ClientUpdatePhase.downloaded => chinese ? '下载完成' : 'Downloaded',
-  ClientUpdatePhase.verifying => chinese ? '正在验证…' : 'Verifying…',
-  ClientUpdatePhase.verified ||
-  ClientUpdatePhase.applyPlanned => chinese ? '可以更新并重启' : 'Ready to restart',
-  ClientUpdatePhase.blocked =>
-    chinese ? '等待未完成的任务' : 'Waiting for unfinished work',
-  ClientUpdatePhase.applied => chinese ? '更新已安装' : 'Update installed',
-  ClientUpdatePhase.failed => chinese ? '更新失败' : 'Update failed',
-};
+  LicoStrings strings,
+  String availableVersion,
+) {
+  final chinese = strings.isChinese;
+  return switch (phase) {
+    ClientUpdatePhase.idle => '',
+    ClientUpdatePhase.checking => chinese ? '正在检查…' : 'Checking…',
+    ClientUpdatePhase.upToDate => chinese ? '已是最新版本' : 'Up to date',
+    ClientUpdatePhase.unavailable => chinese ? '暂无更新资料' : 'No update info',
+    ClientUpdatePhase.updateAvailable =>
+      availableVersion.isNotEmpty
+          ? strings.updateAvailableNamed(availableVersion)
+          : (chinese ? '有可用更新' : 'Update available'),
+    ClientUpdatePhase.downloading => strings.downloadingUpdate,
+    ClientUpdatePhase.downloaded => chinese ? '下载完成' : 'Downloaded',
+    ClientUpdatePhase.verifying => strings.verifyingUpdate,
+    ClientUpdatePhase.verified ||
+    ClientUpdatePhase.applyPlanned => chinese ? '可以更新并重启' : 'Ready to restart',
+    ClientUpdatePhase.blocked =>
+      chinese ? '等待未完成的任务' : 'Waiting for unfinished work',
+    ClientUpdatePhase.applied => chinese ? '更新已安装' : 'Update installed',
+    ClientUpdatePhase.failed => chinese ? '更新失败' : 'Update failed',
+  };
+}
 
 Color _updateStatusColor(ClientUpdatePhase phase, LicoThemeColors colors) =>
     switch (phase) {
-      ClientUpdatePhase.upToDate || ClientUpdatePhase.applied => colors.success,
-      ClientUpdatePhase.updateAvailable ||
+      ClientUpdatePhase.upToDate ||
+      ClientUpdatePhase.applied ||
       ClientUpdatePhase.verified ||
-      ClientUpdatePhase.applyPlanned => colors.accent,
+      ClientUpdatePhase.applyPlanned => colors.success,
+      ClientUpdatePhase.updateAvailable => colors.accent,
       ClientUpdatePhase.blocked => colors.warning,
       ClientUpdatePhase.failed => colors.error,
       _ => colors.textSecondary,

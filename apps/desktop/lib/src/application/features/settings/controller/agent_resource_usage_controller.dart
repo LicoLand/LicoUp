@@ -1,8 +1,9 @@
 import 'dart:async';
-
-import 'package:licoup/src/application/state/application_signal.dart';
+import 'dart:io';
 
 import 'package:licoup/src/application/features/settings/contracts/agent_resource_usage_gateway.dart';
+import 'package:licoup/src/application/features/settings/controller/client_resource_usage_controller.dart';
+import 'package:licoup/src/application/state/application_signal.dart';
 import 'package:licoup/src/contracts/agent_resource_usage_models.dart';
 
 const int agentResourceUsageMaxSamples = 180;
@@ -33,15 +34,23 @@ final class AgentResourceUsageSample {
 final class AgentResourceUsageController extends ApplicationStateOwner {
   AgentResourceUsageController({
     required this.gateway,
+    ClientResourceUsageController? client,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+  }) : client =
+           client ??
+           ClientResourceUsageController(
+             supported:
+                 Platform.isMacOS || Platform.isLinux || Platform.isWindows,
+           ),
+       _now = now ?? DateTime.now;
 
+  final ClientResourceUsageController client;
   final AgentResourceUsageGateway gateway;
   final DateTime Function() _now;
 
   final Map<String, List<AgentResourceUsageSample>> _samplesByAgent = {};
-  final Map<String, int> _lastReadBytes = {};
-  final Map<String, int> _lastWriteBytes = {};
+  final Map<String, int?> _lastReadBytes = {};
+  final Map<String, int?> _lastWriteBytes = {};
   final Map<String, DateTime> _lastAt = {};
   Timer? _timer;
   bool _disposed = false;
@@ -74,6 +83,10 @@ final class AgentResourceUsageController extends ApplicationStateOwner {
       return;
     }
     _timer = Timer.periodic(interval, (_) => refresh());
+    if (_samplesByAgent.isEmpty ||
+        (client.supported && client.latest == null)) {
+      unawaited(refresh());
+    }
   }
 
   void stop() {
@@ -93,6 +106,12 @@ final class AgentResourceUsageController extends ApplicationStateOwner {
         return;
       }
       final at = _now();
+      _lastError = null;
+      client.recordReading(
+        report.client,
+        totalMemoryBytes: report.hostTotalMemoryBytes,
+        at: at,
+      );
       for (final agent in report.agents) {
         if (!agent.running) {
           continue;
@@ -101,6 +120,7 @@ final class AgentResourceUsageController extends ApplicationStateOwner {
       }
       publishChange();
     } catch (_) {
+      if (_disposed) return;
       _lastError = 'agent_resource_scan_failed';
       publishChange();
     } finally {
@@ -112,12 +132,7 @@ final class AgentResourceUsageController extends ApplicationStateOwner {
     final target = agent.target;
     final previousAt = _lastAt[target];
     _lastAt[target] = at;
-    if (previousAt == null) {
-      _lastReadBytes[target] = agent.totalDiskReadBytes ?? 0;
-      _lastWriteBytes[target] = agent.totalDiskWriteBytes ?? 0;
-      return;
-    }
-    var interval = at.difference(previousAt);
+    var interval = at.difference(previousAt ?? at);
     if (interval.isNegative) {
       interval = Duration.zero;
     }
@@ -126,8 +141,8 @@ final class AgentResourceUsageController extends ApplicationStateOwner {
       agent.totalDiskWriteBytes,
       _lastWriteBytes[target],
     );
-    _lastReadBytes[target] = agent.totalDiskReadBytes ?? 0;
-    _lastWriteBytes[target] = agent.totalDiskWriteBytes ?? 0;
+    _lastReadBytes[target] = agent.totalDiskReadBytes;
+    _lastWriteBytes[target] = agent.totalDiskWriteBytes;
     final samples = _samplesByAgent.putIfAbsent(target, () => []);
     samples.add(
       AgentResourceUsageSample(
@@ -144,10 +159,10 @@ final class AgentResourceUsageController extends ApplicationStateOwner {
   }
 
   int _delta(int? current, int? previous) {
-    if (current == null) {
+    if (current == null || previous == null) {
       return 0;
     }
-    final delta = current - (previous ?? 0);
+    final delta = current - previous;
     return delta > 0 ? delta : 0;
   }
 

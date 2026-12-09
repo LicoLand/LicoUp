@@ -103,13 +103,11 @@ void main() {
     }
     final rim = decoration.shadows!.single.color;
     expect(_alpha8(rim), 0x4D);
-    // At rest the bubble carries the violet hairline and the light is off.
+    // The dark preset shifts its indigo accent to a 266° amethyst hairline.
+    // Allow for rounding when the painted RGB color is converted back to HSL.
     final shape = decoration.shape as ContinuousRoundedBorder;
     expect(_alpha8(shape.side.color), 140);
-    expect(
-      HSLColor.fromColor(shape.side.color).hue,
-      closeTo(HSLColor.fromColor(colors.accent).hue, 8),
-    );
+    expect(HSLColor.fromColor(shape.side.color).hue, closeTo(266, 0.5));
     expect(painter.opacity, 0);
     expect(tester.takeException(), isNull);
 

@@ -18,7 +18,6 @@ final class AgentUsageSegmentedTrack extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     return Container(
-      height: 32,
       decoration: continuousHairlineDecoration(
         color: colors.isDark
             ? Colors.white.withAlpha(8)
@@ -31,7 +30,7 @@ final class AgentUsageSegmentedTrack extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var index = 0; index < children.length; index++) ...[
-            children[index],
+            Flexible(child: children[index]),
             if (index < children.length - 1)
               Container(
                 width: 0.5,
@@ -78,9 +77,8 @@ final class _AgentUsageSegmentState extends State<AgentUsageSegment> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           decoration: BoxDecoration(
             color: widget.selected
                 ? (colors.isDark
@@ -101,14 +99,18 @@ final class _AgentUsageSegmentState extends State<AgentUsageSegment> {
                   )
                 : null,
           ),
-          child: Text(
-            widget.label,
-            maxLines: 1,
-            style: TextStyle(
-              color: widget.selected ? colors.text : colors.textMuted,
-              fontSize: 12.5,
-              fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500,
-              height: 1,
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              widget.label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: widget.selected ? colors.text : colors.textMuted,
+                fontSize: 12.5,
+                fontWeight: widget.selected ? FontWeight.w700 : FontWeight.w500,
+                height: 1,
+              ),
             ),
           ),
         ),

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:licoup/src/contracts/client_memory_diagnostics.dart';
-import 'package:licoup/src/platform/client_resource_usage_probe.dart';
 
 const int clientMemoryDiagnosticRssStepBytes = 32 * 1024 * 1024;
 
@@ -14,16 +13,16 @@ const int clientMemoryDiagnosticRssStepBytes = 32 * 1024 * 1024;
 final class ClientMemoryDiagnosticJournal {
   ClientMemoryDiagnosticJournal({
     required ClientMemoryDiagnosticSink sink,
-    ClientResourceUsageProbe? probe,
+    int Function()? rssBytes,
     DateTime Function()? now,
     int Function()? maxRssBytes,
   }) : _sink = sink,
-       _probe = probe ?? createClientResourceUsageProbe(),
+       _rssBytes = rssBytes ?? _currentRss,
        _now = now ?? DateTime.now,
        _maxRssBytes = maxRssBytes ?? _currentMaxRss;
 
   final ClientMemoryDiagnosticSink _sink;
-  final ClientResourceUsageProbe? _probe;
+  final int Function() _rssBytes;
   final DateTime Function() _now;
   final int Function() _maxRssBytes;
 
@@ -56,18 +55,18 @@ final class ClientMemoryDiagnosticJournal {
   void _writeIfRssStepped(ClientMemoryDiagnosticObservation observation) {
     final rss = _rssBytes();
     if (_lastWrittenRssBytes == 0) {
-      _write(observation);
+      _write(observation, rss: rss);
       return;
     }
     final delta = rss - _lastWrittenRssBytes;
     if (delta >= clientMemoryDiagnosticRssStepBytes ||
         delta <= -clientMemoryDiagnosticRssStepBytes) {
-      _write(observation);
+      _write(observation, rss: rss);
     }
   }
 
-  void _write(ClientMemoryDiagnosticObservation observation) {
-    final rss = _rssBytes();
+  void _write(ClientMemoryDiagnosticObservation observation, {int? rss}) {
+    rss ??= _rssBytes();
     _lastWrittenRssBytes = rss;
     unawaited(
       _sink
@@ -89,15 +88,13 @@ final class ClientMemoryDiagnosticJournal {
           .catchError((Object _) {}),
     );
   }
+}
 
-  int _rssBytes() {
-    final probe = _probe;
-    if (probe == null) return 0;
-    try {
-      return probe.read().rssBytes;
-    } catch (_) {
-      return 0;
-    }
+int _currentRss() {
+  try {
+    return ProcessInfo.currentRss;
+  } catch (_) {
+    return 0;
   }
 }
 

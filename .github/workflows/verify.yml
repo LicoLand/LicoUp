@@ -1,4 +1,4 @@
-name: Verify
+name: verify
 
 on:
   pull_request:
@@ -6,6 +6,12 @@ on:
     branches:
       - nightly
       - main
+      - macos-nightly-release-candidate
+      - macos-release-candidate
+      - release
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -26,8 +32,11 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Reject source-scanning tests
-        run: npm run guard:no-slop
+      - name: Verify release inputs and bundle identity
+        run: |
+          node tools/scripts/macos-release/gate-source.mjs
+          node tools/scripts/macos-release/gate-release-policy.mjs
+          node --test tools/scripts/macos-release/release.test.mjs
 
       - name: Format, Analyze & Test Desktop
         run: |

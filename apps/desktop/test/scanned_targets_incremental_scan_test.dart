@@ -415,13 +415,12 @@ void main() {
       addTearDown(harness.dispose);
 
       harness.controller.clientEnterAgentsSection();
-      await _waitForSelectedCatalog(harness.controller);
+      await _waitForCatalogRefreshSettled(harness.controller, 'claude-code');
 
-      expect(harness.service.catalogLookups, contains(true));
-      expect(
-        harness.controller.scannedTargets.single.hasSelectedAgentModelCatalog,
-        isTrue,
-      );
+      expect(harness.service.catalogLookups, [true]);
+      expect(harness.controller.scannedTargets.single.modelCatalog['sources'], [
+        'claude-settings',
+      ]);
     },
   );
 
@@ -432,13 +431,12 @@ void main() {
       addTearDown(harness.dispose);
 
       harness.controller.selectConversationSession('synthetic-session');
-      await _waitForSelectedCatalog(harness.controller);
+      await _waitForCatalogRefreshSettled(harness.controller, 'claude-code');
 
-      expect(harness.service.catalogLookups, contains(true));
-      expect(
-        harness.controller.scannedTargets.single.hasSelectedAgentModelCatalog,
-        isTrue,
-      );
+      expect(harness.service.catalogLookups, [true]);
+      expect(harness.controller.scannedTargets.single.modelCatalog['sources'], [
+        'claude-settings',
+      ]);
     },
   );
 
@@ -449,13 +447,12 @@ void main() {
       addTearDown(harness.dispose);
 
       harness.controller.startNewConversationSession();
-      await _waitForSelectedCatalog(harness.controller);
+      await _waitForCatalogRefreshSettled(harness.controller, 'claude-code');
 
-      expect(harness.service.catalogLookups, contains(true));
-      expect(
-        harness.controller.scannedTargets.single.hasSelectedAgentModelCatalog,
-        isTrue,
-      );
+      expect(harness.service.catalogLookups, [true]);
+      expect(harness.controller.scannedTargets.single.modelCatalog['sources'], [
+        'claude-settings',
+      ]);
     },
   );
 
@@ -467,18 +464,17 @@ void main() {
 
       expect(
         harness.controller.restoreCurrentAgentView(
-          'cursor',
+          'claude-code',
           'synthetic-session',
         ),
         isTrue,
       );
-      await _waitForSelectedCatalog(harness.controller);
+      await _waitForCatalogRefreshSettled(harness.controller, 'claude-code');
 
-      expect(harness.service.catalogLookups, contains(true));
-      expect(
-        harness.controller.scannedTargets.single.hasSelectedAgentModelCatalog,
-        isTrue,
-      );
+      expect(harness.service.catalogLookups, [true]);
+      expect(harness.controller.scannedTargets.single.modelCatalog['sources'], [
+        'claude-settings',
+      ]);
     },
   );
 }
@@ -549,7 +545,7 @@ class _SlowPerAgentService extends AgentService {
         return candidate;
       }
       return candidate.withModelCatalog({
-        'sources': ['cursor-cli'],
+        'sources': ['claude-settings'],
         'models': [
           {'name': 'auto'},
         ],
@@ -577,7 +573,7 @@ class _ConversationCatalogHarness {
   final Directory directory;
 
   Future<void> dispose() async {
-    await _waitForCatalogRefreshSettled(controller, 'cursor');
+    await _waitForCatalogRefreshSettled(controller, 'claude-code');
     controller.dispose();
     if (await directory.exists()) {
       await directory.delete(recursive: true);
@@ -594,24 +590,25 @@ Future<_ConversationCatalogHarness> _conversationCatalogHarness({
   final portable = PortableDataRoot(dataDirectoryOverride: directory);
   const cache = PlatformScannedTargetsCacheStore();
   final incomplete = TargetCandidate(
-    target: 'cursor',
-    label: 'Cursor',
+    target: 'claude-code',
+    label: 'Claude Code',
     kind: 'cli',
     status: 'detected',
     configured: true,
     confidence: 1,
-    binaryPath: '/synthetic/bin/cursor-agent',
+    binaryPath: '/synthetic/bin/claude',
     adapterStatus: 'implemented',
     adapterCapabilities: const {'conversationDriver': 'implemented'},
     modelCatalog: {
+      'status': 'available',
       'sources': ['config'],
       'models': [
-        {'name': 'stale-cursor-model'},
+        {'name': 'cached-model'},
       ],
     },
   );
   await cache.save(portable, [incomplete]);
-  final service = _SlowPerAgentService(results: {'cursor': incomplete});
+  final service = _SlowPerAgentService(results: {'claude-code': incomplete});
   final controller = ClientController(
     portableData: portable,
     agentService: service,
@@ -619,13 +616,13 @@ Future<_ConversationCatalogHarness> _conversationCatalogHarness({
   );
   await controller.targetController.hydrateCache();
   if (selectAgent) {
-    controller.selectedConversationAgentId = 'cursor';
+    controller.selectedConversationAgentId = 'claude-code';
   }
   controller.conversationSessionsByAgent = const {
-    'cursor': [
+    'claude-code': [
       AgentConversationSession(
         id: 'synthetic-session',
-        agentId: 'cursor',
+        agentId: 'claude-code',
         title: 'Synthetic session',
         createdAt: '2026-01-01T00:00:00Z',
         updatedAt: '2026-01-01T00:00:00Z',
@@ -640,22 +637,16 @@ Future<_ConversationCatalogHarness> _conversationCatalogHarness({
   );
 }
 
-Future<void> _waitForSelectedCatalog(ClientController controller) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 2));
-  while (DateTime.now().isBefore(deadline) &&
-      (controller.scannedTargets.isEmpty ||
-          !controller.scannedTargets.single.hasSelectedAgentModelCatalog)) {
-    await Future<void>.delayed(Duration.zero);
-  }
-}
-
 /// Lets the entry-refresh flight finish persisting its portable cache before
 /// the temporary directory is removed, so teardown cannot race a cache write.
 Future<void> _waitForCatalogRefreshSettled(
   ClientController controller,
   String agentId,
 ) async {
-  while (controller.targetController.isRefreshingNativeModelCatalog(agentId)) {
-    await Future<void>.delayed(Duration.zero);
+  final targets = controller.targetController;
+  if (targets.isRefreshingNativeModelCatalog(agentId)) {
+    await targets.changes.firstWhere(
+      (_) => !targets.isRefreshingNativeModelCatalog(agentId),
+    );
   }
 }

@@ -171,7 +171,7 @@ void main() {
     expect(selectedModel, '');
   });
 
-  testWidgets('model selector discloses when the default was not detected', (
+  testWidgets('model selector prompts for a choice when there is no default', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -207,8 +207,6 @@ void main() {
     expect(modelSelect.value, isNull);
     expect(modelSelect.options, hasLength(1));
     expect(modelSelect.options.single.value, 'gpt-5.5');
-    expect(find.text('未检测到默认模型'), findsOneWidget);
-    expect(find.text('模型 · 未检测到默认模型'), findsNothing);
-    expect(find.text('模型 · 原生默认值'), findsNothing);
+    expect(find.text('选择模型'), findsOneWidget);
   });
 }

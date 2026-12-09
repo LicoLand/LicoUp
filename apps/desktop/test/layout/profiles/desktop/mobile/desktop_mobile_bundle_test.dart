@@ -58,35 +58,21 @@ void main() {
     test('declares exact business presentation-state channels', () {
       final namespaces = desktopMobileBundle.stateNamespaces;
 
-      expect(namespaces, hasLength(4));
-      expect(namespaces.map((namespace) => namespace.destination).toSet(), {
-        ClientSection.agents,
-        ClientSection.settings,
+      expect(namespaces, {
+        for (final (destination, channel) in const [
+          (ClientSection.agents, LayoutStateChannels.agentsHistory),
+          (ClientSection.agents, LayoutStateChannels.agentsSidebar),
+          (ClientSection.agents, LayoutStateChannels.agentsSidebarSide),
+          (ClientSection.settings, LayoutStateChannels.settingsScroll),
+          (ClientSection.settings, LayoutStateChannels.settingsSection),
+        ])
+          LayoutStateNamespace(
+            profileId: LayoutProfileId.parse('desktop'),
+            surface: LayoutRuntimeSurface.mobile,
+            destination: destination,
+            channel: channel,
+          ),
       });
-      for (final namespace in namespaces) {
-        expect(namespace.profileId, LayoutProfileId.parse('desktop'));
-        expect(namespace.surface, LayoutRuntimeSurface.mobile);
-      }
-      expect(
-        namespaces
-            .where((value) => value.destination == ClientSection.agents)
-            .map((value) => value.surfaceId)
-            .toSet(),
-        {
-          LayoutStateChannels.agentsHistory.id,
-          LayoutStateChannels.agentsSidebar.id,
-        },
-      );
-      expect(
-        namespaces
-            .where((value) => value.destination == ClientSection.settings)
-            .map((value) => value.surfaceId)
-            .toSet(),
-        {
-          LayoutStateChannels.settingsScroll.id,
-          LayoutStateChannels.settingsSection.id,
-        },
-      );
       expect(
         desktopMobileBundle.coverage
             .map((coverage) => coverage.key.viewport)

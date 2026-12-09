@@ -88,7 +88,7 @@ void main() {
     final fixture = _settingsFixture();
     await _pumpSettings(tester, fixture, locale: const Locale('zh'));
 
-    expect(find.text('主题风格'), findsOneWidget);
+    expect(find.text('主题配色'), findsOneWidget);
     expect(
       find.byKey(const Key('settings-appearance-dropdown')),
       findsOneWidget,

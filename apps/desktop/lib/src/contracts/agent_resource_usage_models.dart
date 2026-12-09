@@ -23,8 +23,11 @@ Map<String, dynamic> _mapOf(Object? value) {
 }
 
 /// One matched process with sampled resource counters.
-final class AgentResourceProcess {
-  const AgentResourceProcess({
+typedef ClientProcessResourceUsage = ProcessResourceUsage;
+typedef AgentResourceProcess = ProcessResourceUsage;
+
+final class ProcessResourceUsage {
+  const ProcessResourceUsage({
     required this.pid,
     required this.name,
     required this.rssBytes,
@@ -32,9 +35,9 @@ final class AgentResourceProcess {
     this.diskWriteBytes,
   });
 
-  factory AgentResourceProcess.fromJson(Object? raw) {
+  factory ProcessResourceUsage.fromJson(Object? raw) {
     final map = _mapOf(raw);
-    return AgentResourceProcess(
+    return ProcessResourceUsage(
       pid: _mapInt(map['pid']),
       name: (map['name'] ?? '').toString(),
       rssBytes: _mapInt(map['rssBytes']),
@@ -96,11 +99,18 @@ final class AgentResourceUsageReport {
     required this.generatedAt,
     required this.agents,
     required this.summary,
+    this.client,
+    this.hostTotalMemoryBytes,
   });
 
   factory AgentResourceUsageReport.fromJson(Object? raw) {
     final map = _mapOf(raw);
+    final capacity = _mapIntOrNull(_mapOf(map['host'])['totalMemoryBytes']);
     return AgentResourceUsageReport(
+      client: map['client'] is Map
+          ? ClientProcessResourceUsage.fromJson(map['client'])
+          : null,
+      hostTotalMemoryBytes: capacity != null && capacity > 0 ? capacity : null,
       schemaVersion: _mapInt(map['schemaVersion']),
       generatedAt: (map['generatedAt'] ?? '').toString(),
       agents: (map['agents'] as List? ?? const [])
@@ -110,6 +120,8 @@ final class AgentResourceUsageReport {
     );
   }
 
+  final ClientProcessResourceUsage? client;
+  final int? hostTotalMemoryBytes;
   final int schemaVersion;
   final String generatedAt;
   final List<AgentResourceUsageAgent> agents;

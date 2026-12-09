@@ -239,8 +239,8 @@ void main() {
     expect(find.text('Grok 4.6'), findsOneWidget);
     expect(find.text('GPT-6 Astra'), findsOneWidget);
     expect(
-      tester.getRect(find.text('652.2M')).right,
-      closeTo(tester.getRect(find.text('604.6M')).right, 0.01),
+      tester.getRect(find.text('652M')).right,
+      closeTo(tester.getRect(find.text('605M')).right, 0.01),
     );
   });
 }
