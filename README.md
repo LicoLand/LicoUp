@@ -3,10 +3,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/readme-banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/readme-banner-light.svg">
-  <img src="docs/assets/brand/readme-banner.svg" alt="LicoUp brand banner — Lico, the ice-cream scoop mascot in a golden waffle cup, beside the LicoUp wordmark" width="720">
+  <img src="docs/assets/brand/readme-banner.svg" alt="LicoUp — Messenger bringing people and agents to a station where they meet" width="720">
 </picture>
 
-**Create value with your agents.**
+**A messenger bringing people and agents to a station where they meet.**
 
 English · [简体中文](README.zh-CN.md)
 
@@ -18,16 +18,16 @@ English · [简体中文](README.zh-CN.md)
 
 ## Introduction
 
-LicoUp is the open-source native desktop client that brings your local
-coding agents, their conversations, models, and budgets together in one macOS
-workspace. The client drives the agents already installed on
-your machine through the `licoup` native core over standard JSON-RPC 2.0,
-keeps sensitive runtime data on the device, and uploads no plaintext user
-content in default scenarios.
+LicoUp is an open-source, local-first messenger that brings people and visible
+agents to a station where they meet, converse, and create together.
 
-Peer transfers between your own devices run on a preview end-to-end encrypted
-path: content is encrypted with the selected peer's keys before it leaves the
-device, and the station in between only ever relays ciphertext.
+On macOS, the native client brings the agents already installed on your machine
+into shared one-to-one and group conversations through the `licoup` native core
+over standard JSON-RPC 2.0, keeping keys, approvals, and sensitive runtime data
+on your device with no plaintext user content uploaded in default scenarios.
+Across endpoints, preview peer transfers travel through an untrusted station
+encrypted end-to-end with the selected peer's keys before leaving your device —
+the station only ever relays ciphertext.
 
 ## Installation
 
@@ -87,7 +87,7 @@ Building a distributed collaboration network for the agentic era — where human
 
 | Capability | Description |
 | --- | --- |
-| **Agent Hub** | Discover the coding agents already installed on your Mac — Claude Code, Codex, Copilot, Cursor, Kimi Code, OpenCode, and more — and browse their conversations in one place. |
+| **Agent Hub** | Discover the agents already installed on your Mac — Claude Code, Codex, Copilot, Cursor, Kimi Code, OpenCode, and more — and bring them into your conversations from one place. |
 | **Unified Conversations** | One canonical backend for one-to-one and group sessions: agents join as visible participants, pick up shared context, and their history stays yours. |
 | **Model Gateway** | Route model traffic through the local gateway, with provider keys held in the Keychain under a single biometric custody. |
 | **Token Usage Analytics** | Per-agent and per-model usage and quota insight from locally recorded token and request counts; records without token fields stay request counts, never estimates. |

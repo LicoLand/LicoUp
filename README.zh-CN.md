@@ -3,10 +3,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/readme-banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/readme-banner-light.svg">
-  <img src="docs/assets/brand/readme-banner.svg" alt="LicoUp 品牌横幅——金色华夫杯中的冰淇淋球吉祥物 Lico 与 LicoUp 字标" width="720">
+  <img src="docs/assets/brand/readme-banner.svg" alt="LicoUp —— 把人与智能体带到通讯站相聚的 Messenger" width="720">
 </picture>
 
-**与智能体共同创造价值。**
+**把人与智能体带到通讯站相聚的 Messenger。**
 
 [English](README.md) · 简体中文
 
@@ -18,13 +18,13 @@
 
 ## 简介
 
-LicoUp 是开源的原生桌面客户端，把你本机的编程智能体以及它们的会话、
-模型与预算汇聚到同一个 macOS 工作区。客户端通过 `licoup` 原生核心，
-以标准 JSON-RPC 2.0 驱动已经安装在你机器上的智能体；敏感运行时数据留在设备
-上，默认场景不上传用户内容明文。
+LicoUp 是一款开源、本地优先的通讯客户端（Messenger），把人与可见的智能体带到
+通讯站（Station）相聚、对话与共同创造。
 
-你自己的设备之间的对端传输运行在预览端到端加密路径上：内容在离开设备前用选中
-对端的密钥加密，中间的通讯站只转发密文。
+在 macOS 上，原生客户端通过 `licoup` 原生核心以标准 JSON-RPC 2.0 将你本机已安装
+的智能体带入共享的单聊与群聊；密钥、审批与敏感运行时数据留在你的设备上，默认场景
+不上传用户内容明文。跨端点通信时，预览对端传输在离开设备前用目标对端的密钥完成
+端到端加密——中间的不可信通讯站只负责转发密文。
 
 ## 安装
 
@@ -79,7 +79,7 @@ npm run client:run:macos  # 在隔离的开发数据目录中启动
 
 | 能力 | 说明 |
 | --- | --- |
-| **智能体中心** | 发现已安装在你 Mac 上的编程智能体——Claude Code、Codex、Copilot、Cursor、Kimi Code、OpenCode 等——在同一处浏览它们的会话。 |
+| **智能体中心** | 发现已安装在你 Mac 上的智能体——Claude Code、Codex、Copilot、Cursor、Kimi Code、OpenCode 等——从同一处把它们带入你的对话。 |
 | **统一会话** | 一个规范后端承载单聊与群聊：智能体作为可见参与者加入、获取共享上下文，它们的历史始终属于你。 |
 | **模型网关** | 通过本地网关路由模型流量；服务商密钥保存在钥匙串中，由一次生物识别统一保管。 |
 | **Token 用量分析** | 按智能体、按模型的用量与配额洞察，来自本地记录的 token 与请求计数；不含 token 字段的记录只计入请求数，从不估算。 |

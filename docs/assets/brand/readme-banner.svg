@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 440" width="1280" height="440" role="img" aria-labelledby="bannerTitle bannerDesc">
-  <title id="bannerTitle">LicoUp — Native Agent Workspace</title>
-  <desc id="bannerDesc">LicoUp brand banner in the Starlit Gold dark palette featuring Lico, the cream ice-cream mascot with a lavender star clip in a golden waffle cup, paired with the LicoUp wordmark.</desc>
+  <title id="bannerTitle">LicoUp — Messenger for People &amp; Agents</title>
+  <desc id="bannerDesc">LicoUp brand banner in the Starlit Gold dark palette featuring Lico, the cream ice-cream mascot with a lavender star clip in a golden waffle cup, paired with the LicoUp wordmark — a messenger bringing people and agents to a station where they meet.</desc>
 
   <defs>
     <clipPath id="canvasClip">
@@ -242,11 +242,11 @@
     <!-- Editorial Typography Lockup -->
     <g transform="translate(454, 0)">
       <!-- Overline capsule -->
-      <rect x="2" y="96" width="252" height="30" rx="15" fill="url(#pillFill)" stroke="url(#pillBorder)" stroke-width="1"/>
+      <rect x="2" y="96" width="320" height="30" rx="15" fill="url(#pillFill)" stroke="url(#pillBorder)" stroke-width="1"/>
       <path d="M21 105 Q21 111 27 111 Q21 111 21 117 Q21 111 15 111 Q21 111 21 105 Z" fill="#f7d57e"/>
       <text x="37" y="115.5"
             font-family="'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif"
-            font-size="11.5" font-weight="600" letter-spacing="2.1" fill="#e6e2f5">NATIVE AGENT WORKSPACE</text>
+            font-size="11.5" font-weight="600" letter-spacing="2.1" fill="#e6e2f5">MESSENGER FOR PEOPLE &amp; AGENTS</text>
 
       <!-- Wordmark -->
       <text x="-3" y="232"
@@ -258,19 +258,19 @@
       <!-- Lead line -->
       <text x="2" y="286"
             font-family="'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', sans-serif"
-            font-size="25" font-weight="500" letter-spacing="-0.35" fill="#dcd9ea">One native client for your local coding agents.</text>
+            font-size="24.5" font-weight="500" letter-spacing="-0.35" fill="#dcd9ea">Bringing people and agents to a station where they meet.</text>
 
       <!-- Capability strip -->
       <text x="2" y="332"
             font-family="'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', sans-serif"
             font-size="15.5" font-weight="500" letter-spacing="0.1" fill="#9591a8">
-        <tspan>Unified Conversations</tspan>
+        <tspan>Shared Conversations</tspan>
         <tspan dx="10" fill="#e9bc4c">·</tspan>
-        <tspan dx="10">Model Gateway</tspan>
+        <tspan dx="10">Station Relay</tspan>
         <tspan dx="10" fill="#b8a4ff">·</tspan>
-        <tspan dx="10">Token Analytics</tspan>
+        <tspan dx="10">Local &amp; Peer Agents</tspan>
         <tspan dx="10" fill="#e9bc4c">·</tspan>
-        <tspan dx="10">Workflows</tspan>
+        <tspan dx="10">End-to-End Privacy</tspan>
       </text>
     </g>
 
