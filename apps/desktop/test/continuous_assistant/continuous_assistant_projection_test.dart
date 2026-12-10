@@ -611,9 +611,7 @@ void main() {
     'legal fixtures drive the parent card without a string projection',
     (tester) async {
       final relation = ContinuityTaskConversationRelation.parse(
-        readContinuityFixture(
-          'legal/conversation-relation.json',
-        )['payload'],
+        readContinuityFixture('legal/conversation-relation.json')['payload'],
       );
       final progress = ContinuityGoalProgress.parse(
         readContinuityFixture('legal/goal-progress.json')['payload'],
