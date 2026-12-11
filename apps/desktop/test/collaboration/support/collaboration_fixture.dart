@@ -90,8 +90,8 @@ List<CollaborationGraphNode> collabNodesV1({bool shipRevised = false}) => [
     label: '构建搜索界面',
     group: collabBuildGroup,
     roleLabel: 'Interface',
-    agentId: 'cursor',
-    modelLabel: 'Composer 1',
+    agentId: 'copilot',
+    modelLabel: 'GPT-5',
     reasoningEffort: 'medium',
   ),
   collabNode(

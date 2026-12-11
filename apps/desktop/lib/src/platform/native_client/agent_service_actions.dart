@@ -21,7 +21,7 @@ class NativeCommandActions {
 
   // Offline fallback only — the live CLI `targets catalog` is the single
   // source of truth for scan membership. Retired agents (`lico-agent`,
-  // `cursor`, kimi Desktop) never appear here.
+  // kimi Desktop) never appear here.
   static const List<String> packagedScanTargetIds = [
     'openclaw',
     'claude-code',

@@ -18,7 +18,6 @@ const _manualTargetOptions = <ManualTargetOptionProjection>[
   ManualTargetOptionProjection(id: 'antigravity', label: 'Antigravity'),
   ManualTargetOptionProjection(id: 'claude-code', label: 'Claude Code'),
   ManualTargetOptionProjection(id: 'codex', label: 'Codex'),
-  ManualTargetOptionProjection(id: 'cursor', label: 'Cursor'),
   ManualTargetOptionProjection(id: 'copilot', label: 'GitHub Copilot'),
   ManualTargetOptionProjection(
     id: 'hermes',

@@ -181,10 +181,6 @@ void registerAgentUsageTimelineScenarios() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: tooltip, matching: find.text('Cursor')),
-        findsNothing,
-      );
-      expect(
         find.descendant(of: tooltip, matching: find.text('Kimi Code')),
         findsOneWidget,
       );
@@ -215,10 +211,6 @@ void registerAgentUsageTimelineScenarios() {
       expect(
         find.descendant(of: modelTooltip, matching: find.text('Others')),
         findsOneWidget,
-      );
-      expect(
-        find.descendant(of: modelTooltip, matching: find.text('Cursor Auto')),
-        findsNothing,
       );
 
       await mouse.removePointer();

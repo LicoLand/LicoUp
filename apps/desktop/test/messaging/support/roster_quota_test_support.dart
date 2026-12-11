@@ -61,9 +61,9 @@ Map<String, ProviderQuotaSnapshot> quotaTestSnapshots() {
       capturedAt: now.toIso8601String(),
       staleAfterSeconds: 300,
     ),
-    'cursor': ProviderQuotaSnapshot(
-      agentId: 'cursor',
-      provider: 'cursor',
+    'kimi-code': ProviderQuotaSnapshot(
+      agentId: 'kimi-code',
+      provider: 'kimi-code',
       status: ProviderQuotaStatus.stale,
       windows: [
         ProviderQuotaWindow(
@@ -152,13 +152,13 @@ ClientConversation quotaTestConversation() =>
           'joinedAtUnixMs': 1,
         },
         {
-          'id': 'membership:cursor',
+          'id': 'membership:kimi-code',
           'conversationId': 'conversation:group',
           'principal': {
-            'id': 'agent:cursor',
+            'id': 'agent:kimi-code',
             'kind': 'agent',
-            'displayName': 'Cursor',
-            'agentId': 'cursor',
+            'displayName': 'Kimi Code',
+            'agentId': 'kimi-code',
             'createdAtUnixMs': 1,
           },
           'access': 'member',
@@ -184,7 +184,7 @@ ClientConversation quotaTestConversation() =>
 
 List<TargetCandidate> quotaTestTargets() => [
   _target('codex', 'Codex'),
-  _target('cursor', 'Cursor'),
+  _target('kimi-code', 'Kimi Code'),
   _target('antigravity', 'Antigravity'),
 ];
 

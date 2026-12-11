@@ -32,7 +32,6 @@ String agentConversationTargetCompactDisplayName(TargetCandidate target) {
     'claude' || 'claude-code' => 'Claude',
     'chatgpt' || 'codex' => 'Codex',
     'copilot' || 'github-copilot' => 'Copilot',
-    'cursor' => 'Cursor',
     'hermes' || 'hermes-agent' => 'Hermes',
     'kilo' || 'kilo-code' => 'Kilo',
     'kimi-code' => 'Kimi Code',

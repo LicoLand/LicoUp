@@ -62,7 +62,7 @@ hosted operation.
 - The candidate outer-envelope acceptance does not promote Devices sessions
   into a stable compatibility surface.
 - The current generated adapter matrix (`tools/agent-conversation-readiness.json`)
-  reports `0/13` adapters verified: all 13 packaged adapters are currently
+  reports `0/12` adapters verified: all 12 packaged adapters are currently
   `unverified` with send disabled (`sendEnabled: false`), even where adapter
   implementations are present in source, until real CLI verification proof is
   recorded. Exact current rows remain owned by that file.
@@ -96,7 +96,7 @@ GitHub Release, and store channel is an independent claim.
 - Platform and adapter support is limited to the exact generated adapter rows
   in `tools/agent-conversation-readiness.json` and the governed platform
   release planes (currently `macos-arm64` client shell `supported`, `devices`
-  `preview`; `0/13` agent adapters verified).
+  `preview`; `0/12` agent adapters verified).
 - `supported` means the named current checks accept that target; it does not
   mean distribution or store readiness.
 - `preview` means the capability is changing and is not a stable

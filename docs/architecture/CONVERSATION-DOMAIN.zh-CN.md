@@ -5,7 +5,7 @@
 | **规范版本** | [English (Normative)](CONVERSATION-DOMAIN.md) | 统一 Conversation 垂直架构英文规范 |
 | **架构主文档** | [docs/architecture/README.zh-CN.md](README.zh-CN.md) | 四层顶层客户端架构与总览 |
 | **Rust 基础设施层** | [RUST-INFRASTRUCTURE-LAYER.zh-CN.md](RUST-INFRASTRUCTURE-LAYER.zh-CN.md) | 数据库、动态配置、密钥管理、网络与 PTY 规范 |
-| **智能体适配器** | [AGENT-ADAPTERS-ARCHITECTURE.zh-CN.md](AGENT-ADAPTERS-ARCHITECTURE.zh-CN.md) | 13 驱动分类、标准与私有协议归一化 |
+| **智能体适配器** | [AGENT-ADAPTERS-ARCHITECTURE.zh-CN.md](AGENT-ADAPTERS-ARCHITECTURE.zh-CN.md) | 12 驱动分类、标准与私有协议归一化 |
 | **桥接协议规范** | [CLIENT-NATIVE-INTERACTION.md](CLIENT-NATIVE-INTERACTION.md) | 前后端 RPC / FFI 协议格式与帧规范 |
 | **产品定义** | [PRODUCT.zh-CN.md](../../PRODUCT.zh-CN.md) | 长期「一个 Conversation」产品目标与理念 |
 
@@ -261,7 +261,7 @@ Conversation 作为一个垂直业务切片，在水平四层中均有明确的�
   - **核心调度与生命周期中枢**：独占驱动对话回合的状态演进；
   - **严格受控调用**：在状态机的严格约束下，将上游 RPC 事件转换为对 Rust 基础设施层与 Native 原生系统适配层的安全函数调用。
 - **L1 报文解析与终态仲裁 (`native_agent_parser`)**：
-  - 归约 13 个智能体的多源报文（ACP/RPC/PTY/Codex/OpenCode），输出规范的 `Typed Transitions`。
+  - 归约 12 个智能体的多源报文（ACP/RPC/PTY/Codex/OpenCode），输出规范的 `Typed Transitions`。
 - **L2 交互路由与挂起结算 (`native_agent_interaction`)**：
   - 管理工具调用审批 Token 挂起与 Fail-Closed 结算。
 - **Rust 基础设施底层支持**：

@@ -442,7 +442,7 @@ void main() {
   );
 
   testWidgets(
-    'local MCP entries across Codex, Cursor, and Claude Code render uniformly and honor catalog actions',
+    'local MCP entries across Codex, Antigravity, and Claude Code render uniformly and honor catalog actions',
     (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1;
@@ -460,7 +460,7 @@ void main() {
       await _pumpBinding(tester, feature, const Locale('en'));
       service.calls.clear();
 
-      for (final agentId in const ['codex', 'cursor', 'claude-code']) {
+      for (final agentId in const ['codex', 'antigravity', 'claude-code']) {
         expect(find.byKey(Key('adapter-plugin-$agentId')), findsOneWidget);
         expect(
           find.byKey(Key('adapter-plugin-entry-$agentId-subagent-mcp')),
@@ -706,11 +706,11 @@ final class _UniformLocalMcpAgentService extends AgentService {
           ],
         },
         {
-          'agentId': 'cursor',
-          'label': 'Cursor - CLI',
-          'driverId': 'cursor',
-          'runtimeProtocol': 'cursor-agent-acp',
-          'laneFamily': 'acp',
+          'agentId': 'antigravity',
+          'label': 'Antigravity - CLI',
+          'driverId': 'antigravity',
+          'runtimeProtocol': 'antigravity-cli-argv-hook-v1',
+          'laneFamily': 'cli',
           'managementKind': 'native',
           'installationState': 'not-required',
           'readiness': 'ready',

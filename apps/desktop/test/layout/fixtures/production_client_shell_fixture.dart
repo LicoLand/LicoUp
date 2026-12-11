@@ -459,8 +459,8 @@ List<Map<String, dynamic>> _fixtureAgentHubCards() => [
     installable: true,
   ),
   _fixtureAgentHubCard(
-    id: 'cursor',
-    label: 'Cursor',
+    id: 'copilot',
+    label: 'GitHub Copilot',
     summary: 'Coding agent strong at code completion and quick edits.',
     present: true,
     lifecycle: 'detected',

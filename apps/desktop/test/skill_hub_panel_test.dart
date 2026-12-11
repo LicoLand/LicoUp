@@ -469,7 +469,7 @@ _SkillHubFixture _skillHubFixture() => _SkillHubFixture(
       iconId: 'shield',
       agents: const [
         SkillAgentProjection(id: 'codex', label: 'Codex'),
-        SkillAgentProjection(id: 'cursor', label: 'Cursor'),
+        SkillAgentProjection(id: 'copilot', label: 'GitHub Copilot'),
         SkillAgentProjection(id: 'claude-code', label: 'Claude Code'),
         SkillAgentProjection(id: 'opencode', label: 'OpenCode'),
       ],

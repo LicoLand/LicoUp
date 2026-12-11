@@ -290,38 +290,6 @@
       }
     },
     {
-      "agentId": "cursor",
-      "driverId": "cursor-cli",
-      "runtimeProtocol": "cursor-agent-cli-v1",
-      "officialNativeLaneKind": "public-cli-resume",
-      "historyReadable": true,
-      "driverMode": "conversation",
-      "blockerCodes": [],
-      "capabilityMatrix": {
-        "laneFamily": "cli",
-        "openNew": true,
-        "exactResume": true,
-        "streaming": true,
-        "cancel": true,
-        "structuredEvents": true,
-        "approvals": false,
-        "multimodal": false,
-        "usageStatus": false,
-        "officialLane": true,
-        "interruptSteer": false,
-        "hostSurvivesGuiDisconnect": true,
-        "activeTurnReattach": true,
-        "orderedCursorReplay": true,
-        "permissionModes": []
-      },
-      "lifecycleEvidence": {
-        "accepted": true,
-        "processing": false,
-        "responding": true,
-        "completed": true
-      }
-    },
-    {
       "agentId": "hermes",
       "driverId": "hermes-acp",
       "runtimeProtocol": "hermes-acp-stdio-jsonrpc",

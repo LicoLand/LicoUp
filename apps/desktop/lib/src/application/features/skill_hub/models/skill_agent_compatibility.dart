@@ -5,7 +5,6 @@ const skillCapableAgentIds = <String>{
   'claude-code',
   'codex',
   'copilot',
-  'cursor',
   'kilo-code',
   'kimi-code',
   'openclaw',
@@ -16,7 +15,6 @@ const _sharedAgentSkillIds = <String>{
   'antigravity',
   'codex',
   'copilot',
-  'cursor',
   'kilo-code',
   'kimi-code',
   'opencode',
@@ -83,9 +81,6 @@ List<String> skillLoaderAgentIdsForPath({
       _containsDirectory(normalizedPath, '.copilot/skills')) {
     supported = const {'copilot'};
     requiredOwners = supported;
-  } else if (_containsDirectory(normalizedPath, '.cursor/skills')) {
-    supported = const {'cursor'};
-    requiredOwners = supported;
   } else if (_containsDirectory(normalizedPath, '.opencode/skills') ||
       _containsDirectory(normalizedPath, '.config/opencode/skills')) {
     supported = const {'opencode'};
@@ -128,8 +123,6 @@ List<String> skillDirectorySegmentsForAgent(String agentId) {
       return const ['.codex/skills'];
     case 'copilot':
       return const ['.copilot/skills', '.github/skills'];
-    case 'cursor':
-      return const ['.cursor/skills'];
     case 'kilo-code':
       return const ['.kilo/skills'];
     case 'kimi-code':

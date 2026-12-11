@@ -52,8 +52,8 @@
 - 设备对端会话不提供真机、生物识别、硬件密钥保管或已发布平台证据；矩阵不声明
   这些证据。
 - 候选外层信封验收不会把设备会话提升为稳定兼容面。
-- 当前生成矩阵（`tools/agent-conversation-readiness.json`）报告 `0/13` 适配器
-  已验证：全部 13 个随附 adapter 当前均为 `unverified` 且禁用发送
+- 当前生成矩阵（`tools/agent-conversation-readiness.json`）报告 `0/12` 适配器
+  已验证：全部 12 个随附 adapter 当前均为 `unverified` 且禁用发送
   （`sendEnabled: false`）——即使源码中已存在对应实现——直到取得真实 CLI
   验证证据为止。准确行以该文件为准。
 - 一次有界的真实通讯站验收使用两套分别持有客户端状态的全新端点、候选 Lico
@@ -81,7 +81,7 @@
 
 - 平台与 adapter 支持以 `tools/agent-conversation-readiness.json` 中的准确生成
   适配行与受治理平台发布面为准（当前 `macos-arm64` 客户端 shell 为“支持”、
-  `devices` 为“预览”；智能体适配器为 `0/13` 已验证）。
+  `devices` 为“预览”；智能体适配器为 `0/12` 已验证）。
 - “支持”只表示具名当前检查接受该目标，不代表可分发或已上架。
 - “预览”表示能力仍在变化，不是稳定互操作声明。
 - Lico Arc Station Adapter 与 BadTower 运输是已在本机验证的候选能力，不是

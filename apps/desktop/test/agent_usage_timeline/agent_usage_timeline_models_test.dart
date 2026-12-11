@@ -83,17 +83,8 @@ void main() {
     const timeline = AgentUsageTimelineData(
       snapshots: [],
       series: [],
-      seriesTotals: {
-        'Grok 4.5': 100,
-        'Composer 2.5': 40,
-        'Tail A': 3,
-        'Tail B': 2,
-      },
-      shareSeriesLabels: [
-        'Grok 4.5',
-        'Composer 2.5',
-        agentUsageOverflowSeriesLabel,
-      ],
+      seriesTotals: {'Grok 4.5': 100, 'Gemma 4': 40, 'Tail A': 3, 'Tail B': 2},
+      shareSeriesLabels: ['Grok 4.5', 'Gemma 4', agentUsageOverflowSeriesLabel],
       groupTotal: 145,
       hasDailyBreakdown: true,
     );

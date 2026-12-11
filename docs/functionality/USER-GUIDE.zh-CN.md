@@ -61,13 +61,6 @@ Agent 二进制；未使用智能体的扫描
 继续对话时，LicoUp 优先调用智能体原生的接入或恢复能力。如果适配器不能在智能体
 执行中接收输入，客户端会继续实时投影输出，并在本轮回复完成后才启动下一轮。
 
-**Cursor** 发送始终走 Agent CLI（`cursor-agent`），不是 Cursor 应用内的 IDE Agent
-面板。IDE 对话与 CLI 对话分属不同存储，CLI 的 `--resume` 不会加载 IDE 历史。
-当你在 LicoUp 中继续一条 IDE 来源的 Cursor 对话时，首次发送会新建 CLI 会话，并
-一次性注入交接信息：IDE composer id、`state.vscdb` 路径与 key 前缀、以及 IDE
-侧最后一次助手回复，其后才是你的消息。之后在该 CLI 会话上的发送按正常续聊，
-不再重复交接。
-
 统一群聊 Conversation 基础仍与 Agent 直接对话入口相互独立。Acativa
 拥有自己的桌面策略界面：目录初始为空，只有导入 ZIP 包之后才会出现策略。策略导入、胶囊角色编辑器、后台运行时检测与工作流程图详见
 [Acativa 策略](ACATIVA.zh-CN.md)。
@@ -191,9 +184,7 @@ LicoUp Adaptive Bridge 负责针对该目标的交互适配。只有目录条目
   Membership 归属、校验过的数字用量与精确覆盖率。LicoUp 负责工作流用量
   记账，Acativa 负责 route 选择，原生对话位置只作为私有 adapter 绑定。视图不会
   暴露 prompt、reply、tool payload、摘要、压缩或 cache 控件；原生 ledger 只保留活动工作流
-  和最新二十份终态汇总。Cursor 是例外：它的用量与额度环来自账号自己的在线看板，
-  不读取本地 IDE 计数器。Cursor 未提供 token 字段的请求只计请求数；套餐、
-  Auto/API 与按需预算分开显示。
+  和最新二十份终态汇总。
 - 日志和诊断留在本机；用户可以主动保存一份脱敏副本。
 
 不要在公开问题中附加原始日志、历史、本地路径或设备信息。

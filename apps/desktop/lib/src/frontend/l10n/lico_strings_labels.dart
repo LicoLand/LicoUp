@@ -522,9 +522,8 @@ extension LicoStringsLabels on LicoStrings {
       ? '$count 个子任务'
       : '$count nested ${count == 1 ? 'task' : 'tasks'}';
   String get agentProcess => isChinese ? '智能体过程' : 'Agent process';
-  String get runtimeUpdateTitle => isChinese
-      ? 'Cursor Agent 正在自动更新'
-      : 'Cursor Agent is updating automatically';
+  String get runtimeUpdateTitle =>
+      isChinese ? 'Agent 正在自动更新' : 'Agent is updating automatically';
   String get runtimeUpdateCompleted => isChinese ? '更新完成' : 'Update completed';
   String get runtimeUpdateInterrupted =>
       isChinese ? '更新中断' : 'Update interrupted';

@@ -8,7 +8,7 @@ import 'package:licoup/src/contracts/agent_hub.dart';
 
 const _ids = [
   'codex',
-  'cursor',
+  'copilot',
   'opencode',
   'claude-code',
   'pi',
@@ -68,7 +68,7 @@ String _summary(String id) {
 String _homepage(String id) {
   return switch (id) {
     'codex' => 'https://developers.openai.com/codex',
-    'cursor' => 'https://cursor.com',
+    'copilot' => 'https://github.com/features/copilot',
     'opencode' => 'https://opencode.ai',
     'claude-code' => 'https://claude.com/product/claude-code',
     'pi' => 'https://pi.dev',
@@ -88,7 +88,7 @@ String _title(String id) {
     'hermes' => 'Hermes Agent',
     'pi' => 'Pi Agent',
     'codex' => 'Codex',
-    'cursor' => 'Cursor',
+    'copilot' => 'GitHub Copilot',
     'deepseek-harness' => 'DeepSeek Harness',
     _ => id,
   };
@@ -267,8 +267,8 @@ void main() {
     expect(recipe.versionLabel.contains('latest'), isFalse);
 
     final unknown = AgentHubRecipe.fromNativeCard(<String, dynamic>{
-      'id': 'cursor',
-      'label': 'Cursor',
+      'id': 'copilot',
+      'label': 'GitHub Copilot',
       'adaptation': 'deep',
       'present': true,
       'installedVersion': '',
@@ -469,7 +469,7 @@ void main() {
       expect(codex.present, isTrue);
       expect(codex.installedVersion, '0.147.0');
       expect(
-        live.recipes.singleWhere((recipe) => recipe.id == 'cursor').present,
+        live.recipes.singleWhere((recipe) => recipe.id == 'copilot').present,
         isFalse,
       );
     },
@@ -660,10 +660,10 @@ void main() {
     );
     await engine.catalog();
     final updated = await engine.update(
-      const AgentHubUpdateRequest(recipeId: 'cursor'),
+      const AgentHubUpdateRequest(recipeId: 'copilot'),
     );
     final uninstalled = await engine.uninstall(
-      const AgentHubUninstallRequest(recipeId: 'cursor'),
+      const AgentHubUninstallRequest(recipeId: 'copilot'),
     );
     expect(updated.status, AgentHubOperationStatus.externalProtected);
     expect(updated.action, AgentHubLifecycleAction.update);

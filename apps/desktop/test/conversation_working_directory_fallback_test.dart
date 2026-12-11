@@ -16,7 +16,7 @@ void main() {
   }) {
     return AgentConversationSession(
       id: id,
-      agentId: 'cursor',
+      agentId: 'opencode',
       title: id,
       createdAt: updatedAt,
       updatedAt: updatedAt,
@@ -68,7 +68,7 @@ void main() {
 
   test('historical cwd skips the client-owned agent-workspace fallback', () {
     final fallback = localConversationWorkingDirectoryFallback(
-      agentId: 'cursor',
+      agentId: 'opencode',
     );
     expect(fallback, isNotEmpty);
     expect(fallback.endsWith('/.lico-up/agent-workspace'), isTrue);
@@ -132,7 +132,7 @@ void main() {
     );
     expect(
       isBoundableConversationWorkingDirectory(
-        localConversationWorkingDirectoryFallback(agentId: 'cursor'),
+        localConversationWorkingDirectoryFallback(agentId: 'opencode'),
       ),
       isFalse,
     );

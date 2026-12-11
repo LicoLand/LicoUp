@@ -1,3 +1,5 @@
+import 'package:licoup/src/contracts/agent_product_identity.dart';
+
 /// Well-known [TargetCandidate.status] values. Membership-synthesized
 /// candidates use [synthesizedMembership] to mark that the native side does
 /// not project per-membership runtime readiness; they are never reported as
@@ -65,8 +67,7 @@ class TargetCandidate {
   bool get visibleInClient {
     // Retired adapters never surface anywhere in the client, even when a
     // stale scan row or cached snapshot still carries them.
-    const retired = {'lico-agent', 'cursor', 'kimi'};
-    if (retired.contains(target) || retired.contains(id)) {
+    if (isRetiredAgentProduct(target) || isRetiredAgentProduct(id)) {
       return false;
     }
     return status != 'not-detected';

@@ -22,7 +22,7 @@ import '../fixtures/skill_hub_presentation_fixture.dart';
 
 const agentHubTestIds = [
   'codex',
-  'cursor',
+  'copilot',
   'opencode',
   'claude-code',
   'pi',
@@ -35,8 +35,7 @@ const agentHubTestIds = [
 const agentHubTestSummaries = {
   'codex':
       'Codex CLI is a coding agent from OpenAI that runs locally on your computer.',
-  'cursor':
-      'Cursor is a coding agent for building ambitious software. Use it to understand your codebase, plan and build features, fix bugs, review changes, and work with the tools you already use.',
+  'copilot': 'GitHub Copilot helps developers write and review code.',
   'opencode':
       'OpenCode is an open source agent that helps you write code in your terminal, IDE, or desktop.',
   'claude-code':
@@ -52,7 +51,7 @@ const agentHubTestSummaries = {
 
 const agentHubTestHomepages = {
   'codex': 'https://developers.openai.com/codex',
-  'cursor': 'https://cursor.com',
+  'copilot': 'https://github.com/features/copilot',
   'opencode': 'https://opencode.ai',
   'claude-code': 'https://claude.com/product/claude-code',
   'pi': 'https://pi.dev',
@@ -73,7 +72,7 @@ String _channelKind(String id) {
 String _title(String id) {
   return switch (id) {
     'codex' => 'Codex',
-    'cursor' => 'Cursor',
+    'copilot' => 'GitHub Copilot',
     'antigravity' => 'Antigravity',
     'deepseek-harness' => 'DeepSeek Harness',
     _ => id,

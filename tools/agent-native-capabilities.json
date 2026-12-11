@@ -30,10 +30,6 @@
       "capabilities": ["cli", "local-server"]
     },
     {
-      "agentId": "cursor",
-      "capabilities": ["desktop", "cli"]
-    },
-    {
       "agentId": "hermes",
       "capabilities": ["cli", "acp", "tui-gateway"]
     },
@@ -58,10 +54,6 @@
     {
       "agentId": "codex",
       "provider": "codex"
-    },
-    {
-      "agentId": "cursor",
-      "provider": "cursor"
     },
     {
       "agentId": "antigravity",

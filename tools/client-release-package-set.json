@@ -52,11 +52,6 @@
       "payloadRole": "gateway-package-payload"
     },
     {
-      "packageId": "org.licoland.adapter.cursor",
-      "source": "LicoUp-package-org.licoland.adapter.cursor.licopkg",
-      "payloadRole": "cursor-adapter-package-payload"
-    },
-    {
       "packageId": "org.licoland.adapter.deepseek",
       "source": "LicoUp-package-org.licoland.adapter.deepseek.licopkg",
       "payloadRole": "deepseek-adapter-package-payload"

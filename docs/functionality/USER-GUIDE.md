@@ -75,14 +75,6 @@ resume operation. If an adapter cannot accept input during a running turn, the
 client keeps projecting its live output and starts the next turn only after the
 agent has completed its reply.
 
-**Cursor** send always uses the Agent CLI lane (`cursor-agent`), not the in-app
-IDE Agent panel. Cursor IDE chats and CLI chats use separate stores; CLI
-`--resume` does not load IDE history. When you continue an IDE-listed Cursor
-conversation from LicoUp, the first send opens a **new** CLI session and injects
-a one-time handoff: the IDE composer id, `state.vscdb` path/key prefixes, and
-the last IDE assistant return, followed by your message. Later sends on that
-CLI session resume normally without repeating the handoff.
-
 The unified group-Conversation foundation remains separate from the direct
 Agent entry point. Acativa has its own desktop strategy surface: the
 catalog stays empty until you import a ZIP package of an immutable JSON Graph
@@ -246,10 +238,7 @@ external transfer remains disabled.
   owns route selection, and raw native conversation locations remain a private
   adapter binding. The view does not expose prompts, replies, tool payloads, summaries,
   compaction, or cache controls; active work plus the newest twenty terminal
-  rollups are bounded by the native ledger. Cursor is the exception: its usage
-  and quota ring come from the account's own hosted dashboard rather than local
-  IDE counters. Requests Cursor reports without token fields stay request
-  counts, and plan, Auto/API, and on-demand budgets stay separate.
+  rollups are bounded by the native ledger.
 - Logs and diagnostics stay local unless the user saves an explicit, redacted
   copy.
 

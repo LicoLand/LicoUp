@@ -1,6 +1,6 @@
 {
   "name": "@licoland/licoup",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "LicoUp is the open-source official LicoUp client repository.",
   "private": false,
   "license": "AGPL-3.0-or-later",
@@ -14,6 +14,7 @@
     "node": "^22.0.0 || ^24.0.0"
   },
   "scripts": {
+    "verify:scoped": "node tools/scripts/verify-capability-scope.mjs",
     "verify": "npm run guard:no-slop && npm run client:format:check && npm run client:analyze && npm run client:test",
     "client:format": "cd apps/desktop && dart format lib test",
     "client:format:check": "cd apps/desktop && dart format --output=none --set-exit-if-changed lib test",

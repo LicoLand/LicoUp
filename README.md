@@ -68,7 +68,7 @@ built `licoup` binary. The Android and iOS implementations live in the sibling
 > [!NOTE]
 > The `macos-arm64` client shell is `supported`; the `devices` peer-transfer
 > module is a `preview`. Packaged agent conversation adapters are presently
-> `unverified` (0/13 verified, send disabled) until real CLI verification
+> `unverified` (0/12 verified, send disabled) until real CLI verification
 > evidence is recorded. Check [Status](docs/STATUS.md) before relying on a
 > platform or feature.
 
@@ -87,7 +87,7 @@ Building a distributed collaboration network for the agentic era — where human
 
 | Capability | Description |
 | --- | --- |
-| **Agent Hub** | Discover the agents already installed on your Mac — Claude Code, Codex, Copilot, Cursor, Kimi Code, OpenCode, and more — and bring them into your conversations from one place. |
+| **Agent Hub** | Discover the agents already installed on your Mac — Claude Code, Codex, Copilot, Kimi Code, OpenCode, and more — and bring them into your conversations from one place. |
 | **Unified Conversations** | One canonical backend for one-to-one and group sessions: agents join as visible participants, pick up shared context, and their history stays yours. |
 | **Model Gateway** | Route model traffic through the local gateway, with provider keys held in the Keychain under a single biometric custody. |
 | **Token Usage Analytics** | Per-agent and per-model usage and quota insight from locally recorded token and request counts; records without token fields stay request counts, never estimates. |

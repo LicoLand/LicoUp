@@ -20,7 +20,7 @@
   - Assistant-addressed group messages use the same Membership-scoped native
     lane as one-to-one messages. Direct and temporary-Graph work differ only in
     who initiates the Membership turn. Codex and Claude Code retain native
-    active-turn steer; Cursor and OpenCode retain native safe-boundary behavior.
+    active-turn steer; OpenCode retains native safe-boundary behavior.
   - DeepSeek Harness is adapted through its official SDK JSON-RPC stdio carrier
     (`dsh --profile sdk`). Session prompts, caller-supplied session continuity,
     completed-message/status events, explicit model selection, and optional

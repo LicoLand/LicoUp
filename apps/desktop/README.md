@@ -8,6 +8,36 @@ boundary is owned by [`PRODUCT.md`](../../PRODUCT.md) and
 and iOS implementations live in the sibling LicoUp-Android and LicoUp-iOS
 repositories; this tree carries only the macOS, Windows, and Linux shell.
 
+## Local verification
+
+From the repository root, preview a scope with `npm run --silent verify:scoped -- --plan`.
+Pass `--base <ref>` or `--files path1,path2` to select changes; add `--cli-repo <path>`
+for a separate CLI checkout (`--cli-base` defaults to `HEAD`). `--run` executes the plan.
+Dart edits select importing tests in their own packages. Cargo edits select owning
+packages and local dependents; standalone components use their own manifests.
+Adapter changes compare each recorded Desktop frame projection with the real Rust
+parser, including cancellation and error states. Replay needs a sibling CLI checkout
+or `--cli-repo`. To use an already-built matching CLI library test executable,
+set `LICOUP_REPLAY_HARNESS`; otherwise Cargo runs the CLI's test-only recorder
+on temporary fixture copies (`LICOUP_CLI_REPO` selects the checkout for a standalone run).
+
+For a real conversation check, add `--live-local-llm`. Desktop sends a receipt prompt
+through its controller and `licoup serve --stdio` to the built-in Lico Agent. A private
+loopback gateway forwards to Ollama `gemma4:e4b` with `think: false`; both the model
+response and Desktop's completed turn must contain the receipt. No remote provider
+or credentials are used. The verifier stops only a model service it started.
+
+`--smoke-adapters` also probes the selected executable over its native read-only
+interface. A missing executable, unsupported identity exchange or mismatched
+response cannot produce a pass. A dedicated `mktemp -d` `LICOUP_HOME` can retain
+successful checks for the same executable, version and adapter source; subprocess
+state always gets a fresh private directory.
+
+`LICOUP_CLI_BIN` selects an explicit development CLI (`LICO_CLIENT_PATH` is the legacy
+alias). Otherwise development verification and the macOS launcher prefer the newer
+of the staged release and a sibling debug/release build in Cargo's effective target
+directory, including `CARGO_TARGET_DIR`. Installed bundles use their own helper.
+
 ## Default Product Scope
 
 The client includes four foundation capabilities:
@@ -43,7 +73,7 @@ Message, Reliable Exchange, negotiation, and Transport Profile semantics while
 LicoUp continues to own its private keys, Provider configuration, plaintext,
 history, backups, trust decisions, approvals, and local effects.
 
-Packaged targets currently include Antigravity, Claude Code, Codex, Cursor,
+Packaged targets currently include Antigravity, Claude Code, Codex,
 DeepSeek Harness, Copilot, Hermes, Kilo Code, Kimi Code, Lico Agent, OpenClaw,
 OpenCode, and Pi Agent.
 Discovery, readable history, or a synthetic check does not establish

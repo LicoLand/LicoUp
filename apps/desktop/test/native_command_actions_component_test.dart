@@ -102,13 +102,13 @@ void main() {
       privateRunner.stdin.clear();
       serialized.response['results'] = [
         {
-          'targetId': 'cursor',
+          'targetId': 'opencode',
           'ok': false,
           'error': {'code': 'target_scan_failed'},
         },
       ];
       await actions.scanTargetsBatch([
-        'cursor',
+        'opencode',
       ], enableAgentCliModelLookup: true);
       expect(privateRunner.arguments.single, [
         'targets',
@@ -121,8 +121,8 @@ void main() {
         'true',
       ]);
       expect(jsonDecode(privateRunner.stdin.single), {
-        'targetIds': ['cursor'],
-        'modelCatalogTargetIds': ['cursor'],
+        'targetIds': ['opencode'],
+        'modelCatalogTargetIds': ['opencode'],
       });
 
       serialized.calls.clear();

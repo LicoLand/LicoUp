@@ -194,7 +194,7 @@ abstract final class MessagingDesktopMetrics {
   static const double composerRuntimeSelectorPrimaryWidth = 224;
 
   /// Submenu column width for model / effort option lists. Wide enough to
-  /// keep fused Cursor-style labels readable without truncating them into
+  /// keep long labels readable without truncating them into
   /// indistinguishable prefixes.
   static const double composerRuntimeSelectorSubmenuWidth = 320;
 

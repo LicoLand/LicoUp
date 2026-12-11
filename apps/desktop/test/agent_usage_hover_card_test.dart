@@ -13,8 +13,8 @@ AgentUsageModelSource hoverSource({
   bool attributed = true,
   int highTokens = 250000,
 }) => AgentUsageModelSource(
-  agentId: 'cursor',
-  label: 'Cursor',
+  agentId: 'opencode',
+  label: 'OpenCode',
   usage: AgentUsageModelTokens(
     totalTokens: 750000,
     breakdown: const AgentUsageTokenBreakdown.unavailable(totalTokens: 750000),
@@ -74,7 +74,9 @@ void main() {
         hoverApp(child: sourceHoverTarget(hoverSource())),
       );
       final mouse = await showSourceHover(tester);
-      final card = find.byKey(const ValueKey('usage-source-hover-card-cursor'));
+      final card = find.byKey(
+        const ValueKey('usage-source-hover-card-opencode'),
+      );
       expect(card, findsOneWidget);
       expect(
         find.descendant(of: card, matching: find.byType(BackdropFilter)),
@@ -141,13 +143,13 @@ void main() {
       hoverApp(child: sourceHoverTarget(hoverSource(attributed: false))),
     );
     final mouse = await showSourceHover(tester);
-    final card = find.byKey(const ValueKey('usage-source-hover-card-cursor'));
+    final card = find.byKey(const ValueKey('usage-source-hover-card-opencode'));
     expect(
       find.descendant(of: card, matching: find.byType(Text)),
       findsNWidgets(2),
     );
     expect(
-      find.descendant(of: card, matching: find.text('Cursor')),
+      find.descendant(of: card, matching: find.text('OpenCode')),
       findsOneWidget,
     );
     expect(
@@ -180,7 +182,7 @@ void main() {
           );
           final mouse = await showSourceHover(tester);
           final card = find.byKey(
-            const ValueKey('usage-source-hover-card-cursor'),
+            const ValueKey('usage-source-hover-card-opencode'),
           );
           final bounds = tester.getRect(card);
           expect(bounds.left, greaterThanOrEqualTo(8));
@@ -190,7 +192,7 @@ void main() {
           expect(tester.takeException(), isNull);
           final fill = tester.widget<ColoredBox>(
             find.byKey(
-              const ValueKey('usage-source-hover-card-cursor-glass-fill'),
+              const ValueKey('usage-source-hover-card-opencode-glass-fill'),
             ),
           );
           expect(fill.color.a, closeTo(light ? 0.84 : 0.72, 0.01));

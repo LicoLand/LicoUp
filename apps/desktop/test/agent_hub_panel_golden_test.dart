@@ -29,11 +29,13 @@ void main() {
           agents: const [SkillAgentProjection(id: 'codex', label: 'Codex')],
         ),
         skillHubFixtureSkill(
-          id: 'cursor-review',
-          name: 'Cursor Review',
+          id: 'copilot-review',
+          name: 'GitHub Copilot Review',
           isPublic: false,
-          path: '/synthetic/skills/cursor-review',
-          agents: const [SkillAgentProjection(id: 'cursor', label: 'Cursor')],
+          path: '/synthetic/skills/copilot-review',
+          agents: const [
+            SkillAgentProjection(id: 'copilot', label: 'GitHub Copilot'),
+          ],
         ),
       ],
     );

@@ -11,6 +11,7 @@ final class AgentDispatchBind {
     this.model = '',
     this.reasoningEffort = '',
     this.licoProfile = '',
+    this.gatewayPort,
     this.acceptanceMode = '',
     this.permissionMode = '',
     this.allowedTools = const <String>[],
@@ -25,6 +26,7 @@ final class AgentDispatchBind {
 
   /// Lico Agent profile (`base` / `plan`). Empty leaves the runtime default.
   final String licoProfile;
+  final int? gatewayPort;
   final String acceptanceMode;
 
   /// Native permission mode (default / acceptEdits / plan / bypassPermissions).

@@ -27,7 +27,6 @@ void main() {
         'hermes',
         'opencode',
         'codex',
-        'cursor',
         'kimi-code',
         'kimi-code',
         'pi',

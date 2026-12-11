@@ -20,7 +20,6 @@ void main() {
         'codex-cli': 'codex',
         'copilot': 'copilot',
         'github-copilot': 'copilot',
-        'cursor': 'cursor',
         'deepseek': 'deepseek-harness',
         'deepseek-harness': 'deepseek-harness',
         'dsh': 'deepseek-harness',
@@ -55,7 +54,9 @@ void main() {
       }
     });
 
-    test('retired kimi and unknown agents resolve to null', () {
+    test('retired and unknown agents resolve to null', () {
+      expect(agentProductDisplayName('cursor'), isNull);
+      expect(canonicalAgentBrandKey('cursor'), isNull);
       expect(canonicalAgentBrandKey('kimi'), isNull);
       expect(canonicalAgentBrandKey('kimi-desktop'), isNull);
       expect(canonicalAgentBrandKey('unknown-custom-agent'), isNull);

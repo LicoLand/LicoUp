@@ -110,7 +110,8 @@ class NativeCliRuntimeContext
       if (p.equals(canonical, selfPath)) return null;
       return File(canonical);
     }
-    final explicitBinary = environment['LICO_CLIENT_PATH'];
+    final explicitBinary = environment['LICOUP_CLI_BIN'];
+    final legacyBinary = environment['LICO_CLIENT_PATH'];
     // The CLI binary is a delivered artifact: either an explicit delivery root
     // or the conventional `build/native-artifacts/<runtime-target>` staging
     // root a fetch step populated, matching the packaging delivery seam.
@@ -119,6 +120,8 @@ class NativeCliRuntimeContext
     final candidates = <String>[
       if (explicitBinary != null && explicitBinary.trim().isNotEmpty)
         explicitBinary.trim(),
+      if (legacyBinary != null && legacyBinary.trim().isNotEmpty)
+        legacyBinary.trim(),
       if (artifactsDirectory != null && artifactsDirectory.trim().isNotEmpty)
         p.join(artifactsDirectory.trim(), 'licoup$suffix'),
       if (runtimeTarget != null)

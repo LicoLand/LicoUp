@@ -125,13 +125,6 @@
 - Continuation: run the CLI against the existing native session id once the
   dialog is not running; composer loading mode while it is.
 
-### Cursor
-
-- Native capability: the `cursor-agent` CLI lane (`cli`) resumes an exact
-  native session with a caller-supplied native id (`exactResume`, contract
-  fixture `cursor.json`).
-- Continuation: same pattern — resume the exact native session once the
-  dialog is not running; composer loading mode while it is.
 
 ### Antigravity
 

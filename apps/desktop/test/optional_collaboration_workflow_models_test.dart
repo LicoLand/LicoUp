@@ -37,7 +37,7 @@ void main() {
     final plan = OptionalCollaborationWorkflowPlan.fromJson(_mcpPlanJson());
 
     expect(plan.kind, OptionalCollaborationWorkflowKind.mcpInstall);
-    expect(plan.agents.single.agentId, 'cursor');
+    expect(plan.agents.single.agentId, 'copilot');
     expect(plan.agentRegistrations.single.registration.selectedPluginIds, [
       'selected-mcp',
     ]);
@@ -145,11 +145,11 @@ Map<String, dynamic> _mcpPlanJson() => {
   'selectedPluginIds': ['selected-mcp'],
   'destination': null,
   'agents': [
-    {'agentId': 'cursor', 'installDestination': '/test-data/licoup-mcp'},
+    {'agentId': 'copilot', 'installDestination': '/test-data/licoup-mcp'},
   ],
   'fileChanges': [
     {
-      'agentId': 'cursor',
+      'agentId': 'copilot',
       'selectionId': 'selected-mcp',
       'sourceRelativePath': 'payload/mcp-selected/server',
       'destination': '/test-data/licoup-mcp/selected-mcp/server',
@@ -160,7 +160,7 @@ Map<String, dynamic> _mcpPlanJson() => {
   ],
   'agentRegistrations': [
     {
-      'agentId': 'cursor',
+      'agentId': 'copilot',
       'registrationId': '00000000-0000-4000-8000-000000000010',
       'destination': '/test-data/licoup-private-registration.json',
       'digestSha256': _registrationDigest,
@@ -168,7 +168,7 @@ Map<String, dynamic> _mcpPlanJson() => {
         'schemaVersion': 'licoup.mcp-agent-registration.v2',
         'registrationId': '00000000-0000-4000-8000-000000000010',
         'registrationDigestSha256': _registrationDigest,
-        'agentId': 'cursor',
+        'agentId': 'copilot',
         'collaborationPluginId': 'licoup-collaboration',
         'packageDigestSha256': _packageDigest,
         'selectedPluginIds': ['selected-mcp'],

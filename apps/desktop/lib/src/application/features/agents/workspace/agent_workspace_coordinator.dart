@@ -269,10 +269,6 @@ abstract class AgentWorkspaceCoordinator extends ApplicationStateOwner {
   bool conversationTurnDrainScheduled = false;
   bool conversationTurnCancellationRequested = false;
 
-  /// Cursor IDE composer ids that already received a one-time IDE→CLI handoff
-  /// in this process (metadata + last assistant return).
-  final Set<String> cursorIdeCliHandoffComposerIds = <String>{};
-
   /// Live turn messages and blackboard, keyed per conversation scope so the
   /// progress card is part of one conversation's message stream and never
   /// leaks into another conversation's timeline.

@@ -54,7 +54,7 @@ final class FixtureDevicesCli {
           'commandId': 'cmd-fixture-2',
           'peerId': 'peer-studio-mac',
           'status': 'failed',
-          'output': {'code': 'agent_not_installed', 'agent': 'cursor'},
+          'output': {'code': 'agent_not_installed', 'agent': 'pi'},
           'completedAt': '2026-11-08T10:21:02Z',
         });
     }

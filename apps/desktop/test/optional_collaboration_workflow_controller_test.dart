@@ -118,8 +118,8 @@ void main() {
           selectedPluginIds: ['selected-mcp'],
           agentDestinations: const [
             OptionalCollaborationAgentDestination(
-              agentId: 'cursor',
-              installDestination: '/test-data/cursor-mcp',
+              agentId: 'copilot',
+              installDestination: '/test-data/copilot-mcp',
             ),
             OptionalCollaborationAgentDestination(
               agentId: 'hermes',
@@ -130,7 +130,7 @@ void main() {
         isTrue,
       );
       expect(controller.mcpInstallPlan?.agents.map((agent) => agent.agentId), [
-        'cursor',
+        'copilot',
         'hermes',
       ]);
       expect(
@@ -167,12 +167,12 @@ void main() {
         selectedPluginIds: ['selected-mcp'],
         agentDestinations: const [
           OptionalCollaborationAgentDestination(
-            agentId: 'cursor',
-            installDestination: '/test-data/cursor',
+            agentId: 'copilot',
+            installDestination: '/test-data/copilot',
           ),
           OptionalCollaborationAgentDestination(
             agentId: 'hermes',
-            installDestination: '/test-data/cursor/hermes',
+            installDestination: '/test-data/copilot/hermes',
           ),
         ],
       ),

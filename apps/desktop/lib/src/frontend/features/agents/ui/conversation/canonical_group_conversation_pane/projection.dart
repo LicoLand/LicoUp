@@ -177,14 +177,8 @@ bool _canonicalGroupRosterShowsTarget(TargetCandidate target) {
       _canonicalGroupRosterShowsAgent(target.id);
 }
 
-/// Kimi Desktop, Cursor and Lico Agent were removed from the adapter
-/// catalog. Their product ids strip to `kimi`, `cursor` and `lico-agent`
-/// and are omitted from the roster. Kimi Code stays `kimi-code`, remains
-/// visible, and uses the human-readable name "Kimi Code".
-bool _canonicalGroupRosterShowsAgent(String agentId) {
-  final product = agentProductId(agentId);
-  return product != 'kimi' && product != 'cursor' && product != 'lico-agent';
-}
+bool _canonicalGroupRosterShowsAgent(String agentId) =>
+    !isRetiredAgentProduct(agentId);
 
 ClientConversationMembership? canonicalGroupAgentMembership(
   ClientConversation conversation,

@@ -9,7 +9,7 @@ void main() {
         skillLoaderAgentIdsForPath(
           path: '/workspace/.claude/skills/reviewer',
           isPublic: false,
-          detectedAgentIds: const ['claude-code', 'opencode', 'cursor'],
+          detectedAgentIds: const ['claude-code', 'opencode', 'kilo-code'],
         ),
         const ['claude-code', 'opencode'],
       );
@@ -24,12 +24,12 @@ void main() {
         detectedAgentIds: const [
           'codex',
           'claude-code',
-          'cursor',
+          'kilo-code',
           'kimi-code',
           'hermes',
         ],
       ),
-      const ['codex', 'cursor', 'kimi-code'],
+      const ['codex', 'kilo-code', 'kimi-code'],
     );
   });
 
@@ -66,7 +66,7 @@ void main() {
     expect(skillLoaderAgentLabel('codex'), 'Codex');
     expect(skillLoaderAgentLabel('claude'), 'Claude Code');
     expect(skillLoaderAgentLabel('github-copilot'), 'GitHub Copilot');
-    expect(skillLoaderAgentLabel('cursor'), 'Cursor');
+    expect(skillLoaderAgentLabel('kilo-code'), 'Kilo Code');
     expect(skillLoaderAgentLabel('opencode'), 'OpenCode');
   });
 

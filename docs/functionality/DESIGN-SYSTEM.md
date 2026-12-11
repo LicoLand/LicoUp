@@ -493,7 +493,7 @@ follows the categorical and sequential separation in
 [Carbon's chart color guidance](https://carbondesignsystem.com/data-visualization/color-palettes/).
 
 One canonical model has one usage row across source applications, reasoning
-efforts and speed modes. A source name such as Cursor is not a model name.
+efforts and speed modes. A source name is not a model name.
 An expandable row uses a right-pointing disclosure arrow when closed and a
 downward arrow when open. Its expanded view shows a segmented source-share bar
 and the corresponding numeric usage below. Hovering a source segment exposes
@@ -628,7 +628,7 @@ Only a group or membership change invalidates an unfinished read. A completed
 batch releases its loading state and allows the next refresh.
 
 Recognized native-history stores own empty results as well as populated ones.
-For Cursor, an absent or empty conversation in its IDE or CLI schema must
+An absent or empty conversation in a recognized schema must
 never trigger generic database scanning. Exact reads retain their native
 identity and delegated lineage, and unrelated database records are not a
 second source to search when the requested conversation is absent.

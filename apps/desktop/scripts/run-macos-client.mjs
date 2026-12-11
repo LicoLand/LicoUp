@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync } from "node:fs";
+import { accessSync, chmodSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
@@ -42,7 +42,16 @@ function run(command, args, options) {
   }
 }
 
-function resolveLocalCliBinary(env) {
+function executableStat(file) {
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (stat?.isFile()) {
+    try { accessSync(file, constants.X_OK); return stat; } catch (error) {
+      if (error.code !== "EACCES" && error.code !== "ENOENT") throw error;
+    }
+  }
+}
+
+export function resolveLocalCliBinary(env = process.env, options = {}) {
   const explicit = (env.LICOUP_CLI_BIN || env.LICO_CLIENT_PATH || "").trim();
   if (explicit) {
     const resolved = path.resolve(explicit);
@@ -50,35 +59,43 @@ function resolveLocalCliBinary(env) {
     return resolved;
   }
 
-  // The pinned release staged by `npm run client:stage:cli` is the same
-  // artifact the packaged client ships, so a standalone checkout needs no
-  // sibling LicoUp-CLI build.
-  const stagedArch = process.arch === "x64" ? "macos-x64" : "macos-arm64";
-  const staged = path.join(repoRoot, "build/native-artifacts", stagedArch, "licoup");
-  if (existsSync(staged)) return staged;
-
-  const siblingRepo = path.resolve(repoRoot, "../LicoUp-CLI");
-  const candidates = [
-    path.join(siblingRepo, "build/crates/licoup/target/release/licoup"),
-    path.join(siblingRepo, "build/crates/licoup/target/debug/licoup"),
-    path.join(siblingRepo, "target/release/licoup"),
-    path.join(siblingRepo, "target/debug/licoup"),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate;
-  }
-
+  const root = options.repoRoot ?? repoRoot;
+  const stagedArch = (options.arch ?? process.arch) === "x64" ? "macos-x64" : "macos-arm64";
+  const exe = process.platform === "win32" ? "licoup.exe" : "licoup";
+  const staged = path.join(root, "build/native-artifacts", options.stagedTarget ?? stagedArch, exe);
+  const siblingRepo = path.resolve(options.siblingRepo ?? (env.LICOUP_CLI_REPO || path.join(root, "../LicoUp-CLI")));
   const siblingManifest = path.join(siblingRepo, "Cargo.toml");
+  let targets = [path.join(siblingRepo, "build/crates/licoup/target"), path.join(siblingRepo, "target")];
+  if (env.CARGO_TARGET_DIR) targets = [path.resolve(siblingRepo, env.CARGO_TARGET_DIR)];
+  else if (existsSync(siblingManifest)) {
+    // Cargo resolves includes, environment overrides and config-relative paths.
+    const metadata = spawnSync("cargo", ["metadata", "--offline", "--locked", "--no-deps", "--format-version", "1"], {
+      cwd: siblingRepo, env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
+    });
+    if (!metadata.error && metadata.status === 0) targets = [JSON.parse(metadata.stdout).target_directory];
+  }
+  const candidates = targets.flatMap(dir => ["release", "debug"].map(profile => path.join(dir, profile, exe)));
+  const newest = candidates
+    .map(file => ({ file, stat: executableStat(file) }))
+    .filter(({ stat }) => stat)
+    .sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs)[0];
+  const stagedStat = executableStat(staged);
+  if (newest && (!stagedStat || newest.stat.mtimeMs >= stagedStat.mtimeMs)) return newest.file;
+  if (stagedStat) return staged;
+
   if (existsSync(siblingManifest)) {
-    run("cargo", ["build", "-p", "licoup", "--bin", "licoup"], { cwd: siblingRepo, env });
-    for (const candidate of candidates) {
-      if (existsSync(candidate)) return candidate;
+    const build = spawnSync("cargo", ["build", "-p", "licoup", "--bin", "licoup"], { cwd: siblingRepo, env, stdio: ["ignore", 2, 2] });
+    if (build.error?.code !== "ENOENT") {
+      if (build.error || build.status !== 0) throw build.error ?? new Error(`cargo build -p licoup --bin licoup failed (exit ${build.status ?? build.signal})`);
+      const built = candidates.find(executableStat);
+      if (built) return built;
+      throw new Error(`cargo build succeeded without producing ${exe} in ${targets.join(", ")}`);
     }
   }
 
-  const which = spawnSync("which", ["licoup"], { encoding: "utf8", env });
-  const fromPath = which.status === 0 ? which.stdout.trim() : "";
-  if (fromPath && existsSync(fromPath)) return fromPath;
+  const fromPath = (env.PATH ?? "").split(path.delimiter).filter(Boolean)
+    .map(dir => path.resolve(dir, exe)).find(executableStat);
+  if (fromPath) return fromPath;
 
   throw new Error(
     "Unable to locate local `licoup` CLI binary. Run npm run client:stage:cli, set LICOUP_CLI_BIN, or build ../LicoUp-CLI."
@@ -122,7 +139,9 @@ function main() {
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] || "")) {
   try {
-    main();
+    if (process.argv[2] === "--resolve-only") {
+      console.log(resolveLocalCliBinary(process.env, { stagedTarget: process.argv[3] }));
+    } else main();
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;

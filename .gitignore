@@ -3,6 +3,7 @@
 Thumbs.db
 .idea/
 .vscode/
+.cursor/
 *.swp
 *.swo
 
@@ -141,7 +142,6 @@ test-results/
 .claude/
 .codex/
 .commandcode/
-.cursor/
 .factory/
 .gemini/
 .kilo/

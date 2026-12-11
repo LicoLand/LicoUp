@@ -30,7 +30,7 @@
       ]
     },
     "target-adapters": {
-      "label": "Target adapters for Antigravity, Claude Code, Codex, Cursor, DeepSeek Harness, GitHub Copilot, Hermes Agent, Kilo Code, Kimi Code, Lico Agent, OpenClaw, OpenCode, and Pi Agent",
+      "label": "Target adapters for Antigravity, Claude Code, Codex, DeepSeek Harness, GitHub Copilot, Hermes Agent, Kilo Code, Kimi Code, Lico Agent, OpenClaw, OpenCode, and Pi Agent",
       "category": "agents",
       "enabled": true,
       "required": true,
@@ -52,7 +52,6 @@
         "opencode",
         "copilot",
         "kilo-code",
-        "cursor",
         "deepseek-harness",
         "hermes",
         "kimi-code",

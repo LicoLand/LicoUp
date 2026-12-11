@@ -1,3 +1,4 @@
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -262,12 +263,7 @@ class _QuotaWindowBar extends StatelessWidget {
 /// provider ids fall back to the raw wire value so later providers slot in
 /// without UI changes.
 String quotaProviderDisplayName(String provider) {
-  return switch (provider) {
-    'codex' => 'Codex',
-    'cursor' => 'Cursor',
-    'antigravity' => 'Antigravity',
-    _ => provider,
-  };
+  return agentProductDisplayName(provider) ?? provider;
 }
 
 /// Compact duration for reset countdowns and capture ages.

@@ -8,6 +8,9 @@ String agentProductId(String value) {
   );
 }
 
+bool isRetiredAgentProduct(String value) =>
+    const {'lico-agent', 'cursor', 'kimi'}.contains(agentProductId(value));
+
 /// Canonical display name for a known agent id (for example both Codex CLI
 /// and Codex Desktop surface as "Codex"), or null when the id is not a
 /// recognized product.
@@ -17,7 +20,6 @@ String? agentProductDisplayName(String value) {
     'claude' || 'claude-code' => 'Claude Code',
     'chatgpt' || 'codex' => 'Codex',
     'copilot' || 'github-copilot' => 'GitHub Copilot',
-    'cursor' => 'Cursor',
     'devin' => 'Devin',
     'factory' || 'droid' => 'Factory',
     'deepseek-harness' || 'dsh' => 'DeepSeek Harness',
@@ -63,15 +65,13 @@ String agentProductLabel(String value) {
 /// Canonical brand-asset key for an agent id or alias, or null when the value
 /// matches no known brand. Icon and glow resolution share this normalizer so
 /// an alias (`codex-cli`, `claude`, `github-copilot`) can never drift away
-/// from its brand assets. Retired `kimi` deliberately resolves to null rather
-/// than stealing Kimi Code's assets.
+/// from its brand assets. Retired product ids deliberately resolve to null.
 String? canonicalAgentBrandKey(String value) {
   return switch (agentProductId(value)) {
     'antigravity' => 'antigravity',
     'claude' || 'claude-code' => 'claude-code',
     'chatgpt' || 'codex' => 'codex',
     'copilot' || 'github-copilot' => 'copilot',
-    'cursor' => 'cursor',
     'devin' => 'devin',
     'factory' || 'droid' => 'factory',
     'deepseek' || 'deepseek-harness' || 'dsh' => 'deepseek-harness',

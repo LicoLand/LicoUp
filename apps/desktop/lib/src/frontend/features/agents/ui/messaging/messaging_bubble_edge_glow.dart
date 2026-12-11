@@ -14,7 +14,7 @@ class MessagingBubbleGlow {
 }
 
 /// Brand hue for one agent target. Unlisted targets share the default white
-/// light — OpenCode, Codex, Cursor, Kimi, and Pi are white by contract.
+/// light — OpenCode, Codex, Kimi, and Pi are white by contract.
 const Map<String, Color> _agentBubbleGlowColors = {
   // Claude terracotta orange.
   'claude-code': Color(0xFFD97757),

@@ -73,8 +73,8 @@ void main() {
   });
 
   test('empty effort catalogs omit the independent reasoning dimension', () {
-    final cursor = _target(
-      id: 'cursor',
+    final copilot = _target(
+      id: 'copilot',
       models: const [
         {
           'name': 'fable-5-1m-medium',
@@ -84,13 +84,13 @@ void main() {
       ],
     );
     expect(
-      agentOrchestrationReasoningEffortsForModel(cursor, 'fable-5-1m-medium'),
+      agentOrchestrationReasoningEffortsForModel(copilot, 'fable-5-1m-medium'),
       isEmpty,
     );
-    expect(agentOrchestrationReasoningEffortsFor(cursor), isEmpty);
+    expect(agentOrchestrationReasoningEffortsFor(copilot), isEmpty);
     expect(
       agentOrchestrationDefaultReasoningEffortForModel(
-        cursor,
+        copilot,
         'fable-5-1m-medium',
       ),
       isEmpty,

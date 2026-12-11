@@ -160,7 +160,7 @@ bool isAutomaticFilesystemProbeDenied(
 
 /// Whether [path] is under the LicoUp-owned `agent-workspace` tree (or the
 /// retired per-agent `agent-workspaces` tree). That tree is a safe send
-/// fallback, not a project the user (or Cursor history) chose.
+/// fallback, not a project the user chose.
 bool isClientOwnedAgentWorkspace(
   String path, {
   Map<String, String>? environment,

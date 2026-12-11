@@ -4,7 +4,7 @@ Status: Implemented
 
 ## Context
 
-Packaged Agent runtimes use thirteen different CLI, JSONL, JSON-RPC, ACP,
+Packaged Agent runtimes use different CLI, JSONL, JSON-RPC, ACP,
 HTTP, and SSE frame shapes. Parsing those shapes inside execution loops made
 text reconciliation, interactive requests, terminal errors, privacy, and
 lifecycle evidence disagree.
@@ -44,7 +44,7 @@ agent output is not truncated by default, and approvals are never auto-allowed.
 
 ## Implementation status
 
-All thirteen packaged conversation adapters now enter their isolated parser at
+All packaged conversation adapters now enter their isolated parser at
 the raw returned-frame boundary. Runtime normalization serializes only typed
 parser transitions, the scoped interaction route resumes parked native turns,
 and Flutter renders the explicit Rust lifecycle prefix and terminal transition.

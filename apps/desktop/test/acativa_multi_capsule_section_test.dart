@@ -134,8 +134,8 @@ void main() {
       tester,
       targets: [
         _target(
-          id: 'cursor',
-          label: 'Cursor',
+          id: 'copilot',
+          label: 'GitHub Copilot',
           models: const [
             {
               'name': 'fable-5-1m-medium',
@@ -264,7 +264,7 @@ void main() {
     await _pumpSection(
       tester,
       targets: [
-        _target(id: 'cursor', label: 'Cursor', models: const []),
+        _target(id: 'copilot', label: 'GitHub Copilot', models: const []),
         _target(id: 'kilo-code', label: 'Kilo Code', models: const []),
       ],
       onAgentCatalogRequested: requested.add,
@@ -272,7 +272,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('flywheel-actors-add')));
     await tester.pump();
-    expect(requested, contains('cursor'));
+    expect(requested, contains('copilot'));
 
     await tester.tap(find.byKey(const Key('flywheel-actors-option-kilo-code')));
     await tester.pump();

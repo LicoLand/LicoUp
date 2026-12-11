@@ -124,7 +124,7 @@ void main() {
     addTearDown(controller.dispose);
     controller.scannedTargets = [
       targetFixture('codex'),
-      targetFixture('cursor', status: 'configured'),
+      targetFixture('opencode', status: 'configured'),
       targetFixture('claude-code', status: 'manual'),
     ];
     controller.selectedConversationAgentId = 'codex';
@@ -133,7 +133,7 @@ void main() {
 
     expect(find.byKey(const Key('agent-sidebar-activity-codex')), findsNothing);
     expect(
-      find.byKey(const Key('agent-sidebar-activity-cursor')),
+      find.byKey(const Key('agent-sidebar-activity-opencode')),
       findsNothing,
     );
     expect(
@@ -149,16 +149,16 @@ void main() {
     addTearDown(controller.dispose);
     controller.scannedTargets = [
       targetFixture('codex'),
-      targetFixture('cursor'),
+      targetFixture('opencode'),
     ];
     controller.selectedConversationAgentId = 'codex';
     controller.conversationSessionsByAgent = {
       'codex': [_activitySession('session-approval', 'codex')],
-      'cursor': [_activitySession('session-finished', 'cursor')],
+      'opencode': [_activitySession('session-finished', 'opencode')],
     };
     controller.conversationTabActivityByAgent = const {
       'codex': AgentConversationTabActivity.needsApproval,
-      'cursor': AgentConversationTabActivity.workFinished,
+      'opencode': AgentConversationTabActivity.workFinished,
     };
 
     await pumpWorkspace(tester, controller);
@@ -207,16 +207,16 @@ void main() {
     addTearDown(controller.dispose);
     controller.scannedTargets = [
       targetFixture('codex'),
-      targetFixture('cursor'),
+      targetFixture('opencode'),
     ];
     controller.selectedConversationAgentId = 'codex';
     controller.conversationSessionsByAgent = {
       'codex': [_activitySession('session-1', 'codex')],
-      'cursor': [_activitySession('session-2', 'cursor')],
+      'opencode': [_activitySession('session-2', 'opencode')],
     };
     controller.conversationTabActivityByAgent = {
       'codex': AgentConversationTabActivity.workFinished,
-      'cursor': AgentConversationTabActivity.needsApproval,
+      'opencode': AgentConversationTabActivity.needsApproval,
     };
 
     await pumpWorkspace(tester, controller);
@@ -237,7 +237,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      controller.conversationTabActivityFor('cursor'),
+      controller.conversationTabActivityFor('opencode'),
       AgentConversationTabActivity.needsApproval,
     );
   });

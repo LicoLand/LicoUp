@@ -491,7 +491,7 @@ final class ConversationTurnProcessState {
     _markProjectionDirty();
   }
 
-  /// The in-place runtime-update card (for example cursor-agent auto-update
+  /// The in-place runtime-update card (for example CLI auto-update
   /// blocking the turn). It is a separate card from the process blackboard
   /// and must survive re-projection.
   void setRuntimeUpdate(AgentConversationMessage message) {

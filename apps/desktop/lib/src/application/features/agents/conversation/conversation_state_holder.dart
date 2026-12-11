@@ -530,10 +530,10 @@ void _applyRuntimeUpdate(
     _ => '',
   };
   final subtitle = switch (terminal) {
-    'completed' => 'Cursor Agent 更新完成${version.isEmpty ? '' : ' · $version'}',
-    'interrupted' => 'Cursor Agent 更新中断${hint.isEmpty ? '' : ' · $hint'}',
+    'completed' => 'Agent 更新完成${version.isEmpty ? '' : ' · $version'}',
+    'interrupted' => 'Agent 更新中断${hint.isEmpty ? '' : ' · $hint'}',
     _ =>
-      'Cursor Agent 正在更新${version.isEmpty ? '' : ' $version'}'
+      'Agent 正在更新${version.isEmpty ? '' : ' $version'}'
           '${phaseLabel.isEmpty ? '' : ' · $phaseLabel'}',
   };
   state.setRuntimeUpdate(

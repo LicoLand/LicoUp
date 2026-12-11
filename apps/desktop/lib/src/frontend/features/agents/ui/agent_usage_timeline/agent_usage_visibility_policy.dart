@@ -1,3 +1,4 @@
+import 'package:licoup/src/contracts/agent_product_identity.dart';
 import 'package:licoup/src/contracts/agent_usage_models.dart';
 
 bool shouldShowAgentUsage(
@@ -9,9 +10,7 @@ bool shouldShowAgentUsage(
       agentId == 'code' ||
       agentId == 'vscode' ||
       agentId == 'vs-code' ||
-      agentId == 'cursor' ||
-      agentId == 'lico-agent' ||
-      agentId == 'kimi' ||
+      isRetiredAgentProduct(agentId) ||
       agent.status == 'not-detected') {
     return false;
   }

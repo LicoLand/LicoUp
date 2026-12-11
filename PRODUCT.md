@@ -5,7 +5,7 @@
 | **Normative Version** | English (Normative) | Authoritative product goals & design philosophy |
 | **Localization** | [简体中文](PRODUCT.zh-CN.md) | Localized Chinese projection |
 | **Current Status** | [docs/STATUS.md](docs/STATUS.md) | Current implementation facts and release evidence |
-| **Adapter Readiness** | [tools/agent-conversation-readiness.json](tools/agent-conversation-readiness.json) | Generated 13-agent conversation readiness matrix |
+| **Adapter Readiness** | [tools/agent-conversation-readiness.json](tools/agent-conversation-readiness.json) | Generated 12-agent conversation readiness matrix |
 | **Domain Vocabulary** | [CONTEXT.md](CONTEXT.md) | Unified domain vocabulary definitions |
 | **Architecture Root** | [docs/architecture/README.md](docs/architecture/README.md) | 4-tier client architecture overview |
 | **Repository Home** | [README.md](README.md) | Repository landing page |

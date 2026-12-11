@@ -28,7 +28,6 @@ final class ConversationQueuedTurn {
     this.awaitActiveSession = false,
     this.promoteToCurrentConversationOnSuccess = false,
     this.dailyQuotaFallbackAttemptedKeys = const <String>{},
-    this.ideHandoffComposerId = '',
     this.allowedTools = const <String>[],
     this.scopeKey = '',
     List<ConversationAttachment> attachments = const <ConversationAttachment>[],
@@ -62,10 +61,6 @@ final class ConversationQueuedTurn {
   /// fallback so a chain does not retry the same capsule.
   final Set<String> dailyQuotaFallbackAttemptedKeys;
 
-  /// IDE composer id for a one-time Cursor IDE→CLI handoff. On successful
-  /// send, the controller marks this id so the handoff is not repeated.
-  final String ideHandoffComposerId;
-
   /// Conversation scope the user was viewing when the turn was submitted
   /// (same identity as [AgentWorkspaceCoordinator.conversationComposerScopeKey]).
   /// The live process card renders only while the user is viewing this scope.
@@ -97,7 +92,6 @@ final class ConversationQueuedTurn {
       promoteToCurrentConversationOnSuccess:
           promoteToCurrentConversationOnSuccess,
       dailyQuotaFallbackAttemptedKeys: dailyQuotaFallbackAttemptedKeys,
-      ideHandoffComposerId: ideHandoffComposerId,
       scopeKey: scopeKey,
       attachments: attachments,
     );

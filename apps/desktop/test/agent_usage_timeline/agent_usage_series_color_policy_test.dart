@@ -25,7 +25,6 @@ void main() {
       final labels = [
         'Codex',
         'Claude Code',
-        'Cursor',
         'Kilo Code',
         'Antigravity',
         'Kimi Code',
@@ -84,7 +83,6 @@ void main() {
       for (final label in [
         'Codex',
         'Claude Code',
-        'Cursor',
         'Kilo Code',
         'Antigravity',
         'Kimi Code',
@@ -142,7 +140,7 @@ void main() {
     expect(model('Claude Opus 4.6 20260913'), model('Claude Opus 4.6'));
     expect(
       model('Claude Opus 4.6'),
-      isNot(agentUsageSeriesColor(colors, 'Cursor')),
+      isNot(agentUsageSeriesColor(colors, 'Codex')),
     );
   });
 

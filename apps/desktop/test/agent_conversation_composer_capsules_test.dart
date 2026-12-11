@@ -302,7 +302,7 @@ void main() {
       await tester.pumpWidget(
         _capsuleHost(
           ComposerRuntimeCapsule(
-            modelOptions: const ['composer-2.5'],
+            modelOptions: const ['gemma4:e4b'],
             selectedModel: '',
             defaultModel: '',
             enabled: true,
@@ -332,7 +332,7 @@ void main() {
       await tester.pumpWidget(
         _capsuleHost(
           ComposerRuntimeCapsule(
-            modelOptions: const ['auto', 'composer-2.5'],
+            modelOptions: const ['auto', 'gemma4:e4b'],
             selectedModel: '',
             defaultModel: 'auto',
             enabled: true,
@@ -386,7 +386,7 @@ void main() {
         final options = <String>[
           for (var index = 0; index < 240; index++)
             'synthetic-model-${index.toString().padLeft(3, '0')}',
-          'composer-2.5',
+          'gemma4:e4b',
         ];
         String? selected;
         await tester.pumpWidget(
@@ -425,7 +425,7 @@ void main() {
 
         final composerOption = find.descendant(
           of: find.byKey(const Key('conversation-runtime-model-list')),
-          matching: find.text('composer-2.5'),
+          matching: find.text('gemma4:e4b'),
         );
         await tester.scrollUntilVisible(
           composerOption,
@@ -435,12 +435,12 @@ void main() {
         final optionSemantics = tester
             .getSemantics(composerOption)
             .getSemanticsData();
-        expect(optionSemantics.label, 'composer-2.5');
+        expect(optionSemantics.label, 'gemma4:e4b');
         expect(optionSemantics.hasAction(SemanticsAction.tap), isTrue);
 
         await tester.tap(composerOption);
         await tester.pumpAndSettle();
-        expect(selected, 'composer-2.5');
+        expect(selected, 'gemma4:e4b');
       } finally {
         semantics.dispose();
       }

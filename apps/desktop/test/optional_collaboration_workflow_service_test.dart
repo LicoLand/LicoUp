@@ -19,7 +19,7 @@ const _registrationContentDigest =
     'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const _registrationId = '00000000-0000-4000-8000-000000000010';
 const _registrationDestination =
-    '/test-data/licoup-state/mcp-agent-registrations/cursor/$_registrationId.json';
+    '/test-data/licoup-state/mcp-agent-registrations/copilot/$_registrationId.json';
 const _outboundPolicy = 'direct-user-exact-scope-one-shot';
 const _deploymentId = '00000000-0000-4000-8000-000000000020';
 
@@ -156,7 +156,7 @@ void main() {
       final runner = _WorkflowRunner();
       final service = OptionalCollaborationService(runner: runner);
       const destination = OptionalCollaborationAgentDestination(
-        agentId: 'cursor',
+        agentId: 'copilot',
         installDestination: '/test-data/licoup-mcp',
       );
       final plan = await service.planMcpInstall(
@@ -325,7 +325,7 @@ Map<String, dynamic> _mcpApplyJson() => {
   'fileChanges': [_mcpFile()],
   'agentRegistrations': [
     {
-      'agentId': 'cursor',
+      'agentId': 'copilot',
       'registrationId': _registrationId,
       'destination': _registrationDestination,
       'digestSha256': _registrationFileDigest,
@@ -430,7 +430,7 @@ Map<String, dynamic> _localFile() => {
 };
 
 Map<String, dynamic> _mcpFile() => {
-  'agentId': 'cursor',
+  'agentId': 'copilot',
   'selectionId': 'selected-mcp',
   'sourceRelativePath': 'payload/mcp-selected/server',
   'destination': '/test-data/licoup-mcp/selected-mcp/server',
@@ -440,12 +440,12 @@ Map<String, dynamic> _mcpFile() => {
 };
 
 Map<String, dynamic> _agent() => {
-  'agentId': 'cursor',
+  'agentId': 'copilot',
   'installDestination': '/test-data/licoup-mcp',
 };
 
 Map<String, dynamic> _registrationPlan() => {
-  'agentId': 'cursor',
+  'agentId': 'copilot',
   'registrationId': _registrationId,
   'destination': _registrationDestination,
   'digestSha256': _registrationFileDigest,
@@ -453,7 +453,7 @@ Map<String, dynamic> _registrationPlan() => {
     'schemaVersion': 'licoup.mcp-agent-registration.v2',
     'registrationId': _registrationId,
     'registrationDigestSha256': _registrationContentDigest,
-    'agentId': 'cursor',
+    'agentId': 'copilot',
     'collaborationPluginId': 'licoup-collaboration',
     'packageDigestSha256': _packageDigest,
     'selectedPluginIds': ['selected-mcp'],

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/application/controller/client_controller.dart';
 import 'package:licoup/src/application/features/navigation/controller/client_current_view_tracker.dart';
+import 'package:licoup/src/contracts/agent_dispatch_lane.dart';
 import 'package:licoup/src/contracts/client_conversation_models.dart';
 import 'package:licoup/src/contracts/generated/client_state.g.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
@@ -42,6 +43,49 @@ void main() {
       }
     });
   });
+
+  if (Platform.environment['LICOUP_VERIFY_RECEIPT'] case final String receipt) {
+    test(
+      'built-in Agent echoes a live model receipt',
+      () async {
+        final controller = ClientController(
+          portableData: PortableDataRoot(dataDirectoryOverride: sandbox.home),
+          agentService: service,
+        );
+        addTearDown(controller.close);
+        final project = await Directory(
+          p.join(sandbox.root.path, 'project'),
+        ).create();
+        final result = await controller.conversationGateway.send(
+          agentId: 'lico-agent',
+          text: 'Reply with exactly this receipt, without tools: $receipt',
+          sessionId: '',
+          bind: AgentDispatchBind(
+            workingDirectory: await project.resolveSymbolicLinks(),
+            model: 'gemma4:e4b',
+            licoProfile: 'base',
+            gatewayPort: int.parse(
+              Platform.environment['LICOUP_VERIFY_GATEWAY_PORT']!,
+            ),
+          ),
+        );
+        expect(
+          result.ok,
+          true,
+          reason: '${result.failureCode}: ${result.errorMessage}',
+        );
+        expect(result.raw['driverId'], 'lico-agent-rpc');
+        expect(result.raw['agentId'], 'lico-agent');
+        expect(result.raw['model'], 'gemma4:e4b');
+        expect(result.raw['output'], contains(receipt));
+        expect(result.sessionId, isNotEmpty);
+        expect(sandbox.starts, [
+          ['serve', '--stdio'],
+        ]);
+      },
+      timeout: const Timeout(Duration(minutes: 3)),
+    );
+  }
 
   test(
     'fresh home admits ping, typed state, CLI parity and conversation discovery',
@@ -337,8 +381,12 @@ void main() {
 }
 
 File _binary() {
-  final exe = Platform.isWindows ? 'licoup.exe' : 'licoup';
   final override = Platform.environment['LICOUP_CLI_BIN'];
+  if (override != null && override.isNotEmpty) {
+    final binary = File(override);
+    if (!binary.existsSync()) throw StateError('Explicit CLI binary not found');
+    return binary.absolute;
+  }
   final stagedTarget = resolveNativeCliTarget(
     operatingSystem: Platform.operatingSystem,
     version: Platform.version,
@@ -352,51 +400,13 @@ File _binary() {
       }
     },
   );
-  final candidates = override != null && override.isNotEmpty
-      ? [File(override)]
-      : [
-          // The pinned release staged by `npm run client:stage:cli` is the
-          // same artifact the packaged client ships, so a standalone
-          // checkout needs no sibling LicoUp-CLI build.
-          if (stagedTarget != null)
-            File(
-              p.join(
-                '..',
-                '..',
-                'build',
-                'native-artifacts',
-                stagedTarget,
-                exe,
-              ),
-            ),
-          for (final profile in ['release', 'debug'])
-            File(
-              p.join(
-                '..',
-                '..',
-                '..',
-                'LicoUp-CLI',
-                'build',
-                'crates',
-                'licoup',
-                'target',
-                profile,
-                exe,
-              ),
-            ),
-          for (final profile in ['release', 'debug'])
-            File(
-              p.join('..', '..', '..', 'LicoUp-CLI', 'target', profile, exe),
-            ),
-        ];
-  return candidates
-      .firstWhere(
-        (file) => file.existsSync(),
-        orElse: () => throw StateError(
-          'Build the LicoUp CLI or set LICOUP_CLI_BIN for desktop contract tests.',
-        ),
-      )
-      .absolute;
+  final result = Process.runSync('node', [
+    'scripts/run-macos-client.mjs',
+    '--resolve-only',
+    ?stagedTarget,
+  ]);
+  if (result.exitCode != 0) throw StateError(result.stderr.toString());
+  return File(result.stdout.toString().trim()).absolute;
 }
 
 final class _Sandbox implements NativeCliProcessContext {

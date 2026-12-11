@@ -211,6 +211,7 @@ Map<String, dynamic> _bindFields(AgentDispatchBind bind) => {
   if (bind.workingDirectory.trim().isNotEmpty)
     'workingDirectory': bind.workingDirectory.trim(),
   if (bind.binaryPath.trim().isNotEmpty) 'binaryPath': bind.binaryPath.trim(),
+  if (bind.gatewayPort != null) 'gatewayPort': bind.gatewayPort,
   if (bind.model.trim().isNotEmpty) 'model': bind.model.trim(),
   if (bind.reasoningEffort.trim().isNotEmpty)
     'reasoningEffort': bind.reasoningEffort.trim(),

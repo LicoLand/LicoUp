@@ -278,7 +278,7 @@ void main() {
         _reportWithDailyUsage(
           windowDays: 30,
           generatedAt: DateTime.now().toUtc().toIso8601String(),
-          agents: {'cursor': ('Cursor', 100), 'codex': ('Codex', 100)},
+          agents: {'opencode': ('OpenCode', 100), 'codex': ('Codex', 100)},
         ),
         _reportWithDailyUsage(
           windowDays: 90,
@@ -295,7 +295,7 @@ void main() {
 
       expect(gateway.reportCalls, 1);
       expect(controller.report?.totalTokens, 6000);
-      expect(controller.report?.agent('cursor')?.totalTokens, 3000);
+      expect(controller.report?.agent('opencode')?.totalTokens, 3000);
       expect(controller.report?.agent('codex')?.totalTokens, 3000);
       expect(controller.report?.agent('antigravity'), isNull);
     },

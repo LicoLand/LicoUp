@@ -101,7 +101,7 @@ void main() {
       expect(events.single.kind, 'dispatch.turn.failed');
       expect(events.single.payload['terminalTransition'], {
         'kind': 'failed',
-        'code': 'cursor_cli_start_failed',
+        'code': 'codex_turn_start_failed',
         'stage': 'process/start',
       });
     },
@@ -178,7 +178,7 @@ final class _FailedRuntimeRunner extends _RuntimeRunner {
     yield {
       'event': 'done',
       'ok': false,
-      'error': {'code': 'cursor_cli_start_failed', 'stage': 'process/start'},
+      'error': {'code': 'codex_turn_start_failed', 'stage': 'process/start'},
     };
   }
 }

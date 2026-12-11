@@ -74,7 +74,7 @@ void main() {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   LicoGroupHeader(label: '当前对话'),
-                  MessagingGlassMenuItem(label: 'Cursor', selected: true),
+                  MessagingGlassMenuItem(label: 'OpenCode', selected: true),
                   MessagingGlassMenuItem(label: 'Codex'),
                 ],
               ),
@@ -86,7 +86,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('当前对话'), findsOneWidget);
-    expect(find.text('Cursor'), findsOneWidget);
+    expect(find.text('OpenCode'), findsOneWidget);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
   });
 }

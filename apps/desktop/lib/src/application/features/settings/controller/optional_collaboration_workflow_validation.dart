@@ -55,7 +55,6 @@ validateOptionalCollaborationAgentDestinations(
 
 const supportedOptionalCollaborationMcpAgentIds = <String>{
   'copilot',
-  'cursor',
   'hermes',
   'kimi-code',
   'openclaw',

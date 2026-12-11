@@ -70,11 +70,11 @@ void main() {
     expect(viewport, isNotNull);
     expect(viewport!.agents, hasLength(3));
     expect(viewport.totalTokens, greaterThan(0));
-    expect(viewport.agent('cursor')?.totalTokens, 3000);
+    expect(viewport.agent('opencode')?.totalTokens, 3000);
     expect(viewport.agent('codex')?.totalTokens, 3000);
     expect(viewport.agent('claude-code')?.totalTokens, 3000);
     expect(
-      (viewport.agent('cursor')?.history['dailyUsage'] as List).length,
+      (viewport.agent('opencode')?.history['dailyUsage'] as List).length,
       30,
     );
   });
@@ -83,11 +83,11 @@ void main() {
     final fresh = _reportWithDailyUsage(
       windowDays: 30,
       generatedAt: DateTime.now().toUtc().toIso8601String(),
-      agents: {'cursor': ('Cursor', 100), 'codex': ('Codex', 200)},
+      agents: {'opencode': ('OpenCode', 100), 'codex': ('Codex', 200)},
     );
     final viewport = projectViewport(fresh, 30);
     expect(viewport?.totalTokens, 9000);
-    expect(viewport?.agent('cursor')?.totalTokens, 3000);
+    expect(viewport?.agent('opencode')?.totalTokens, 3000);
     expect(viewport?.agent('codex')?.totalTokens, 6000);
     expect(viewport?.agent('antigravity'), isNull);
   });
@@ -134,8 +134,8 @@ void main() {
           confidence: 'unavailable',
         ),
         AgentUsageAgentSummary(
-          agentId: 'cursor',
-          label: 'Cursor',
+          agentId: 'opencode',
+          label: 'OpenCode',
           status: 'detected',
           history: {},
           confidence: 'unavailable',
@@ -148,9 +148,9 @@ void main() {
     final viewport = projectViewport(source, 30);
     expect(viewport?.agents.map((agent) => agent.agentId), [
       'antigravity',
-      'cursor',
+      'opencode',
     ]);
-    expect(viewport?.agent('cursor')?.confidence, 'unavailable');
+    expect(viewport?.agent('opencode')?.confidence, 'unavailable');
   });
 }
 
@@ -217,7 +217,7 @@ AgentUsageReport _multiAgentReport({required int windowDays}) {
   return _reportWithDailyUsage(
     windowDays: windowDays,
     agents: {
-      'cursor': ('Cursor', 100),
+      'opencode': ('OpenCode', 100),
       'codex': ('Codex', 100),
       'claude-code': ('Claude Code', 100),
     },

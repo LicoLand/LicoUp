@@ -64,7 +64,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.byKey(const Key('messaging-quota-ring-cursor')),
+          find.byKey(const Key('messaging-quota-ring-kimi-code')),
           findsOneWidget,
         );
         expect(
@@ -75,7 +75,7 @@ void main() {
         // usedPercent 187 clamps to a full-arc sweep for display.
         final livePainter = _ringPainter(tester, 'codex');
         expect(livePainter.progress, 1.0);
-        final stalePainter = _ringPainter(tester, 'cursor');
+        final stalePainter = _ringPainter(tester, 'kimi-code');
         expect(stalePainter.progress, closeTo(0.62, 0.001));
 
         // Stale paints the same arc dimmed.
@@ -117,7 +117,7 @@ void main() {
 
         // Relay dot stays anchored to the avatar box bottom-right for every
         // member, ringed or not, and the surface keeps its stadium silhouette.
-        for (final agentId in const ['codex', 'cursor', 'antigravity']) {
+        for (final agentId in const ['codex', 'kimi-code', 'antigravity']) {
           expect(
             find.byKey(Key('canonical-group-roster-relay-dot-$agentId')),
             findsOneWidget,
@@ -244,7 +244,7 @@ void main() {
       // well, even while the card floats beside it in the overlay (an
       // OverlayPortal child still counts as a widget-tree descendant, so the
       // assertion anchors on the capsule's own member subtree).
-      for (final agentId in const ['codex', 'cursor', 'antigravity']) {
+      for (final agentId in const ['codex', 'kimi-code', 'antigravity']) {
         expect(
           find.descendant(
             of: find.byKey(Key('canonical-group-roster-agent-$agentId')),
@@ -261,12 +261,12 @@ void main() {
       expect(cardFinder, findsNothing);
       await gesture.moveTo(
         tester.getCenter(
-          find.byKey(const Key('canonical-group-roster-agent-cursor')),
+          find.byKey(const Key('canonical-group-roster-agent-kimi-code')),
         ),
       );
       await tester.pump();
       final staleCardFinder = find.byKey(
-        const Key('messaging-quota-usage-card-cursor'),
+        const Key('messaging-quota-usage-card-kimi-code'),
       );
       expect(staleCardFinder, findsOneWidget);
       expect(
@@ -369,8 +369,8 @@ void main() {
           const Center(
             child: MessagingQuotaUsageCard(
               snapshot: ProviderQuotaSnapshot(
-                agentId: 'cursor',
-                provider: 'cursor',
+                agentId: 'kimi-code',
+                provider: 'kimi-code',
                 status: ProviderQuotaStatus.live,
                 windows: [
                   ProviderQuotaWindow(
@@ -399,7 +399,7 @@ void main() {
 
       // A budgeted window shows used/limit; an open-ended meter shows spend
       // alone — never a fabricated limit.
-      expect(find.text('Cursor quota usage'), findsOneWidget);
+      expect(find.text('Kimi Code quota usage'), findsOneWidget);
       expect(find.text('\$8.40 / \$20.00 used'), findsOneWidget);
       expect(find.text('\$1.25 used'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -413,7 +413,7 @@ void main() {
       final gateway = _FakeQuotaGateway(
         _wireReport([
           _wireSnapshot(agentId: 'codex'),
-          _wireSnapshot(agentId: 'cursor', status: 'stale'),
+          _wireSnapshot(agentId: 'kimi-code', status: 'stale'),
         ]),
       );
       final controller = ProviderQuotaController(gateway: gateway);
@@ -421,7 +421,7 @@ void main() {
 
       await controller.refresh();
       expect(gateway.calls, 1);
-      expect(controller.snapshots.keys, containsAll(['codex', 'cursor']));
+      expect(controller.snapshots.keys, containsAll(['codex', 'kimi-code']));
       expect(controller.snapshots['codex']!.hasQuotaWindows, isTrue);
       expect(controller.generatedAt, '2026-08-29T12:00:00Z');
       expect(
@@ -432,7 +432,7 @@ void main() {
       // A failed pull retains the previous projection.
       gateway.error = StateError('offline');
       await controller.refresh();
-      expect(controller.snapshots.keys, containsAll(['codex', 'cursor']));
+      expect(controller.snapshots.keys, containsAll(['codex', 'kimi-code']));
     });
 
     test(
@@ -478,8 +478,10 @@ void main() {
 
       // Unavailable snapshots and window-less entries render nothing.
       final unavailable = ProviderQuotaSnapshotReport.fromJson(
-        _wireReport([_wireSnapshot(agentId: 'cursor', status: 'unavailable')]),
-      ).byAgentId['cursor']!;
+        _wireReport([
+          _wireSnapshot(agentId: 'kimi-code', status: 'unavailable'),
+        ]),
+      ).byAgentId['kimi-code']!;
       expect(unavailable.hasQuotaWindows, isFalse);
 
       expect(
@@ -496,8 +498,8 @@ void main() {
       final report = ProviderQuotaSnapshotReport.fromJson(
         _wireReport([
           {
-            'agentId': 'cursor',
-            'provider': 'cursor',
+            'agentId': 'kimi-code',
+            'provider': 'kimi-code',
             'status': 'live',
             'windows': const [
               {
@@ -523,7 +525,7 @@ void main() {
           },
         ]),
       );
-      final windows = report.byAgentId['cursor']!.windows;
+      final windows = report.byAgentId['kimi-code']!.windows;
       expect(windows.first.used, 8.4);
       expect(windows.first.limit, 20);
       expect(windows.first.remaining, 11.6);

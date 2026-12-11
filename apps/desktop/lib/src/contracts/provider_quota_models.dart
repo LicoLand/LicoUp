@@ -81,7 +81,7 @@ class ProviderQuotaWindow {
   final double usedPercent;
 
   /// Absolute budget in USD for currency-metered providers (for example
-  /// Cursor's plan and on-demand budgets). Percent-only providers leave these
+  /// separate plan and on-demand budgets). Percent-only providers leave these
   /// unset and the card renders the percentage alone.
   final double? used;
   final double? limit;

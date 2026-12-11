@@ -104,14 +104,14 @@ void main() {
 
     test('idle agents never appear in the sample history', () async {
       final gateway = _SequenceGateway([
-        _report(target: 'cursor', running: false, rss: 0),
+        _report(target: 'opencode', running: false, rss: 0),
       ]);
       final controller = AgentResourceUsageController(gateway: gateway);
       addTearDown(controller.dispose);
 
       await controller.refresh();
       expect(controller.latestByAgent, isEmpty);
-      expect(controller.samplesFor('cursor'), isEmpty);
+      expect(controller.samplesFor('opencode'), isEmpty);
     });
 
     test(

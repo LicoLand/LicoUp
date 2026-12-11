@@ -80,7 +80,7 @@ void main() {
     await pumpSurface(tester);
 
     center.publish(
-      id: 'subagent-mcp-cursor',
+      id: 'subagent-mcp-copilot',
       messageChinese: '第一次',
       messageEnglish: 'first',
       tone: MessagingNotificationTone.warning,
@@ -112,7 +112,7 @@ void main() {
     await pumpSurface(tester);
 
     center.publish(
-      id: 'subagent-mcp-cursor',
+      id: 'subagent-mcp-copilot',
       messageChinese: '第一次',
       messageEnglish: 'first',
       tone: MessagingNotificationTone.warning,
@@ -124,7 +124,7 @@ void main() {
     expect(find.text('first'), findsOneWidget);
 
     center.publish(
-      id: 'subagent-mcp-cursor',
+      id: 'subagent-mcp-copilot',
       messageChinese: '第二次',
       messageEnglish: 'second',
       tone: MessagingNotificationTone.failure,
@@ -149,7 +149,7 @@ void main() {
     await pumpSurface(tester, locale: const Locale('zh'));
 
     center.publish(
-      id: 'subagent-mcp-cursor',
+      id: 'subagent-mcp-copilot',
       messageChinese: '子代理通道不受支持',
       messageEnglish: 'unsupported',
       tone: MessagingNotificationTone.failure,

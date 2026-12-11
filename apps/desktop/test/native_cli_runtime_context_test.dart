@@ -265,6 +265,23 @@ void main() {
       },
     );
 
+    test(
+      'explicit CLI binary outranks the legacy override in development',
+      () async {
+        final cli = await File('${bundleDir.path}/explicit').create();
+        final legacy = await File('${bundleDir.path}/legacy').create();
+        final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
+          executablePath: appExecutable.path,
+          environment: {
+            'LICOUP_CLI_BIN': cli.path,
+            'LICO_CLIENT_PATH': legacy.path,
+          },
+          workingDirectory: bundleDir.path,
+        );
+        expect(resolved?.path, await cli.resolveSymbolicLinks());
+      },
+    );
+
     test('ignores LICO_CLIENT_PATH pointing at the client itself', () async {
       await appExecutable.writeAsString('app');
       final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
@@ -366,7 +383,10 @@ void main() {
 
         final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
           executablePath: appExecutable.path,
-          environment: {'LICO_CLIENT_PATH': externalCli.path},
+          environment: {
+            'LICOUP_CLI_BIN': externalCli.path,
+            'LICO_CLIENT_PATH': externalCli.path,
+          },
           workingDirectory: externalDir.path,
         );
 
@@ -415,6 +435,7 @@ void main() {
         final resolved = await NativeCliRuntimeContext().resolveCliBinaryFor(
           executablePath: appExecutable.path,
           environment: {
+            'LICOUP_CLI_BIN': delivered.path,
             'LICO_CLIENT_PATH': delivered.path,
             'LICO_CLI_ARTIFACTS_DIR': artifactsDir.path,
           },

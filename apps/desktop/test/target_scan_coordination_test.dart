@@ -85,10 +85,10 @@ void main() {
 
     final reduction = TargetScanReducer.reduce(
       currentTargets: [codex, claude],
-      requestedTargetIds: const ['codex', 'claude-code', 'cursor'],
+      requestedTargetIds: const ['codex', 'claude-code', 'opencode'],
       batch: TargetScanBatch([
         TargetScanSlot(targetId: 'codex', candidate: refreshedCodex),
-        const TargetScanSlot(targetId: 'cursor', failed: true),
+        const TargetScanSlot(targetId: 'opencode', failed: true),
       ]),
       replaceModelCatalog: true,
     );
@@ -100,7 +100,7 @@ void main() {
     expect(reduction.targets.first.modelCatalog['sources'], [
       'codex-app-server',
     ]);
-    expect(reduction.failedTargetIds, ['claude-code', 'cursor']);
+    expect(reduction.failedTargetIds, ['claude-code', 'opencode']);
     expect(reduction.successfulSlots.single.targetId, 'codex');
     expect(
       TargetPolicy.orderedConversationTargets(

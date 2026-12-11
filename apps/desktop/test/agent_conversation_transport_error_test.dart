@@ -169,7 +169,6 @@ void main() {
         );
         expect(await controller.sendConversationMessage('Retry'), isFalse);
         expect(service.runtimeMessageCalls, 0);
-        expect(controller.cursorIdeCliHandoffComposerIds, isEmpty);
       },
     );
   }

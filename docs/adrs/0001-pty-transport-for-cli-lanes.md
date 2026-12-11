@@ -1,11 +1,11 @@
-# ADR-0001: PTY transport for the Antigravity and Cursor CLI lanes
+# ADR-0001: PTY transport for the Antigravity CLI lane
 
 Status: implemented and verified (2026-08-07) · Authority: this record links to code and the driver registry, which own the current facts
 
 ## Context
 
 LicoUp converses with agent CLIs through per-agent drivers that all share one
-shape (`execute` in `crates/licoup/src/platform/*_driver/`). Two lanes
+shape (`execute` in `crates/licoup/src/platform/*_driver/`). The Antigravity lane
 relied on argv-passed prompts and pipes:
 
 - **Antigravity** (`antigravity_driver/`) launched `agy --print=<prompt>` with
@@ -13,10 +13,8 @@ relied on argv-passed prompts and pipes:
   explicitly skipped progressive chunk events because "Antigravity exposes only
   the final stdout after the CLI process exits" — real-time response evidence
   did not exist for this lane.
-- **Cursor** (`cursor_driver/`) already streamed NDJSON, but its turn
-  subprocess ran on pipes with `isatty=false` and a null stdin.
 
-Both lanes lacked real terminal semantics. The product need: run the agent CLI
+This lane lacked real terminal semantics. The product need: run the agent CLI
 attached to a pseudo-terminal in the background, read its output incrementally,
 and bind the stream into the conversation surface — the same approach the
 platform affords on Linux (and macOS; Windows is a separate lane).
@@ -24,7 +22,7 @@ platform affords on Linux (and macOS; Windows is a separate lane).
 ## Decision
 
 Introduce a shared unix-only PTY foundation `pty_transport.rs` and use it for
-the Antigravity and Cursor turn lanes:
+the Antigravity turn lane:
 
 1. **Zero new dependencies**: raw `libc` FFI (`openpty`, `cfmakeraw`,
    `tcgetattr`/`tcsetattr`, `TIOCSWINSZ`) — `libc 0.2` is already a dependency.
@@ -54,13 +52,10 @@ the Antigravity and Cursor turn lanes:
    output is byte-exact.
 7. **Antigravity** now emits `agent.turn.accepted` at start and
    `agent.message.chunk` progressively from the pty stream; `timeout_ms == 0`
-   now means "no deadline", matching Cursor/Claude Code and the dispatch
+   now means "no deadline", matching Claude Code and the dispatch
    contract (previously 0 was an instant timeout). Auth gate, hook receipt, and
    session resume mechanics are unchanged.
-8. **Cursor** keeps its NDJSON parser unchanged (`read_protocol_messages`);
-   only the turn subprocess spawn moves to the pty. `create-chat` session
-   bootstrap stays on pipes.
-9. **Non-unix platforms keep the historical pipe implementation** (a `cfg`
+8. **Non-unix platforms keep the historical pipe implementation** (a `cfg`
    variant per driver); Windows ConPTY is a separate future lane.
 10. **Registry**: `agent-conversation-drivers.json` flips Antigravity's
     `capabilityMatrix.streaming` to `true` and `lifecycleEvidence.accepted` /
@@ -124,8 +119,6 @@ fallback keeps the change bounded and reviewable.
   `execute_streams_pty_chunks_before_completion` (progressive chunks precede
   the completed event) and `execute_with_zero_timeout_runs_to_completion`
   (0-deadline regression).
-- `cursor_driver/` — existing resume test now exercises the pty transport and
-  asserts a parsed `agent.message.chunk` through the raw-mode pty.
 - `runtime_adapters/tests/registry.rs` — profile test asserts
   `capabilityMatrix.streaming == true` for Antigravity and the registry JSON
   keeps `lifecycleEvidence.processing == false`.

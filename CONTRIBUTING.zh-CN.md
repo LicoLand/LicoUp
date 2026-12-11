@@ -264,7 +264,7 @@ node tools/development/reports.mjs --better-plan <local-source>
 
 Agent 可以辅助开发者，但严禁替换、覆盖或抢占开发者署名。Agent 的姓名、邮箱或其它
 联系方式不得作为 Author、Committer、共同作者、签署者、署名 trailer 或任何形似
-身份的独立行进入提交。该规则适用于 Claude Code、Cursor、Codex、Copilot 以及所有
+身份的独立行进入提交。该规则适用于 Claude Code、Codex、Copilot 以及所有
 其它 Agent 或 bot。把人类代码归到 Agent 联系方式名下属于虚假身份信息和来源追溯
 违规，发布边界与远程 Ruleset 都会拒绝。开发者必须亲自审查并接受改动后才能提交。
 

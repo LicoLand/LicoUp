@@ -104,11 +104,6 @@
           "source": "build/apps/desktop/native-release/macos-direct-arm64/LicoUp-package-org.licoland.feature.gateway.licopkg"
         },
         {
-          "role": "cursor-adapter-package-payload",
-          "file": "LicoUp-package-org.licoland.adapter.cursor.licopkg",
-          "source": "build/apps/desktop/native-release/macos-direct-arm64/LicoUp-package-org.licoland.adapter.cursor.licopkg"
-        },
-        {
           "role": "deepseek-adapter-package-payload",
           "file": "LicoUp-package-org.licoland.adapter.deepseek.licopkg",
           "source": "build/apps/desktop/native-release/macos-direct-arm64/LicoUp-package-org.licoland.adapter.deepseek.licopkg"

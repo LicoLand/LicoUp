@@ -125,7 +125,6 @@ enum PackageRemainingWorkChoice {
 enum PackageRegistrationOwner {
   loginItem("login-item"),
   claudeCodeMcp("claude-code-mcp"),
-  cursorMcp("cursor-mcp"),
   antigravityMcp("antigravity-mcp"),
   codexMcp("codex-mcp"),
   unknown('');

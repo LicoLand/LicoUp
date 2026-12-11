@@ -195,7 +195,7 @@ void registerClientHistoryRuntimeStreamingProjectionScenarios() {
               'sessionId': 'native-codex-turn-bound',
               'turnId': 'turn-1',
               'payload': {
-                'artifact': 'cursor-agent',
+                'artifact': 'codex',
                 'version': '2026.08.04-aaa8809',
                 'phase': 'downloading',
                 'lifecyclePrefix': _acceptedLifecyclePrefix,
@@ -206,7 +206,7 @@ void registerClientHistoryRuntimeStreamingProjectionScenarios() {
               'sessionId': 'native-codex-turn-bound',
               'turnId': 'turn-1',
               'payload': {
-                'artifact': 'cursor-agent',
+                'artifact': 'codex',
                 'version': '2026.08.04-aaa8809',
                 'phase': 'installing',
                 'lifecyclePrefix': _acceptedLifecyclePrefix,
@@ -217,7 +217,7 @@ void registerClientHistoryRuntimeStreamingProjectionScenarios() {
               'sessionId': 'native-codex-turn-bound',
               'turnId': 'turn-1',
               'payload': {
-                'artifact': 'cursor-agent',
+                'artifact': 'codex',
                 'version': '2026.08.04-aaa8809',
                 'lifecyclePrefix': _acceptedLifecyclePrefix,
               },

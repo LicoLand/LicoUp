@@ -23,7 +23,7 @@ const List<({String id, String label})> fixtureAgents = [
   (id: 'lico-agent', label: 'Lico Agent'),
   (id: 'claude-code', label: 'Claude Code'),
   (id: 'codex', label: 'Codex'),
-  (id: 'cursor', label: 'Cursor'),
+  (id: 'pi', label: 'Pi Agent'),
   (id: 'kimi-code', label: 'Kimi Code'),
   (id: 'opencode', label: 'OpenCode'),
 ];
@@ -279,10 +279,10 @@ Map<String, dynamic> fixtureActiveTurns() => {
   'ok': true,
   'turns': [
     {
-      'turnHandle': 'turn-cursor-decision',
+      'turnHandle': 'turn-pi-decision',
       'conversationId': fixtureGroupId,
-      'membershipId': agentMembershipId('cursor'),
-      'agentId': 'cursor',
+      'membershipId': agentMembershipId('pi'),
+      'agentId': 'pi',
     },
     {
       'turnHandle': 'turn-kimi-running',
@@ -298,13 +298,13 @@ Map<String, dynamic> fixtureActiveTurns() => {
 /// "waiting decision".
 List<Map<String, dynamic>> fixtureAttachFrames(String turnHandle) =>
     switch (turnHandle) {
-      'turn-cursor-decision' => [
+      'turn-pi-decision' => [
         {
           'event': 'agent.turn.processing',
           'cursor': 1,
           'turnHandle': turnHandle,
           'conversationId': fixtureGroupId,
-          'membershipId': agentMembershipId('cursor'),
+          'membershipId': agentMembershipId('pi'),
           'payload': {
             'evidenceKind': 'reasoning',
             'text': 'Re-checking the title row against the demo.',
@@ -315,18 +315,18 @@ List<Map<String, dynamic>> fixtureAttachFrames(String turnHandle) =>
           'cursor': 2,
           'turnHandle': turnHandle,
           'conversationId': fixtureGroupId,
-          'membershipId': agentMembershipId('cursor'),
-          'sessionId': 'fixture-session-cursor',
-          'turnId': 'turn-cursor-decision',
+          'membershipId': agentMembershipId('pi'),
+          'sessionId': 'fixture-session-pi',
+          'turnId': 'turn-pi-decision',
           'payload': {
             'turnState': {
               'state': 'waiting-for-human',
               'inputEnabled': true,
               'cancelEnabled': true,
             },
-            'agentId': 'cursor',
-            'adapterCallbackTokenRef': _synth('fixture-cursor-callback-token'),
-            'pendingOperationId': 'fixture-cursor-approval-1',
+            'agentId': 'pi',
+            'adapterCallbackTokenRef': _synth('fixture-pi-callback-token'),
+            'pendingOperationId': 'fixture-pi-approval-1',
             'displaySummary': 'Approve the Desktop title-row change',
             'requestedTools': ['edit'],
           },
