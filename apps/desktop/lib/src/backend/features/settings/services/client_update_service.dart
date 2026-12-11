@@ -16,6 +16,7 @@ class ClientUpdateService implements ClientUpdateGateway {
     String source = 'local',
     String repo = kClientUpdateGithubRepo,
     String stateRoot = '',
+    String dataRoot = '',
   }) async {
     final args = [
       'update',
@@ -26,7 +27,7 @@ class ClientUpdateService implements ClientUpdateGateway {
       repo.trim().isEmpty ? kClientUpdateGithubRepo : repo.trim(),
     ];
     _appendTargetReleaseTrack(args, targetReleaseTrack);
-    _appendRoots(args, stateRoot: stateRoot);
+    _appendRoots(args, stateRoot: stateRoot, dataRoot: dataRoot);
     final output = await agentService.runCli(args);
     return ClientUpdateStatus.fromJson(output);
   }
@@ -42,6 +43,7 @@ class ClientUpdateService implements ClientUpdateGateway {
     String repo = kClientUpdateGithubRepo,
     String stagingRoot = '',
     String stateRoot = '',
+    bool force = false,
   }) async {
     final github = source.trim() == 'github';
     final args = [
@@ -51,6 +53,7 @@ class ClientUpdateService implements ClientUpdateGateway {
       github ? 'github' : 'local',
       '--repo',
       repo.trim().isEmpty ? kClientUpdateGithubRepo : repo.trim(),
+      if (github && force) ...['--force', 'true'],
     ];
     if (!github) {
       args
@@ -111,6 +114,7 @@ class ClientUpdateService implements ClientUpdateGateway {
     String repo = kClientUpdateGithubRepo,
     String stagingRoot = '',
     String stateRoot = '',
+    String dataRoot = '',
   }) async {
     final github = source.trim() == 'github';
     final args = [
@@ -129,7 +133,12 @@ class ClientUpdateService implements ClientUpdateGateway {
         args.addAll(['--revocation-path', revocationPath.trim()]);
       }
     }
-    _appendRoots(args, stagingRoot: stagingRoot, stateRoot: stateRoot);
+    _appendRoots(
+      args,
+      stagingRoot: stagingRoot,
+      stateRoot: stateRoot,
+      dataRoot: dataRoot,
+    );
     final output = await agentService.runCli(args);
     return ClientUpdateStatus.fromJson(output);
   }
@@ -168,10 +177,12 @@ class ClientUpdateService implements ClientUpdateGateway {
         args.addAll(['--revocation-path', revocationPath.trim()]);
       }
     }
-    _appendRoots(args, stagingRoot: stagingRoot, stateRoot: stateRoot);
-    if (dataRoot.trim().isNotEmpty) {
-      args.addAll(['--data-root', dataRoot.trim()]);
-    }
+    _appendRoots(
+      args,
+      stagingRoot: stagingRoot,
+      stateRoot: stateRoot,
+      dataRoot: dataRoot,
+    );
     final output = await agentService.runCli(args);
     return ClientUpdateStatus.fromJson(output);
   }
@@ -186,12 +197,16 @@ class ClientUpdateService implements ClientUpdateGateway {
     List<String> args, {
     String stagingRoot = '',
     String stateRoot = '',
+    String dataRoot = '',
   }) {
     if (stagingRoot.trim().isNotEmpty) {
       args.addAll(['--staging-root', stagingRoot.trim()]);
     }
     if (stateRoot.trim().isNotEmpty) {
       args.addAll(['--state-root', stateRoot.trim()]);
+    }
+    if (dataRoot.trim().isNotEmpty) {
+      args.addAll(['--data-root', dataRoot.trim()]);
     }
   }
 }

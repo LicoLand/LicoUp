@@ -965,10 +965,7 @@ class _ReduceMotionSetting extends StatelessWidget {
     final strings = LicoStrings.of(context);
     final colors = context.licoColors;
     final presentation = layoutSettingsPresentationOf(context);
-    final titleStyle = Theme.of(context).textTheme.titleSmall?.copyWith(
-      color: colors.text,
-      fontWeight: FontWeight.w600,
-    );
+    final titleStyle = settingsRowTitleStyle(context);
     final segments = [
       (value: ReduceMotionPreference.system, label: strings.followSystem),
       (value: ReduceMotionPreference.on, label: strings.reduceMotionOn),
@@ -978,6 +975,8 @@ class _ReduceMotionSetting extends StatelessWidget {
       key: const Key('settings-reduce-motion'),
       segments: segments,
       selected: manualReduced,
+      segmentMinWidth: 72,
+      width: settingsControlWidth,
       onChanged: (value) =>
           binding.intents.send(SetReduceMotionPreference(value)),
     );

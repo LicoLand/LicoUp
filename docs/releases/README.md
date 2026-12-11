@@ -3,14 +3,14 @@
 
 - Repository: `LicoLand/LicoUp`
 - Profile: `semver`
-- Current version: `0.2.1`
+- Current version: `0.3.1`
 
 ## Next release
 
-- Version: `0.3.1`
-- Classification: `minor`
+- Version: `0.3.2`
+- Classification: `patch`
 - Status: `ready`
-- Target date: `2026-12-10`
+- Target date: `2026-12-11`
 - Integration branch: `nightly`
 - Progress: `1/1` accepted (`100%`)
 

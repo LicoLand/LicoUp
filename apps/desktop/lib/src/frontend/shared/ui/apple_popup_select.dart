@@ -193,9 +193,9 @@ class _ApplePopupSelectState<T> extends State<ApplePopupSelect<T>> {
     final colors = context.licoColors;
     final enabled = widget.enabled && widget.onChanged != null;
     final focused = _focusNode.hasFocus || _menuOpen;
-    final vertical = widget.dense ? 5.0 : (widget.emphasized ? 9.0 : 7.0);
-    final fontSize = widget.emphasized ? 15.0 : (widget.dense ? 12.0 : 13.0);
-    final fontWeight = widget.emphasized ? FontWeight.w700 : FontWeight.w500;
+    final vertical = widget.dense ? 6.0 : (widget.emphasized ? 9.0 : 7.0);
+    final fontSize = widget.emphasized ? 15.0 : 13.0;
+    final fontWeight = widget.emphasized ? FontWeight.w600 : FontWeight.w400;
     final borderRadius = BorderRadius.circular(
       AppleControlMetrics.controlCornerRadius,
     );
@@ -233,14 +233,16 @@ class _ApplePopupSelectState<T> extends State<ApplePopupSelect<T>> {
                         _displayLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: enabled
-                              ? colors.text.withAlpha(235)
-                              : colors.textMuted.withAlpha(140),
-                          fontSize: fontSize,
-                          fontWeight: fontWeight,
-                          letterSpacing: -0.08,
-                          height: 1.15,
+                        style: DefaultTextStyle.of(context).style.merge(
+                          TextStyle(
+                            color: enabled
+                                ? colors.text.withAlpha(235)
+                                : colors.textMuted.withAlpha(140),
+                            fontSize: fontSize,
+                            fontWeight: fontWeight,
+                            letterSpacing: -0.08,
+                            height: 1.2,
+                          ),
                         ),
                       ),
                     ),
@@ -600,12 +602,14 @@ class _ApplePopupMenuItem<T> extends StatelessWidget {
                     option.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      letterSpacing: -0.08,
-                      height: 1.2,
+                    style: DefaultTextStyle.of(context).style.merge(
+                      TextStyle(
+                        color: textColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: -0.08,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                 ),

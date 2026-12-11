@@ -6,8 +6,6 @@ on:
     branches:
       - nightly
       - main
-      - macos-nightly-release-candidate
-      - macos-release-candidate
       - release
 
 permissions:

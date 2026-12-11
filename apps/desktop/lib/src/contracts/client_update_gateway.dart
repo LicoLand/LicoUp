@@ -1,6 +1,11 @@
 import 'package:licoup/src/contracts/agent_command_runner.dart';
 import 'package:licoup/src/contracts/client_update_models.dart';
 
+abstract interface class ClientUpdateTrackPreference {
+  Future<ReleaseTrack?> load();
+  Future<void> save(ReleaseTrack track);
+}
+
 abstract interface class ClientUpdateGateway {
   Future<ClientUpdateStatus> status({
     required AgentCommandRunner agentService,
@@ -8,6 +13,7 @@ abstract interface class ClientUpdateGateway {
     String source = 'local',
     String repo = kClientUpdateGithubRepo,
     String stateRoot = '',
+    String dataRoot = '',
   });
 
   /// Checks a signed update manifest from a local file pair (local source) or
@@ -23,6 +29,7 @@ abstract interface class ClientUpdateGateway {
     String repo = kClientUpdateGithubRepo,
     String stagingRoot = '',
     String stateRoot = '',
+    bool force = false,
   });
 
   /// Stages the update artifact. Local source copies `sourcePath`; github
@@ -48,6 +55,7 @@ abstract interface class ClientUpdateGateway {
     String repo = kClientUpdateGithubRepo,
     String stagingRoot = '',
     String stateRoot = '',
+    String dataRoot = '',
   });
 
   Future<ClientUpdateStatus> apply({

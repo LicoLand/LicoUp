@@ -296,8 +296,8 @@ final class ClientUpdateStatus {
 
   factory ClientUpdateStatus.idle({
     String runningVersion = '',
-    ReleaseTrack runningReleaseTrack = ReleaseTrack.nightly,
-    ReleaseTrack targetReleaseTrack = ReleaseTrack.nightly,
+    ReleaseTrack runningReleaseTrack = ReleaseTrack.stable,
+    ReleaseTrack targetReleaseTrack = ReleaseTrack.stable,
   }) {
     return ClientUpdateStatus(
       phase: ClientUpdatePhase.idle,

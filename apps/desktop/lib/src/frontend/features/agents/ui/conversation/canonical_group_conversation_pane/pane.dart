@@ -95,6 +95,7 @@ class _CanonicalGroupConversationPaneState
   double _membersPanelWidth = canonicalGroupMembersPanelExtent;
   static const double _membersPanelMinWidth = 176;
   static const double _membersPanelMaxWidth = 320;
+  double? _topChromeExtent;
   double _composerExtent =
       MessagingDesktopMetrics.conversationComposerOverlayExtent;
   final _messageScrollController = ReadingPositionScrollController();
@@ -677,6 +678,29 @@ class _CanonicalGroupConversationPaneState
       ),
       onNewConversation: _archiveAndReopen,
     );
+    final hasFailureBanner = (canonical.notice?.reasonCode ?? '').isNotEmpty;
+    final assistantPresenceLabel = assistantTarget == null
+        ? null
+        : strings.memberPresenceStatus(
+            conversation.assistantMembership != null
+                ? _assistantCapsuleLabel(
+                    conversation.assistantMembership!,
+                    assistantTarget,
+                  )
+                : agentConversationTargetDisplayName(assistantTarget),
+            (!assistantTarget.canRelayRuntime ||
+                    assistantTarget.status == TargetCandidateStatus.unavailable)
+                ? strings.memberStatusOffline
+                : switch (assistantStatus) {
+                    GroupAssistantStatusLight.working =>
+                      strings.memberStatusWorking,
+                    GroupAssistantStatusLight.waiting =>
+                      strings.memberStatusNeedsApproval,
+                    GroupAssistantStatusLight.paused =>
+                      strings.memberStatusPaused,
+                    _ => strings.memberStatusOnline,
+                  },
+          );
     final pane = AgentConversationActivePane(
       key: const Key('canonical-group-conversation-pane'),
       state: state,
@@ -687,24 +711,18 @@ class _CanonicalGroupConversationPaneState
         memberCount: memberCount,
         rosterTargets: rosterTargets,
         selfMascotId: selfMascotIdentity.value,
-        presenceLabel: assistantTarget == null
-            ? null
-            : strings.memberPresenceStatus(
-                assistantTarget.label,
-                switch (assistantStatus) {
-                  GroupAssistantStatusLight.working =>
-                    strings.memberStatusWorking,
-                  GroupAssistantStatusLight.paused ||
-                  GroupAssistantStatusLight.failure =>
-                    strings.memberStatusOffline,
-                  _ => strings.memberStatusOnline,
-                },
-              ),
+        presenceLabel: assistantPresenceLabel,
         onToggleRoster: () =>
             setState(() => _rosterVisibleChoice = !rosterVisible),
       ),
+      topBanner: hasFailureBanner ? _failureCapsule() : null,
       framed: false,
       messageScrollController: _messageScrollController,
+      onTopChromeExtentChanged: (extent) {
+        if (mounted && _topChromeExtent != extent) {
+          setState(() => _topChromeExtent = extent);
+        }
+      },
       onComposerExtentChanged: (extent) {
         if (mounted && _composerExtent != extent) {
           setState(() => _composerExtent = extent);
@@ -761,8 +779,12 @@ class _CanonicalGroupConversationPaneState
         : rosterFloats
         ? LayoutBuilder(
             builder: (context, constraints) {
+              const headerExtent =
+                  MessagingDesktopMetrics.conversationHeaderOverlayExtent;
               final topInset =
-                  MessagingDesktopMetrics.conversationHeaderOverlayExtent +
+                  (hasFailureBanner
+                      ? math.max(headerExtent, _topChromeExtent ?? headerExtent)
+                      : headerExtent) +
                   MessagingDesktopMetrics.groupRosterHeaderGap;
               final bottomInset =
                   _composerExtent +
@@ -846,27 +868,7 @@ class _CanonicalGroupConversationPaneState
       ),
       child: conversationBody,
     );
-    final body = Stack(
-      fit: StackFit.expand,
-      children: [
-        scopedBody,
-        if ((canonical.notice?.reasonCode ?? '').isNotEmpty)
-          Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(
-                top:
-                    MessagingDesktopMetrics.conversationHeaderOverlayExtent +
-                    MessagingDesktopMetrics.conversationFailureAlertGap,
-                left: MessagingDesktopMetrics.conversationHeaderCapsuleInsetH,
-                right: MessagingDesktopMetrics.conversationHeaderCapsuleInsetH,
-              ),
-              child: _failureCapsule(),
-            ),
-          ),
-      ],
-    );
-    return widget.framed ? PanelFrame(child: body) : body;
+    return widget.framed ? PanelFrame(child: scopedBody) : scopedBody;
   }
 
   Map<String, PersistentTurnPhase> _memberTurnPhases(

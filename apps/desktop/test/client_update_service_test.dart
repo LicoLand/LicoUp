@@ -4,6 +4,7 @@ import 'package:licoup/src/backend/features/settings/services/client_update_serv
 import 'package:licoup/src/contracts/agent_command_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
+import 'package:licoup/src/presentation/settings/settings_projection.dart';
 
 import 'stdio_transport_flow_control/transport_fixture.dart';
 
@@ -56,6 +57,7 @@ void main() {
         manifestPath: 'manifest.json',
         publicKeysPath: 'keys.json',
         revocationPath: 'revocation.json',
+        dataRoot: ' /data/lico ',
       );
       await service.apply(
         agentService: runner,
@@ -82,7 +84,10 @@ void main() {
       expect(runner.calls[2], containsAll(['--execute', 'false']));
       expect(runner.calls[2], isNot(contains('--gui-pid')));
       expect(runner.calls[0], isNot(contains('--data-root')));
-      expect(runner.calls[1], isNot(contains('--data-root')));
+      expect(
+        runner.calls[1],
+        containsAllInOrder(['--data-root', '/data/lico']),
+      );
       expect(runner.calls[2], containsAll(['--data-root', '/data/lico']));
     },
   );
@@ -95,6 +100,7 @@ void main() {
 
       await service.check(
         agentService: runner,
+        force: true,
         source: 'github',
         repo: 'LicoLand/LicoUp',
         stagingRoot: '/data/client-update-staging',
@@ -134,11 +140,24 @@ void main() {
       }
       expect(runner.calls[2], containsAll(['--execute', 'true']));
       expect(runner.calls[2][runner.calls[2].indexOf('--gui-pid') + 1], '$pid');
+      expect(runner.calls[0], containsAllInOrder(['--force', 'true']));
       expect(runner.calls[0], isNot(contains('--data-root')));
       expect(runner.calls[1], isNot(contains('--data-root')));
       expect(runner.calls[2], containsAll(['--data-root', '/data/lico']));
     },
   );
+
+  test('local checks never send the GitHub force flag', () async {
+    final runner = _RecordingCommandRunner();
+    await const ClientUpdateService().check(
+      agentService: runner,
+      source: 'local',
+      manifestPath: 'manifest.json',
+      publicKeysPath: 'keys.json',
+      force: true,
+    );
+    expect(runner.calls.single, isNot(contains('--force')));
+  });
 
   test('status projects the native host admission answer', () async {
     final runner = _AdmissionCommandRunner();
@@ -147,6 +166,7 @@ void main() {
     final status = await service.status(
       agentService: runner,
       stateRoot: '/data/client-update-state',
+      dataRoot: ' /data/lico ',
     );
 
     expect(status.runningVersion, '1.0.0');
@@ -167,6 +187,10 @@ void main() {
     expect(status.admission.truncated, isTrue);
     expect(status.admission.lockReasonCode, 'client_update_admission_blocked');
     expect(runner.calls.single, containsAll(['update', 'status']));
+    expect(
+      runner.calls.single,
+      containsAllInOrder(['--data-root', '/data/lico']),
+    );
   });
 
   test('status fails closed when the host answers no admission', () async {
@@ -174,6 +198,7 @@ void main() {
     const service = ClientUpdateService();
 
     final status = await service.status(agentService: runner);
+    expect(runner.calls.single, isNot(contains('--data-root')));
 
     expect(status.admission.observed, isFalse);
     expect(status.admission.allowsMaintenance, isFalse);
@@ -181,6 +206,55 @@ void main() {
       status.admission.lockReasonCode,
       'client_update_admission_unavailable',
     );
+  });
+
+  test(
+    'default checks and blank verification roots omit optional flags',
+    () async {
+      final runner = _RecordingCommandRunner();
+      const service = ClientUpdateService();
+      await service.check(agentService: runner);
+      await service.verify(agentService: runner, dataRoot: '  ');
+      expect(runner.calls.first, isNot(contains('--force')));
+      expect(runner.calls.last, isNot(contains('--data-root')));
+    },
+  );
+
+  test('admission and settings equality include the reported blockers', () {
+    ClientUpdateAdmission blocked(String identity) =>
+        ClientUpdateAdmission.fromJson({
+          'decision': 'blocked',
+          'blockers': [
+            {
+              'owner': 'canonical-conversation',
+              'kind': 'dispatch',
+              'identity': identity,
+            },
+          ],
+        });
+    SettingsClientUpdateProjection projection(
+      ClientUpdateAdmission admission,
+    ) => SettingsClientUpdateProjection(
+      phase: ClientUpdatePhase.blocked,
+      runningVersion: '1.0.0',
+      runningReleaseTrack: ReleaseTrack.stable,
+      targetReleaseTrack: ReleaseTrack.stable,
+      availableVersion: '1.1.0',
+      githubReleaseUrl: '',
+      artifactSha256: '',
+      updateAvailable: true,
+      admission: admission,
+    );
+
+    final first = blocked('dispatch-1');
+    final same = blocked('dispatch-1');
+    final changed = blocked('dispatch-2');
+    expect(first, same);
+    expect(first.hashCode, same.hashCode);
+    expect(first, isNot(changed));
+    expect(projection(first), projection(same));
+    expect(projection(first).hashCode, projection(same).hashCode);
+    expect(projection(first), isNot(projection(changed)));
   });
 
   test('admission facts stay bounded and ignore unknown owners', () {

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:licoup/src/frontend/shared/ui/continuous_stroke.dart';
-import 'package:licoup/src/frontend/shared/ui/lico_pane_card.dart';
 import 'package:licoup/src/frontend/shared/ui/lico_loading_indicator.dart';
 
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
@@ -36,22 +35,31 @@ class CanonicalGroupFailureCapsule extends StatelessWidget {
     const radius =
         MessagingDesktopMetrics.conversationHeaderCapsuleCornerRadius;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
+      constraints: const BoxConstraints(maxWidth: 460),
       child: DecoratedBox(
         key: const Key('canonical-group-failure'),
         decoration: continuousHairlineDecoration(
-          color: (colors.isDark
-              ? LicoPaneGlass.contentInnerCardFill
-              : colors.surfaceRaised),
+          color: colors.surfaceRaised,
           borderRadius: BorderRadius.circular(radius),
-          stroke: colors.error,
-          strokeWidth: 1.25,
+          stroke: colors.error.withValues(alpha: 0.72),
+          strokeWidth: 1,
+          shadows: [
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: colors.isDark ? 0.34 : 0.10,
+              ),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+          padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Icon(Icons.error_outline_rounded, size: 16, color: colors.error),
+              const SizedBox(width: 8),
               Flexible(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

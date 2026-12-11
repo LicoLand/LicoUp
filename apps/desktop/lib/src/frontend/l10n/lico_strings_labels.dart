@@ -1,3 +1,4 @@
+import 'package:licoup/src/contracts/client_update_models.dart';
 import 'package:licoup/src/contracts/presentation/layout_selection_status.dart';
 import 'package:licoup/src/frontend/l10n/lico_strings_base.dart';
 
@@ -78,6 +79,26 @@ extension LicoStringsLabels on LicoStrings {
   String get downloadToLocal => isChinese ? '下载到本地' : 'Download to local';
   String get updateAndRestart => isChinese ? '更新并重启' : 'Update and Restart';
   String get updateLocked => isChinese ? '更新已锁定' : 'Update locked';
+  String updateBlockerOwner(ClientUpdateBlockerOwner owner) => switch (owner) {
+    ClientUpdateBlockerOwner.canonicalConversation =>
+      isChinese ? '对话' : 'Conversation',
+    ClientUpdateBlockerOwner.acativa =>
+      isChinese ? 'Acativa 自动化' : 'Acativa automation',
+    ClientUpdateBlockerOwner.unknown => isChinese ? '未知来源' : 'Unknown source',
+  };
+  String updateBlockerKind(String kind) => switch (kind) {
+    'conversation-dispatch' => isChinese ? '对话调度任务' : 'Conversation dispatch',
+    'workflow-run' => isChinese ? '工作流运行' : 'Workflow run',
+    _ => isChinese ? '未知任务类型' : 'Unknown task type',
+  };
+  String updateBlockerState(String state) => switch (state) {
+    'pending' => isChinese ? '待处理' : 'Pending',
+    'queued' => isChinese ? '排队中' : 'Queued',
+    'claimed' => isChinese ? '已认领' : 'Claimed',
+    'running' => isChinese ? '运行中' : 'Running',
+    'waiting' => isChinese ? '等待中' : 'Waiting',
+    _ => isChinese ? '未知状态' : 'Unknown status',
+  };
   String get updateSource => isChinese ? '更新源' : 'Source';
   String get updateSourceGithub => isChinese ? 'GitHub 发布源' : 'GitHub releases';
   String get sourceAddress => isChinese ? '源地址' : 'Source address';
@@ -1476,6 +1497,7 @@ extension LicoStringsLabels on LicoStrings {
   String get memberStatusOnline => isChinese ? '在线' : 'Online';
   String get memberStatusWorking => isChinese ? '工作中' : 'Working';
   String get memberStatusNeedsApproval => isChinese ? '待审批' : 'Needs approval';
+  String get memberStatusPaused => isChinese ? '已暂停' : 'Paused';
   String get memberStatusOffline => isChinese ? '离线' : 'Offline';
   String get memberProfileMessage => isChinese ? '发消息' : 'Message';
   String get memberProfileMention => isChinese ? '提及' : 'Mention';

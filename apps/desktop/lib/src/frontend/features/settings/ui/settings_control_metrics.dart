@@ -9,5 +9,23 @@
 /// matches its two adjacent sides — using `LicoContentSpacing.inline`. Fills
 /// for such nested components come from the neutral elevation steps (for
 /// example `surfaceSunken`), never from brand tints.
+library;
+
+import 'package:flutter/material.dart';
+
+import 'package:licoup/src/frontend/shared/ui/theme.dart';
+
 const double settingsControlHeight = 36;
 const double settingsControlWidth = 320;
+
+/// Shared row-label style across Settings cards: 13pt medium (`w500`) from the
+/// active theme's interface face so row labels sit clearly beneath 15pt `w600`
+/// card headers while harmonizing with 13pt controls on the right.
+TextStyle? settingsRowTitleStyle(BuildContext context, {Color? color}) {
+  final colors = context.licoColors;
+  return Theme.of(context).textTheme.bodyMedium?.copyWith(
+    color: color ?? colors.text,
+    fontWeight: FontWeight.w500,
+    height: 1.35,
+  );
+}

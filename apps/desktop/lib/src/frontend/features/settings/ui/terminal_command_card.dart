@@ -5,6 +5,7 @@ import 'package:presentation_contract/presentation_contract.dart';
 import 'package:presentation_flutter/presentation_flutter.dart';
 
 import 'package:licoup/src/frontend/l10n/lico_strings.dart';
+import 'package:licoup/src/frontend/shared/ui/lico_typography.dart';
 import 'package:licoup/src/frontend/shared/ui/theme.dart';
 import 'package:licoup/src/presentation/settings/settings_binding.dart';
 import 'package:licoup/src/presentation/settings/settings_intent.dart';
@@ -109,15 +110,21 @@ final class _TerminalCommandCardState extends State<TerminalCommandCard> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(LicoRadius.chip),
           ),
-          contentPadding: EdgeInsets.zero,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
           dense: true,
-          title: const Text('licoup'),
+          title: Text(
+            'licoup',
+            style: LicoTypography.mono(
+              color: colors.text,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
           subtitle: Text(
             '$statusText · $shownPath',
             key: const Key('terminal-command-status'),
-            style: TextStyle(
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: occupied ? colors.error : colors.textMuted,
-              fontSize: 11,
             ),
           ),
           trailing: occupied

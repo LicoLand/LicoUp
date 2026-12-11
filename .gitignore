@@ -145,6 +145,7 @@ test-results/
 .factory/
 .gemini/
 .kilo/
+.lico-auditor/
 .loopx/
 .windsurf/
 AGENT.md

@@ -28,11 +28,13 @@ final class ClientUpdateController extends ApplicationStateOwner {
     required AgentCommandRunner agentService,
     required ClientUpdateStatusSink onStatus,
     Future<String> Function()? dataDirectory,
+    ClientUpdateTrackPreference? trackPreference,
     this.beforeExit,
   }) : _gateway = gateway,
        _agentService = agentService,
        _onStatus = onStatus,
-       _dataDirectory = dataDirectory;
+       _dataDirectory = dataDirectory,
+       _trackPreference = trackPreference;
 
   /// Bounded native host shutdown; invoked only after confirmed live apply.
   final Future<void> Function()? beforeExit;
@@ -40,16 +42,12 @@ final class ClientUpdateController extends ApplicationStateOwner {
   final AgentCommandRunner _agentService;
   final ClientUpdateStatusSink _onStatus;
   final Future<String> Function()? _dataDirectory;
+  final ClientUpdateTrackPreference? _trackPreference;
 
-  ClientUpdateStatus _status = const ClientUpdateStatus(
-    phase: ClientUpdatePhase.idle,
-    runningVersion: '',
-    runningReleaseTrack: ReleaseTrack.nightly,
-    targetReleaseTrack: ReleaseTrack.nightly,
-  );
+  ClientUpdateStatus _status = ClientUpdateStatus.idle();
   String _manifestPath = '';
   String _publicKeysPath = '';
-  String _targetReleaseTrack = '';
+  String? _targetReleaseTrack;
   String _revocationPath = '';
   String _artifactReceiptId = '';
   String _source = 'github';
@@ -109,34 +107,42 @@ final class ClientUpdateController extends ApplicationStateOwner {
           _status.phase == ClientUpdatePhase.applyPlanned) &&
       _status.admission.allowsMaintenance;
 
-  void selectTargetReleaseTrack(ReleaseTrack track) {
+  Future<String> _resolveTargetReleaseTrack() async => _targetReleaseTrack ??=
+      (await _trackPreference?.load() ?? ReleaseTrack.stable).wireName;
+
+  Future<void> selectTargetReleaseTrack(ReleaseTrack track) async {
     if (_busy ||
         track == _status.targetReleaseTrack ||
         (_status.runningReleaseTrack == ReleaseTrack.stable &&
             track == ReleaseTrack.nightly)) {
       return;
     }
-    _targetReleaseTrack = track.wireName;
-    _clearArtifactBinding();
-    _status = _status.copyWith(
-      phase: ClientUpdatePhase.idle,
-      targetReleaseTrack: track,
-      availableVersion: '',
-      releaseNotesUrl: '',
-      githubReleaseUrl: '',
-      verifiedKeyIds: const [],
-      artifactSha256: '',
-      artifactReceiptId: '',
-      manifestSha256: '',
-      targetId: '',
-      stagedBytes: 0,
-      totalBytes: 0,
-      errorCode: '',
-      productionReady: false,
-      updateAvailable: false,
-      restartRequired: false,
-    );
-    publishChange();
+    _begin();
+    try {
+      await _trackPreference?.save(track);
+      _targetReleaseTrack = track.wireName;
+      _clearArtifactBinding();
+      _status = _status.copyWith(
+        phase: ClientUpdatePhase.idle,
+        targetReleaseTrack: track,
+        availableVersion: '',
+        releaseNotesUrl: '',
+        githubReleaseUrl: '',
+        verifiedKeyIds: const [],
+        artifactSha256: '',
+        artifactReceiptId: '',
+        manifestSha256: '',
+        targetId: '',
+        stagedBytes: 0,
+        totalBytes: 0,
+        errorCode: '',
+        productionReady: false,
+        updateAvailable: false,
+        restartRequired: false,
+      );
+    } finally {
+      _end();
+    }
   }
 
   /// Reads the running product version from native client-update identity
@@ -147,24 +153,31 @@ final class ClientUpdateController extends ApplicationStateOwner {
     if (requestedTrack.isNotEmpty) _targetReleaseTrack = requestedTrack;
     try {
       await _resolveRoots();
+      final desiredTrack = await _resolveTargetReleaseTrack();
       final next = await _gateway.status(
         agentService: _agentService,
-        targetReleaseTrack: _targetReleaseTrack,
+        // A saved Nightly choice may now belong to a Stable installation.
+        // Discover the installed identity without requesting a downgrade.
+        targetReleaseTrack: _status.runningVersion.isEmpty
+            ? ReleaseTrack.stable.wireName
+            : desiredTrack,
         source: 'local',
         repo: _repo,
         stateRoot: _stateRoot,
+        dataRoot: _dataRoot,
       );
       _adoptAdmission(next.admission);
       if (next.runningVersion.isNotEmpty) {
+        final target = _artifactReceiptId.isNotEmpty
+            ? _status.targetReleaseTrack
+            : next.runningReleaseTrack == ReleaseTrack.stable
+            ? ReleaseTrack.stable
+            : ReleaseTrack.parse(desiredTrack);
+        _targetReleaseTrack = target.wireName;
         _status = _status.copyWith(
           runningVersion: next.runningVersion,
           runningReleaseTrack: next.runningReleaseTrack,
-          // Remounting reads identity, not a new artifact or track choice.
-          targetReleaseTrack:
-              (_artifactReceiptId.isNotEmpty ||
-                  (requestedTrack.isEmpty && _targetReleaseTrack.isNotEmpty))
-              ? _status.targetReleaseTrack
-              : next.targetReleaseTrack,
+          targetReleaseTrack: target,
         );
       }
     } catch (_) {
@@ -198,10 +211,11 @@ final class ClientUpdateController extends ApplicationStateOwner {
     _source = 'github';
     _repo = repo.trim().isEmpty ? kClientUpdateGithubRepo : repo.trim();
     if (_status.runningVersion.isEmpty) {
-      await hydrateIdentity(targetReleaseTrack: _targetReleaseTrack);
+      await hydrateIdentity();
       if (_busy) return;
     }
     await _runCheck(
+      force: true,
       chinese: '正在从 GitHub 发布源检查已签名的客户端更新。',
       english:
           'Checking the signed client update from the GitHub release source.',
@@ -228,10 +242,11 @@ final class ClientUpdateController extends ApplicationStateOwner {
     _source = 'local';
     _manifestPath = manifestPath.trim();
     _publicKeysPath = publicKeysPath.trim();
-    _targetReleaseTrack = targetReleaseTrack.trim();
+    final requestedTrack = targetReleaseTrack.trim();
+    if (requestedTrack.isNotEmpty) _targetReleaseTrack = requestedTrack;
     _revocationPath = revocationPath.trim();
     if (_status.runningVersion.isEmpty) {
-      await hydrateIdentity(targetReleaseTrack: _targetReleaseTrack);
+      await hydrateIdentity(targetReleaseTrack: requestedTrack);
       if (_busy) return;
     }
     await _runCheck(
@@ -243,6 +258,7 @@ final class ClientUpdateController extends ApplicationStateOwner {
   Future<void> _runCheck({
     required String chinese,
     required String english,
+    bool force = false,
   }) async {
     _begin();
     _status = ClientUpdateStatus(
@@ -255,11 +271,17 @@ final class ClientUpdateController extends ApplicationStateOwner {
     publishChange();
     try {
       await _resolveRoots();
+      final target = await _resolveTargetReleaseTrack();
+      if (target == ReleaseTrack.nightly.wireName &&
+          _status.runningReleaseTrack != ReleaseTrack.nightly) {
+        throw StateError('client_update_nightly_requires_nightly_identity');
+      }
       final checked = await _gateway.check(
         agentService: _agentService,
+        force: force,
         manifestPath: _manifestPath,
         publicKeysPath: _publicKeysPath,
-        targetReleaseTrack: _targetReleaseTrack,
+        targetReleaseTrack: target,
         revocationPath: _revocationPath,
         source: _source,
         repo: _repo,
@@ -425,6 +447,7 @@ final class ClientUpdateController extends ApplicationStateOwner {
       repo: _repo,
       stagingRoot: _stagingRoot,
       stateRoot: _stateRoot,
+      dataRoot: _dataRoot,
     );
     _requireMatchingReceipt(verified, 'verify');
     _status = _adopt(verified);
@@ -540,10 +563,11 @@ final class ClientUpdateController extends ApplicationStateOwner {
     await _resolveRoots();
     final observed = await _gateway.status(
       agentService: _agentService,
-      targetReleaseTrack: _targetReleaseTrack,
+      targetReleaseTrack: _status.targetReleaseTrack.wireName,
       source: 'local',
       repo: _repo,
       stateRoot: _stateRoot,
+      dataRoot: _dataRoot,
     );
     _adoptAdmission(observed.admission);
   }
@@ -565,8 +589,6 @@ final class ClientUpdateController extends ApplicationStateOwner {
       }
       if (phase == ClientUpdatePhase.blocked ||
           phase == ClientUpdatePhase.verified) {
-        // Carry the lock reason in the one field the settings projection
-        // already publishes, so a changed host answer reaches the card.
         errorCode = admission.lockReasonCode;
       }
     }

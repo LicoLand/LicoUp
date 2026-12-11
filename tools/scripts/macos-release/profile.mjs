@@ -16,7 +16,7 @@ export function releaseProfile(track, root = workspace) {
 export function profileForBranch(branch) {
   for (const track of ["nightly", "stable"]) {
     const profile = releaseProfile(track);
-    if ([profile.source.branch, profile.candidate.branch].includes(branch)) return profile;
+    if (branch === profile.source.branch || (profile.candidate?.branch && branch === profile.candidate.branch)) return profile;
   }
-  throw new Error("Build requires the configured source or candidate branch");
+  throw new Error("Build requires the configured source branch");
 }

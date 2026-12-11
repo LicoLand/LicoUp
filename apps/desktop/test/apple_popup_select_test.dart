@@ -124,4 +124,59 @@ void main() {
     expect(find.text('Model One'), findsOneWidget);
     expect(find.byType(ApplePopupSelect<String>), findsOneWidget);
   });
+
+  testWidgets(
+    'dense ApplePopupSelect uses 13pt regular text in both menu states',
+    (tester) async {
+      final theme = buildLicoTheme(platformBrightness: Brightness.dark);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 320,
+                child: ApplePopupSelect<String>(
+                  key: const Key('dense-popup'),
+                  value: 'en',
+                  dense: true,
+                  isExpanded: true,
+                  options: const [
+                    ApplePopupSelectOption(value: 'en', label: 'English'),
+                    ApplePopupSelectOption(value: 'zh', label: '简体中文'),
+                  ],
+                  onChanged: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final triggerText = tester.widget<Text>(find.text('English'));
+      expect(triggerText.style?.fontSize, 13);
+      expect(triggerText.style?.fontWeight, FontWeight.w400);
+      expect(
+        triggerText.style?.fontFamily,
+        theme.textTheme.bodyMedium?.fontFamily,
+      );
+
+      await tester.tap(find.byKey(const Key('dense-popup')));
+      await tester.pumpAndSettle();
+
+      final selectedRow = find
+          .ancestor(of: find.byIcon(Icons.check), matching: find.byType(Row))
+          .first;
+      final selectedItem = find.descendant(
+        of: selectedRow,
+        matching: find.text('English'),
+      );
+      for (final label in [selectedItem, find.text('简体中文')]) {
+        final item = tester.widget<Text>(label);
+        expect(item.style?.fontSize, 13);
+        expect(item.style?.fontWeight, FontWeight.w400);
+      }
+    },
+  );
 }

@@ -367,6 +367,7 @@ final class SettingsPresentationHub {
         artifactSha256: update.artifactSha256,
         updateAvailable: update.updateAvailable,
         errorCode: update.errorCode,
+        admission: update.admission,
       ),
       repository: controller.clientUpdateRepo,
     );

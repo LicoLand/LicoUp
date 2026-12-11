@@ -49,7 +49,7 @@ mixin ClientMaintenanceFacade {
         targetReleaseTrack: targetReleaseTrack,
       );
 
-  void selectClientUpdateReleaseTrack(ReleaseTrack track) =>
+  Future<void> selectClientUpdateReleaseTrack(ReleaseTrack track) =>
       clientUpdateController.selectTargetReleaseTrack(track);
 
   Future<void> checkClientUpdate({

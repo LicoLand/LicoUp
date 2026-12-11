@@ -190,6 +190,7 @@ final class SettingsProjectionProducer
         artifactSha256: update.artifactSha256,
         updateAvailable: update.updateAvailable,
         errorCode: update.errorCode,
+        admission: update.admission,
       ),
       clientUpdateRepo: controller.clientUpdateRepo,
       catalog: SettingsCatalogProjection(

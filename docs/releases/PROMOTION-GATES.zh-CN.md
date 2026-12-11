@@ -10,9 +10,7 @@
 源码严格按 `nightly` → `stable` → `release` 的顺序逐级晋升，每一步都是对
 已验证历史的 fast-forward：不做 squash、不做 rebase、不生成 merge commit。
 `release` 分支受保护：拒绝删除与非 fast-forward 更新，且被晋升的修订必须通过
-`verify` 检查。`verify` 会在推送到 `nightly`、`release` 以及
-`macos-*-release-candidate` 分支时运行，因此沿晋升链推进的修订始终带有
-最新的绿色检查。
+`verify` 检查。推送到 `nightly`、`main` 或 `release` 分支时都会运行 `verify`。
 
 每次晋升前须核验本次推送的确切引用变更，通过后方可从干净的本地检出推送。
 发布切分期间不得改动 Rulesets、必需
@@ -58,8 +56,9 @@ node tools/scripts/macos-release/gate-release-policy.mjs
 node --test tools/scripts/macos-release/release.test.mjs
 ```
 
-构建或签名前，必须确认冻结修订已在对应的候选分支（Stable 为 `macos-release-candidate`，
-Nightly 为 `macos-nightly-release-candidate`）通过 `verify` 检查。先签名嵌套可执行文件，
+构建或签名前，必须确认 `source.branch` 上的冻结修订 `source.revision` 已通过
+`source.requiredChecks` 列出的所有检查（两个通道均要求 `verify`）。其他修订上的
+成功结果不能替代本次检查，也不需要创建临时分支。先签名嵌套可执行文件，
 再签名 `LicoUp.app`；两者均须使用 Developer ID、启用 Hardened Runtime 并附安全时间戳。
 应用完成公证、装订票据并通过 Gatekeeper 后才可生成更新 ZIP。最终 DMG 也须签名、
 公证、装订票据并通过 Gatekeeper。
@@ -73,7 +72,7 @@ macOS 直发制品仅限以下五项：
 - `LicoUp-update-manifest.json`
 
 资产冲突时须停止发布，不得替换已公开的文件。匿名下载并核验五项资产的摘要，
-安装并确认应用可稳定启动后，才可删除候选分支；不得将其合并回主线。收据记录冻结
+安装并确认应用可稳定启动。收据记录冻结
 修订、制品摘要、Apple 验证结果及安装与启动检查，不包含凭据、账户或设备标识、
 本机路径、原始命令输出或运行时数据。
 

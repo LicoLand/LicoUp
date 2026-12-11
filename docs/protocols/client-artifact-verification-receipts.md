@@ -11,9 +11,8 @@ in `tools/scripts/macos-release/` define the contract.
 `tools/release-plane/macos-direct-arm64.json` (schema `apple-release.config.v1`)
 specifies:
 
-- the accepted source (`origin/release`), version document
-  (`tools/client-version.json`), and the candidate branch with its required
-  `verify` check;
+- the accepted source (`origin/release`), its required `verify` check on the
+  frozen source revision, and the version document (`tools/client-version.json`);
 - the source and promotion policy gates;
 - the build command, the resulting `LicoUp.app`, and the distribution
   materials (license, notice, privacy policy) that ship inside the DMG;

@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:licoup/src/application/features/settings/controller/client_update_controller.dart';
 import 'package:licoup/src/contracts/agent_command_runner.dart';
 import 'package:licoup/src/contracts/client_update_gateway.dart';
 import 'package:licoup/src/contracts/client_update_models.dart';
+import 'package:licoup/src/platform/storage/client_json_document_store.dart';
+import 'package:licoup/src/platform/storage/client_update_track_preference.dart';
+import 'package:licoup/src/platform/storage/portable_data_root.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -91,6 +96,7 @@ void main() {
       await controller.download(sourcePath: 'client-update.bin');
 
       expect(gateway.calls, ['status', 'check', 'download', 'verify']);
+      expect(gateway.lastCheckForce, isFalse);
       expect(controller.manifestPath, 'manifest.json');
       expect(controller.publicKeysPath, 'keys.json');
       expect(controller.artifactReceiptId, startsWith('sha256:'));
@@ -161,8 +167,10 @@ void main() {
     await controller.hydrateIdentity();
     expect(controller.status.runningVersion, '1.0.0');
     expect(controller.sourceAddress, kClientUpdateGithubReleasesUrl);
+    expect(gateway.statusDataRoots, ['/data/lico']);
 
     await controller.checkGithub(repo: kClientUpdateGithubRepo);
+    expect(gateway.lastCheckForce, isTrue);
     expect(controller.source, 'github');
     expect(controller.status.phase, ClientUpdatePhase.updateAvailable);
     expect(controller.status.availableVersion, '1.1.0');
@@ -175,6 +183,7 @@ void main() {
     );
 
     await controller.downloadGithub();
+    expect(gateway.lastVerifyDataRoot, '/data/lico');
     expect(controller.status.phase, ClientUpdatePhase.verified);
     expect(controller.canDownloadUpdate, isFalse);
     expect(controller.canApplyUpdate, isTrue);
@@ -183,6 +192,7 @@ void main() {
     expect(controller.status.phase, ClientUpdatePhase.applied);
     expect(exited, isTrue);
     expect(gateway.lastApplyDataRoot, '/data/lico');
+    expect(gateway.statusDataRoots, ['/data/lico', '/data/lico']);
     expect(gateway.calls, [
       'status',
       'check',
@@ -194,34 +204,148 @@ void main() {
     ]);
   });
 
-  test('nightly can select stable and clears the previous artifact', () async {
-    final gateway = _FakeClientUpdateGateway();
+  test(
+    'nightly targets stable until the user explicitly selects nightly',
+    () async {
+      final gateway = _FakeClientUpdateGateway();
+      final controller = ClientUpdateController(
+        gateway: gateway,
+        agentService: _NoopAgentCommandRunner(),
+        onStatus: (_) {},
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.status.runningReleaseTrack, ReleaseTrack.stable);
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
+      await controller.hydrateIdentity();
+
+      expect(gateway.lastStatusTargetReleaseTrack, 'stable');
+      expect(controller.status.runningReleaseTrack, ReleaseTrack.nightly);
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
+      expect(controller.status.phase, ClientUpdatePhase.idle);
+
+      await controller.checkGithub();
+      expect(gateway.lastCheckTargetReleaseTrack, 'stable');
+      expect(controller.status.updateAvailable, isTrue);
+      expect(controller.artifactReceiptId, isNotEmpty);
+
+      await controller.selectTargetReleaseTrack(ReleaseTrack.nightly);
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.nightly);
+      expect(controller.status.phase, ClientUpdatePhase.idle);
+      expect(controller.status.updateAvailable, isFalse);
+      expect(controller.status.availableVersion, isEmpty);
+      expect(controller.artifactReceiptId, isEmpty);
+      expect(controller.canDownloadUpdate, isFalse);
+      expect(controller.canApplyUpdate, isFalse);
+      await controller.hydrateIdentity();
+      expect(gateway.lastStatusTargetReleaseTrack, 'nightly');
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.nightly);
+      await controller.checkGithub();
+      expect(gateway.lastCheckTargetReleaseTrack, 'nightly');
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.nightly);
+    },
+  );
+
+  group('stored target track', () {
+    late Directory directory;
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('client-update-track-');
+      addTearDown(() => directory.delete(recursive: true));
+    });
+
+    ClientUpdateController fresh(_FakeClientUpdateGateway gateway) {
+      final root = PortableDataRoot(dataDirectoryOverride: directory);
+      final controller = ClientUpdateController(
+        gateway: gateway,
+        agentService: _NoopAgentCommandRunner(),
+        onStatus: (_) {},
+        dataDirectory: () async => (await root.dataDirectory()).path,
+        trackPreference: FileClientUpdateTrackPreference(root),
+      );
+      addTearDown(controller.dispose);
+      return controller;
+    }
+
+    test(
+      'first check restores an explicit Nightly selection after restart',
+      () async {
+        final previous = fresh(_FakeClientUpdateGateway());
+        await previous.hydrateIdentity();
+        await previous.selectTargetReleaseTrack(ReleaseTrack.nightly);
+        previous.dispose();
+
+        final gateway = _FakeClientUpdateGateway();
+        final restarted = fresh(gateway);
+        await restarted.checkGithub();
+        expect(gateway.lastCheckTargetReleaseTrack, 'nightly');
+        expect(restarted.status.targetReleaseTrack, ReleaseTrack.nightly);
+        await restarted.selectTargetReleaseTrack(ReleaseTrack.stable);
+        final next = _FakeClientUpdateGateway();
+        await fresh(next).checkGithub();
+        expect(next.lastCheckTargetReleaseTrack, 'stable');
+      },
+    );
+
+    test('first check targets Stable with no stored selection', () async {
+      final gateway = _FakeClientUpdateGateway();
+      await fresh(gateway).checkGithub();
+      expect(gateway.lastCheckTargetReleaseTrack, 'stable');
+      final preference = FileClientUpdateTrackPreference(
+        PortableDataRoot(dataDirectoryOverride: directory),
+      );
+      expect(await preference.load(), isNull);
+    });
+
+    test(
+      'first check ignores an unknown stored track without overwriting it',
+      () async {
+        final root = PortableDataRoot(dataDirectoryOverride: directory);
+        const documents = ClientJsonDocumentStore();
+        await documents.write(
+          root,
+          FileClientUpdateTrackPreference.fileName,
+          'preview',
+        );
+        final gateway = _FakeClientUpdateGateway();
+        await fresh(gateway).checkGithub();
+        expect(gateway.lastCheckTargetReleaseTrack, 'stable');
+        expect(
+          await documents.read(root, FileClientUpdateTrackPreference.fileName),
+          'preview',
+        );
+      },
+    );
+
+    test(
+      'a stored Nightly choice cannot downgrade a Stable installation',
+      () async {
+        final preference = FileClientUpdateTrackPreference(
+          PortableDataRoot(dataDirectoryOverride: directory),
+        );
+        await preference.save(ReleaseTrack.nightly);
+        final gateway = _FakeClientUpdateGateway()
+          ..runningTrack = ReleaseTrack.stable;
+        await fresh(gateway).checkGithub();
+        expect(gateway.lastStatusTargetReleaseTrack, 'stable');
+        expect(gateway.lastCheckTargetReleaseTrack, 'stable');
+      },
+    );
+  });
+
+  test('stable cannot select nightly', () async {
+    final gateway = _FakeClientUpdateGateway()
+      ..runningTrack = ReleaseTrack.stable;
     final controller = ClientUpdateController(
       gateway: gateway,
       agentService: _NoopAgentCommandRunner(),
       onStatus: (_) {},
     );
     addTearDown(controller.dispose);
-
     await controller.hydrateIdentity();
-    controller.selectTargetReleaseTrack(ReleaseTrack.stable);
-
+    await controller.selectTargetReleaseTrack(ReleaseTrack.nightly);
     expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
-    expect(controller.status.phase, ClientUpdatePhase.idle);
-
     await controller.checkGithub();
     expect(gateway.lastCheckTargetReleaseTrack, 'stable');
-    expect(controller.status.updateAvailable, isTrue);
-    expect(controller.artifactReceiptId, isNotEmpty);
-
-    controller.selectTargetReleaseTrack(ReleaseTrack.nightly);
-    expect(controller.status.targetReleaseTrack, ReleaseTrack.nightly);
-    expect(controller.status.phase, ClientUpdatePhase.idle);
-    expect(controller.status.updateAvailable, isFalse);
-    expect(controller.status.availableVersion, isEmpty);
-    expect(controller.artifactReceiptId, isEmpty);
-    expect(controller.canDownloadUpdate, isFalse);
-    expect(controller.canApplyUpdate, isFalse);
   });
 
   test(
@@ -235,21 +359,21 @@ void main() {
       );
       addTearDown(controller.dispose);
       await controller.hydrateIdentity();
-      controller.selectTargetReleaseTrack(ReleaseTrack.stable);
+      await controller.selectTargetReleaseTrack(ReleaseTrack.nightly);
       await controller.hydrateIdentity();
-      expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.nightly);
       await controller.checkGithub();
-      expect(gateway.lastCheckTargetReleaseTrack, 'stable');
+      expect(gateway.lastCheckTargetReleaseTrack, 'nightly');
       final receipt = controller.artifactReceiptId;
       expect(receipt, isNotEmpty);
       await controller.hydrateIdentity();
       expect(controller.status.phase, ClientUpdatePhase.updateAvailable);
       expect(controller.canDownloadUpdate, isTrue);
-      expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.nightly);
       await controller.downloadGithub();
       await controller.hydrateIdentity();
       expect(controller.status.phase, ClientUpdatePhase.verified);
-      expect(controller.status.targetReleaseTrack, ReleaseTrack.stable);
+      expect(controller.status.targetReleaseTrack, ReleaseTrack.nightly);
       expect(controller.status.artifactReceiptId, receipt);
       expect(controller.artifactReceiptId, receipt);
       expect(controller.canApplyUpdate, isTrue);
@@ -496,7 +620,12 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
   bool omitVerifyAdmission = false;
   ClientUpdatePhase checkPhase = ClientUpdatePhase.updateAvailable;
   String lastApplyDataRoot = '';
+  String lastVerifyDataRoot = '';
+  final List<String> statusDataRoots = [];
+  String lastStatusTargetReleaseTrack = '';
   String lastCheckTargetReleaseTrack = '';
+  late bool lastCheckForce;
+  ReleaseTrack runningTrack = ReleaseTrack.nightly;
   ClientUpdateAdmission admission = const ClientUpdateAdmission(
     decision: ClientUpdateAdmissionDecision.idle,
   );
@@ -504,8 +633,8 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
   ClientUpdateStatus _status(ClientUpdatePhase phase) => ClientUpdateStatus(
     phase: phase,
     runningVersion: '1.0.0',
-    runningReleaseTrack: ReleaseTrack.nightly,
-    targetReleaseTrack: ReleaseTrack.stable,
+    runningReleaseTrack: runningTrack,
+    targetReleaseTrack: ReleaseTrack.parse(lastCheckTargetReleaseTrack),
     availableVersion: '1.1.0',
     updateAvailable: phase == ClientUpdatePhase.updateAvailable,
     artifactSha256: 'sha256:artifact',
@@ -552,16 +681,18 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
     String repo = kClientUpdateGithubRepo,
     String stagingRoot = '',
     String stateRoot = '',
+    bool force = false,
   }) async {
     _record('check');
     lastCheckTargetReleaseTrack = targetReleaseTrack;
+    lastCheckForce = force;
     if (failCheck) throw StateError('check_failed');
     if (checkPhase != ClientUpdatePhase.updateAvailable) {
       return ClientUpdateStatus(
         phase: checkPhase,
         runningVersion: '1.0.0',
-        runningReleaseTrack: ReleaseTrack.nightly,
-        targetReleaseTrack: ReleaseTrack.stable,
+        runningReleaseTrack: runningTrack,
+        targetReleaseTrack: ReleaseTrack.parse(targetReleaseTrack),
         errorCode: checkPhase == ClientUpdatePhase.unavailable
             ? 'client_update_metadata_unavailable'
             : '',
@@ -596,13 +727,18 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
     String source = 'local',
     String repo = kClientUpdateGithubRepo,
     String stateRoot = '',
+    String dataRoot = '',
   }) async {
     _record('status');
+    statusDataRoots.add(dataRoot);
+    lastStatusTargetReleaseTrack = targetReleaseTrack;
     return ClientUpdateStatus(
       phase: ClientUpdatePhase.idle,
       runningVersion: '1.0.0',
-      runningReleaseTrack: ReleaseTrack.nightly,
-      targetReleaseTrack: ReleaseTrack.nightly,
+      runningReleaseTrack: runningTrack,
+      targetReleaseTrack: targetReleaseTrack.isEmpty
+          ? runningTrack
+          : ReleaseTrack.parse(targetReleaseTrack),
       admission: admission,
     );
   }
@@ -617,8 +753,10 @@ final class _FakeClientUpdateGateway implements ClientUpdateGateway {
     String repo = kClientUpdateGithubRepo,
     String stagingRoot = '',
     String stateRoot = '',
+    String dataRoot = '',
   }) async {
     _record('verify');
+    lastVerifyDataRoot = dataRoot;
     final status = _status(ClientUpdatePhase.verified);
     // An older CLI or custom gateway may omit admission on verify; the
     // controller must then refresh it from status instead of trusting a

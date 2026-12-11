@@ -84,11 +84,7 @@ class DiagnosticsSettingsSection extends StatelessWidget {
                             children: [
                               Text(
                                 strings.clientLogs,
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(
-                                      color: colors.text,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                style: settingsRowTitleStyle(context),
                               ),
                               const SizedBox(
                                 height: LicoContentSpacing.inline / 2,

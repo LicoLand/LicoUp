@@ -2,8 +2,7 @@
   "schema": "apple-release.config.v1",
   "product": "LicoUp",
   "track": "nightly",
-  "source": { "branch": "nightly", "remote": "origin" },
-  "candidate": { "branch": "macos-nightly-release-candidate", "requiredChecks": ["verify"] },
+  "source": { "branch": "nightly", "remote": "origin", "requiredChecks": ["verify"] },
   "version": {
     "file": "tools/client-version.json", "versionField": "productVersion", "buildField": "buildNumber"
   },

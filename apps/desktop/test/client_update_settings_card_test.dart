@@ -127,7 +127,9 @@ void main() {
     expect(_onPressed(tester, 'client-update-download-local'), isNull);
   });
 
-  testWidgets('nightly selects the stable update track', (tester) async {
+  testWidgets('nightly selects the stable update track with Stable leading', (
+    tester,
+  ) async {
     final fixture = _fixture(
       const ClientUpdateStatus(
         phase: ClientUpdatePhase.idle,
@@ -138,6 +140,21 @@ void main() {
     );
     await _pumpCard(tester, fixture);
     await _expandAdvanced(tester);
+    final trackControl = find.byKey(const Key('client-update-release-track'));
+    expect(
+      tester
+          .getTopLeft(
+            find.descendant(of: trackControl, matching: find.text('Stable')),
+          )
+          .dx,
+      lessThan(
+        tester
+            .getTopLeft(
+              find.descendant(of: trackControl, matching: find.text('Nightly')),
+            )
+            .dx,
+      ),
+    );
     await tester.tap(find.text('Stable'));
     await tester.pump();
     expect(
@@ -288,87 +305,181 @@ void main() {
     expect(_onPressed(tester, 'client-update-check-github'), isNotNull);
   });
 
-  testWidgets('a blocked host admission lists the tasks and locks apply', (
+  testWidgets('projected admission updates blockers and apply together', (
     tester,
   ) async {
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.binding.setSurfaceSize(const Size(360, 700));
-    const identity = 'dispatch-01J00000000000000000000001';
-    final fixture = _fixture(
-      const ClientUpdateStatus(
-        phase: ClientUpdatePhase.blocked,
-        runningVersion: '1.0.0',
-        runningReleaseTrack: ReleaseTrack.stable,
-        targetReleaseTrack: ReleaseTrack.stable,
-        availableVersion: '1.1.0',
-        updateAvailable: true,
-        errorCode: 'client_update_admission_blocked',
-      ),
+    const verified = ClientUpdateStatus(
+      phase: ClientUpdatePhase.verified,
+      runningVersion: '1.0.0',
+      runningReleaseTrack: ReleaseTrack.stable,
+      targetReleaseTrack: ReleaseTrack.stable,
     );
-    await _pumpCard(
-      tester,
-      fixture,
-      admission: const ClientUpdateAdmission(
-        decision: ClientUpdateAdmissionDecision.blocked,
-        blockers: [
-          ClientUpdateBlocker(
-            owner: ClientUpdateBlockerOwner.canonicalConversation,
-            kind: 'conversation-dispatch',
-            scope: 'conversation-1',
-            identity: identity,
-            state: 'claimed',
-          ),
-          ClientUpdateBlocker(
-            owner: ClientUpdateBlockerOwner.acativa,
-            kind: 'workflow-run',
-            identity: 'run-1',
-            state: 'running',
-          ),
-        ],
-      ),
+    const blocked = ClientUpdateAdmission(
+      decision: ClientUpdateAdmissionDecision.blocked,
+      blockers: [
+        ClientUpdateBlocker(
+          owner: ClientUpdateBlockerOwner.canonicalConversation,
+          kind: 'conversation-dispatch',
+          identity: 'dispatch-live',
+          state: 'claimed',
+        ),
+      ],
     );
+    final fixture = _fixture(verified);
+    await _pumpCard(tester, fixture);
+    const apply = 'client-update-apply-restart';
+    final blockers = find.byKey(const Key('client-update-blockers'));
+    final row = find.byKey(
+      const Key('client-update-blocker-canonical-conversation-dispatch-live'),
+    );
+    expect(_onPressed(tester, apply), isNotNull);
+    expect(blockers, findsNothing);
 
-    expect(find.text('Waiting for unfinished work'), findsOneWidget);
-    expect(
-      find.text('Unfinished work still blocks this update. Stop it first.'),
-      findsOneWidget,
+    fixture.presentation.publishProjection(
+      settingsProjectionFixture(
+        clientUpdateStatus: verified.copyWith(admission: blocked),
+      ),
     );
-    for (final (owner, kind, state, id) in [
-      ('canonical-conversation', 'conversation-dispatch', 'claimed', identity),
-      ('adaptive-flywheel', 'workflow-run', 'running', 'run-1'),
-    ]) {
-      final row = find.byKey(Key('client-update-blocker-$owner-$id'));
-      for (final field in [owner, kind, state, id]) {
+    await tester.pumpAndSettle();
+    expect(_onPressed(tester, apply), isNull);
+    expect(blockers, findsOneWidget);
+    expect(row, findsOneWidget);
+
+    fixture.presentation.publishProjection(
+      settingsProjectionFixture(
+        clientUpdateStatus: verified.copyWith(
+          admission: const ClientUpdateAdmission(
+            decision: ClientUpdateAdmissionDecision.idle,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_onPressed(tester, apply), isNotNull);
+    expect(blockers, findsNothing);
+    expect(row, findsNothing);
+  });
+
+  for (final locale in [const Locale('en'), const Locale('zh')]) {
+    testWidgets(
+      'blocked admission localizes tasks and locks apply (${locale.languageCode})',
+      (tester) async {
+        final chinese = locale.languageCode == 'zh';
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.binding.setSurfaceSize(const Size(360, 700));
+        const identity = 'dispatch-01J00000000000000000000001';
+        final fixture = _fixture(
+          const ClientUpdateStatus(
+            phase: ClientUpdatePhase.blocked,
+            runningVersion: '1.0.0',
+            runningReleaseTrack: ReleaseTrack.stable,
+            targetReleaseTrack: ReleaseTrack.stable,
+            availableVersion: '1.1.0',
+            updateAvailable: true,
+            errorCode: 'client_update_admission_blocked',
+          ),
+        );
+        await _pumpCard(
+          tester,
+          fixture,
+          locale: locale,
+          admission: const ClientUpdateAdmission(
+            decision: ClientUpdateAdmissionDecision.blocked,
+            blockers: [
+              ClientUpdateBlocker(
+                owner: ClientUpdateBlockerOwner.canonicalConversation,
+                kind: 'conversation-dispatch',
+                scope: 'conversation-1',
+                identity: identity,
+                state: 'claimed',
+              ),
+              ClientUpdateBlocker(
+                owner: ClientUpdateBlockerOwner.acativa,
+                kind: 'workflow-run',
+                identity: 'run-1',
+                state: 'running',
+              ),
+              ClientUpdateBlocker(
+                owner: ClientUpdateBlockerOwner.unknown,
+                kind: 'future-kind',
+                identity: 'record-42',
+                state: 'future-state',
+              ),
+            ],
+          ),
+        );
+
         expect(
-          find.descendant(of: row, matching: find.text(field)),
+          find.text(chinese ? '等待未完成的任务' : 'Waiting for unfinished work'),
           findsOneWidget,
         );
-      }
-      final idText = tester.widget<Text>(
-        find.descendant(of: row, matching: find.text(id)),
-      );
-      expect(idText.maxLines, 1);
-      expect(idText.overflow, TextOverflow.ellipsis);
-      expect(
-        find.descendant(of: row, matching: _badgeOf(find.text(state))),
-        findsOneWidget,
-      );
-    }
-    expect(_onPressed(tester, 'client-update-apply-restart'), isNull);
-    expect(fixture.intents.values.whereType<ApplyClientUpdate>(), isEmpty);
-    await _expandAdvanced(tester);
-    for (final width in [800.0, 360.0]) {
-      await tester.binding.setSurfaceSize(Size(width, 520));
-      await tester.pump();
-      expect(
-        tester
-            .renderObject<RenderParagraph>(find.text(identity))
-            .didExceedMaxLines,
-        width == 360,
-      );
-      expect(tester.takeException(), isNull);
-    }
-  });
+        expect(
+          find.text(
+            chinese
+                ? '仍有未完成的任务，更新已锁定。请先停止它们。'
+                : 'Unfinished work still blocks this update. Stop it first.',
+          ),
+          findsOneWidget,
+        );
+        for (final (ownerCode, owner, kind, state, id) in [
+          (
+            'canonical-conversation',
+            chinese ? '对话' : 'Conversation',
+            chinese ? '对话调度任务' : 'Conversation dispatch',
+            chinese ? '已认领' : 'Claimed',
+            identity,
+          ),
+          (
+            'adaptive-flywheel',
+            chinese ? 'Acativa 自动化' : 'Acativa automation',
+            chinese ? '工作流运行' : 'Workflow run',
+            chinese ? '运行中' : 'Running',
+            'run-1',
+          ),
+          (
+            '',
+            chinese ? '未知来源' : 'Unknown source',
+            chinese ? '未知任务类型' : 'Unknown task type',
+            chinese ? '未知状态' : 'Unknown status',
+            'record-42',
+          ),
+        ]) {
+          final row = find.byKey(Key('client-update-blocker-$ownerCode-$id'));
+          for (final field in [owner, kind, state, id]) {
+            expect(
+              find.descendant(of: row, matching: find.text(field)),
+              findsOneWidget,
+            );
+          }
+          final idText = tester.widget<Text>(
+            find.descendant(of: row, matching: find.text(id)),
+          );
+          expect(idText.maxLines, 1);
+          expect(idText.overflow, TextOverflow.ellipsis);
+          expect(
+            find.descendant(of: row, matching: _badgeOf(find.text(state))),
+            findsOneWidget,
+          );
+        }
+        expect(find.text('future-kind'), findsNothing);
+        expect(find.text('future-state'), findsNothing);
+        expect(_onPressed(tester, 'client-update-apply-restart'), isNull);
+        expect(fixture.intents.values.whereType<ApplyClientUpdate>(), isEmpty);
+        await _expandAdvanced(tester);
+        for (final width in [800.0, 360.0]) {
+          await tester.binding.setSurfaceSize(Size(width, 520));
+          await tester.pump();
+          expect(
+            tester
+                .renderObject<RenderParagraph>(find.text(identity))
+                .didExceedMaxLines,
+            width == 360,
+          );
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+  }
 
   testWidgets('an unreadable admission keeps apply locked and says why', (
     tester,

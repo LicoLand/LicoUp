@@ -9,6 +9,7 @@ import 'package:licoup/src/contracts/optional_collaboration_gateway.dart';
 import 'package:licoup/src/platform/native_client/agent_service.dart';
 import 'package:licoup/src/platform/runtime_platform_bridge.dart';
 import 'package:licoup/src/platform/storage/client_log_export_service.dart';
+import 'package:licoup/src/platform/storage/client_update_track_preference.dart';
 import 'package:licoup/src/platform/storage/portable_data_root.dart';
 
 final class ClientSettingsComponentAssembly {
@@ -34,6 +35,7 @@ final class ClientSettingsComponentAssembly {
        ),
        updateController = ClientUpdateController(
          gateway: clientUpdateService,
+         trackPreference: FileClientUpdateTrackPreference(portableData),
          agentService: agentService,
          beforeExit: agentService.stopConversationHostForUpdate,
          dataDirectory: () async => (await portableData.dataDirectory()).path,

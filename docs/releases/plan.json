@@ -3,7 +3,7 @@
   "schemaVersion": 2,
   "repository": "LicoLand/LicoUp",
   "profile": "semver",
-  "currentVersion": "0.2.1",
+  "currentVersion": "0.3.1",
   "versionSources": [
     {
       "format": "json",
@@ -18,10 +18,10 @@
   ],
   "changelog": "CHANGELOG.md",
   "nextRelease": {
-    "version": "0.3.1",
-    "classification": "minor",
+    "version": "0.3.2",
+    "classification": "patch",
     "status": "ready",
-    "targetDate": "2026-12-10",
+    "targetDate": "2026-12-11",
     "integrationBranch": "nightly",
     "features": [
       {

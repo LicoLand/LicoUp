@@ -176,6 +176,7 @@ SettingsProjection settingsProjectionFixture({
     artifactSha256: clientUpdateStatus.artifactSha256,
     updateAvailable: clientUpdateStatus.updateAvailable,
     errorCode: clientUpdateStatus.errorCode,
+    admission: clientUpdateStatus.admission,
   ),
   clientUpdateRepo: clientUpdateRepo,
   catalog: catalog,

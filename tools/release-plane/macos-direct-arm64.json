@@ -2,8 +2,7 @@
   "schema": "apple-release.config.v1",
   "product": "LicoUp",
   "track": "stable",
-  "source": { "branch": "release", "remote": "origin" },
-  "candidate": { "branch": "macos-release-candidate", "requiredChecks": ["verify"] },
+  "source": { "branch": "release", "remote": "origin", "requiredChecks": ["verify"] },
   "version": {
     "file": "tools/client-version.json", "versionField": "productVersion", "buildField": "buildNumber"
   },

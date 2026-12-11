@@ -111,6 +111,7 @@ final class SettingsClientUpdateProjection {
     required this.artifactSha256,
     required this.updateAvailable,
     this.errorCode = '',
+    this.admission = const ClientUpdateAdmission.unavailable(),
   });
 
   final ClientUpdatePhase phase;
@@ -122,6 +123,7 @@ final class SettingsClientUpdateProjection {
   final String artifactSha256;
   final bool updateAvailable;
   final String errorCode;
+  final ClientUpdateAdmission admission;
 
   @override
   bool operator ==(Object other) =>
@@ -135,7 +137,8 @@ final class SettingsClientUpdateProjection {
           other.githubReleaseUrl == githubReleaseUrl &&
           other.artifactSha256 == artifactSha256 &&
           other.updateAvailable == updateAvailable &&
-          other.errorCode == errorCode;
+          other.errorCode == errorCode &&
+          other.admission == admission;
 
   @override
   int get hashCode => Object.hash(
@@ -148,6 +151,7 @@ final class SettingsClientUpdateProjection {
     artifactSha256,
     updateAvailable,
     errorCode,
+    admission,
   );
 }
 

@@ -33,16 +33,20 @@ class AgentConversationActivePane extends StatefulWidget {
     required this.state,
     required this.actions,
     required this.header,
+    this.topBanner,
     this.framed = true,
     this.messageScrollController,
+    this.onTopChromeExtentChanged,
     this.onComposerExtentChanged,
   });
 
   final AgentConversationPaneState state;
   final AgentConversationPaneActions actions;
   final Widget header;
+  final Widget? topBanner;
   final bool framed;
   final ScrollController? messageScrollController;
+  final ValueChanged<double>? onTopChromeExtentChanged;
   final ValueChanged<double>? onComposerExtentChanged;
 
   @override
@@ -64,9 +68,28 @@ class _AgentConversationActivePaneState
   bool _motionAssembled = false;
   bool _pendingDraftRollover = false;
 
+  final GlobalKey _topChromeKey = GlobalKey();
+  double? _topChromeExtent;
+  bool _topChromeMeasurePending = false;
+
   final GlobalKey _composerDockKey = GlobalKey();
   double? _composerDockExtent;
   bool _composerMeasurePending = false;
+
+  void _measureTopChrome() {
+    if (_topChromeMeasurePending) return;
+    _topChromeMeasurePending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _topChromeMeasurePending = false;
+      if (!mounted) return;
+      final box = _topChromeKey.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return;
+      final extent = box.size.height;
+      if (_topChromeExtent == extent) return;
+      setState(() => _topChromeExtent = extent);
+      widget.onTopChromeExtentChanged?.call(extent);
+    });
+  }
 
   void _measureComposerDock() {
     if (_composerMeasurePending) return;
@@ -129,6 +152,9 @@ class _AgentConversationActivePaneState
     } else if (!_motionAssembled) {
       // Loading an existing history is never a first-send animation.
       _motionVisible = _empty(state);
+    }
+    if ((oldWidget.topBanner == null) != (widget.topBanner == null)) {
+      _topChromeExtent = null;
     }
     if (_motionAssembled &&
         !state.turnActive &&
@@ -280,11 +306,20 @@ class _AgentConversationActivePaneState
                 licoProfileCapsule != null)) ||
         state.composerFlywheel != null;
     // Bottom edge of the header overlay in transcript coordinates: the
-    // flat bar's extent, or the capsule's bottom (inset + pad + avatar).
-    final headerFadeEdge = messagingConversationHeaderUsesBar(context)
+    // flat bar's extent, or the capsule's bottom (inset + pad + avatar),
+    // extended by any active top alert banner so messages never collide behind
+    // or beneath it.
+    final baseHeaderFadeEdge = messagingConversationHeaderUsesBar(context)
         ? messagingConversationHeaderExtentOf(context)
         : MessagingDesktopMetrics.conversationHeaderOverlayExtent -
               MessagingDesktopMetrics.conversationHeaderCapsuleInsetV;
+    final headerFadeEdge = widget.topBanner == null
+        ? baseHeaderFadeEdge
+        : (_topChromeExtent != null && _topChromeExtent! > baseHeaderFadeEdge
+              ? _topChromeExtent!
+              : baseHeaderFadeEdge +
+                    MessagingDesktopMetrics.conversationFailureAlertGap +
+                    52);
     // The transcript's first row starts where the fade is fully opaque —
     // at rest no content sits inside the transparent band.
     final headerOverlayInset = !mobileClient && messagingFlow
@@ -340,6 +375,32 @@ class _AgentConversationActivePaneState
         state.selectedLicoProfile == 'plan' &&
         state.planDocumentPath.trim().isNotEmpty;
     final messagingHeader = header;
+    final topChrome = widget.topBanner == null
+        ? messagingHeader
+        : NotificationListener<SizeChangedLayoutNotification>(
+            onNotification: (_) {
+              _measureTopChrome();
+              return false;
+            },
+            child: SizeChangedLayoutNotifier(
+              key: _topChromeKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  messagingHeader,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      MessagingDesktopMetrics.conversationHeaderCapsuleInsetH,
+                      6,
+                      MessagingDesktopMetrics.conversationHeaderCapsuleInsetH,
+                      0,
+                    ),
+                    child: widget.topBanner!,
+                  ),
+                ],
+              ),
+            ),
+          );
     if (mobileClient) {
       // Every text in the conversation pane is selectable for copy; the
       // mobile path hosts the same single pane-level SelectionArea as the
@@ -375,6 +436,11 @@ class _AgentConversationActivePaneState
                       ),
                     ),
                   ),
+                if (widget.topBanner != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                    child: Center(child: widget.topBanner!),
+                  ),
                 Expanded(child: messages),
                 ?sendUnavailable,
                 ?sendFailure,
@@ -408,7 +474,10 @@ class _AgentConversationActivePaneState
     }
     // Messaging: header and composer overlay the full-height transcript.
     // Execution feedback belongs to the composer border in every layout.
-    if (messagingFlow) _measureComposerDock();
+    if (messagingFlow) {
+      _measureComposerDock();
+      if (widget.topBanner != null) _measureTopChrome();
+    }
     final bottomDock = NotificationListener<SizeChangedLayoutNotification>(
       onNotification: (_) {
         _measureComposerDock();
@@ -470,7 +539,7 @@ class _AgentConversationActivePaneState
                             ),
                             Align(
                               alignment: Alignment.topCenter,
-                              child: messagingHeader,
+                              child: topChrome,
                             ),
                             Align(
                               alignment: Alignment.bottomCenter,
@@ -498,10 +567,7 @@ class _AgentConversationActivePaneState
                         headerBottom: headerFadeEdge,
                         child: messages,
                       ),
-                      Align(
-                        alignment: Alignment.topCenter,
-                        child: messagingHeader,
-                      ),
+                      Align(alignment: Alignment.topCenter, child: topChrome),
                       if (transcriptEmpty)
                         Column(
                           children: [
@@ -523,6 +589,11 @@ class _AgentConversationActivePaneState
         else ...[
           header,
           const Divider(height: 2),
+          if (widget.topBanner != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: Center(child: widget.topBanner!),
+            ),
           Expanded(child: messages),
           const Divider(height: 1),
           ?sendUnavailable,

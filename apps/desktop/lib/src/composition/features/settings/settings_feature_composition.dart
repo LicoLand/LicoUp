@@ -231,9 +231,7 @@ final class _SettingsIntents implements IntentSink<SettingsIntent> {
       case HydrateClientUpdateIdentity():
         _run(_controller.hydrateClientUpdateIdentity, trace);
       case SetClientUpdateReleaseTrack(:final track):
-        _controller.selectClientUpdateReleaseTrack(track);
-        _projection.refresh(cause);
-        _presentationHub.refresh(cause);
+        _run(() => _controller.selectClientUpdateReleaseTrack(track), trace);
       case ExportClientDiagnostics(:final destinationPath):
         _run(() => _controller.exportClientLogs(destinationPath), trace);
       case OpenSettingsDirectory(

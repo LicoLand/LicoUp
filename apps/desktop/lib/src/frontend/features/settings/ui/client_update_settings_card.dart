@@ -27,7 +27,7 @@ ClientUpdateAdmission clientUpdateAdmissionUnavailable() =>
 /// rarely changes (channel, source address, offline download) lives behind
 /// the Advanced disclosure.
 ///
-/// Apply is gated by [admission] — the native host decision read through
+/// Apply is gated by the native host decision read through
 /// [ClientUpdateAdmission.allowsMaintenance]. Nothing on this card, including
 /// closing it or changing its labels, clears that gate.
 class ClientUpdateSettingsCard extends StatefulWidget {
@@ -39,8 +39,7 @@ class ClientUpdateSettingsCard extends StatefulWidget {
 
   final SettingsBinding binding;
 
-  /// Live read of the host maintenance answer. Called during build so the
-  /// card always renders the current native decision.
+  /// Fallback host maintenance answer until the projection observes one.
   final ClientUpdateAdmission Function() admission;
 
   @override
@@ -92,7 +91,9 @@ class _ClientUpdateSettingsCardState extends State<ClientUpdateSettingsCard> {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
     final phase = status.phase;
-    final admission = widget.admission();
+    final admission = status.admission.observed
+        ? status.admission
+        : widget.admission();
     final busy =
         phase == ClientUpdatePhase.checking ||
         phase == ClientUpdatePhase.downloading ||
@@ -273,7 +274,7 @@ class _ClientUpdateSettingsCardState extends State<ClientUpdateSettingsCard> {
 /// The native blockers behind a locked update.
 ///
 /// Shows which unfinished tasks hold the switch: the reporting owner, the
-/// owner's own kind name, the stored state and the bounded record identity.
+/// task kind, the stored state and the bounded record identity.
 /// Only stable identities appear — never payloads, paths or owner errors.
 class _UpgradeBlockers extends StatelessWidget {
   const _UpgradeBlockers({
@@ -351,6 +352,7 @@ class _BlockerRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final text = Theme.of(context).textTheme;
+    final strings = LicoStrings.of(context);
     return Container(
       margin: const EdgeInsets.only(top: LicoContentSpacing.inline),
       padding: const EdgeInsets.all(LicoContentSpacing.compact),
@@ -368,20 +370,19 @@ class _BlockerRow extends StatelessWidget {
             spacing: LicoContentSpacing.compact,
             runSpacing: LicoContentSpacing.inline,
             children: [
-              if (blocker.owner.wireName.isNotEmpty)
-                Text(
-                  blocker.owner.wireName,
-                  style: text.labelMedium?.copyWith(
-                    color: colors.text,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Text(
+                strings.updateBlockerOwner(blocker.owner),
+                style: text.labelMedium?.copyWith(
+                  color: colors.text,
+                  fontWeight: FontWeight.w600,
                 ),
+              ),
               if (blocker.state.isNotEmpty)
                 _UpdateBadge(
                   fill: colors.warning.withValues(alpha: 0.10),
                   stroke: colors.warning.withValues(alpha: 0.24),
                   child: Text(
-                    blocker.state,
+                    strings.updateBlockerState(blocker.state),
                     style: text.labelSmall?.copyWith(color: colors.warning),
                   ),
                 ),
@@ -392,7 +393,7 @@ class _BlockerRow extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  blocker.kind,
+                  strings.updateBlockerKind(blocker.kind),
                   style: text.bodySmall?.copyWith(color: colors.textSecondary),
                 ),
               ),
@@ -573,7 +574,7 @@ class _AdvancedDisclosure extends StatelessWidget {
             hoverColor: colors.text.withValues(alpha: 0.05),
             onTap: onToggle,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
               child: Row(
                 children: [
                   Icon(
@@ -584,9 +585,9 @@ class _AdvancedDisclosure extends StatelessWidget {
                   const SizedBox(width: LicoContentSpacing.inline),
                   Text(
                     label,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: settingsRowTitleStyle(
+                      context,
                       color: colors.textSecondary,
-                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -618,37 +619,46 @@ class _ReleaseTrackSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.licoColors;
+    final control = SettingsSegmentedControl<ReleaseTrack>(
+      key: const Key('client-update-release-track'),
+      segments: [
+        (value: ReleaseTrack.stable, label: stableLabel),
+        (value: ReleaseTrack.nightly, label: nightlyLabel),
+      ],
+      selected: selected,
+      enabled: enabled,
+      width: settingsControlWidth,
+      onChanged: onSelected,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: LicoContentSpacing.compact),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 112,
-            child: Text(
-              LicoStrings.of(context).channel,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colors.textMuted),
-            ),
-          ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SettingsSegmentedControl<ReleaseTrack>(
-                key: const Key('client-update-release-track'),
-                segments: [
-                  (value: ReleaseTrack.nightly, label: nightlyLabel),
-                  (value: ReleaseTrack.stable, label: stableLabel),
-                ],
-                selected: selected,
-                enabled: enabled,
-                width: settingsControlWidth,
-                onChanged: onSelected,
-              ),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 560;
+          final label = Text(
+            LicoStrings.of(context).channel,
+            style: settingsRowTitleStyle(context, color: colors.textSecondary),
+          );
+          if (compact) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(width: 112, child: label),
+                Expanded(
+                  child: Align(alignment: Alignment.centerLeft, child: control),
+                ),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: label),
+              const SizedBox(width: LicoContentSpacing.item),
+              control,
+            ],
+          );
+        },
       ),
     );
   }
@@ -665,27 +675,43 @@ class _InfoLine extends StatelessWidget {
     final colors = context.licoColors;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: LicoContentSpacing.compact),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 112,
-            child: Text(
-              label,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colors.textMuted),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colors.text),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 560;
+          final labelWidget = Text(
+            label,
+            style: settingsRowTitleStyle(context, color: colors.textSecondary),
+          );
+          final valueWidget = Text(
+            value,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: colors.text),
+          );
+          if (compact) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 112, child: labelWidget),
+                Expanded(child: valueWidget),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: labelWidget),
+              const SizedBox(width: LicoContentSpacing.item),
+              SizedBox(
+                width: settingsControlWidth,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: valueWidget,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

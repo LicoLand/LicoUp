@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:presentation_contract/presentation_contract.dart';
@@ -31,8 +32,11 @@ import 'fixtures/settings_presentation_fixture.dart';
 import 'layout/fixtures/layout_scoped_state_fixture.dart';
 import 'layout/layout_host_test_fixtures.dart';
 import 'layout/fixtures/layout_destination_presentation_fixture.dart';
+import 'support/bundled_font_loader.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadBundledVisualFonts);
   testWidgets('segmented control labels keep the theme font family', (
     tester,
   ) async {
@@ -191,6 +195,16 @@ void main() {
     tester,
   ) async {
     final fixture = _settingsFixture();
+    // The startup section can mount behind the dialog as the list lays out.
+    // This fixture never finishes loading on its own, so its spinner would keep
+    // pumpAndSettle waiting even after the dialog transition completes.
+    final autostart = fixture.presentation.autostart;
+    autostart.publish(
+      autostart.value.copyWith(
+        phase: SettingsAutostartPhase.ready,
+        supported: true,
+      ),
+    );
     final storage = fixture.presentation.storage.value;
     fixture.presentation.storage.publish(
       SettingsStorageInputs(
@@ -237,7 +251,16 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text('Move original folder to Trash').last);
+    expect(
+      fixture.intents.values.whereType<CleanupPreviousDataHome>(),
+      isEmpty,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Move original folder to Trash'),
+      ),
+    );
     await tester.pump();
 
     final cleanupIntent = fixture.intents.values
@@ -631,6 +654,43 @@ void main() {
     );
     expect(toggleSize.height, settingsControlHeight);
     expect(toggleSize.width, settingsControlWidth);
+
+    final reduceMotionSize = tester.getSize(
+      find.byKey(const Key('settings-reduce-motion')),
+    );
+    expect(reduceMotionSize.height, settingsControlHeight);
+    expect(reduceMotionSize.width, settingsControlWidth);
+
+    // Every "Follow System" segment fits on one line without ellipsis.
+    final followSystemNodes = find.text('Follow System');
+    expect(followSystemNodes, findsNWidgets(2));
+    for (final element in followSystemNodes.evaluate()) {
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.byWidget(element.widget),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+    }
+
+    // Section headers (15pt w600) lead row titles (13pt w500) and controls (13pt).
+    final generalHeaderText = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('settings-section-header-general')),
+        matching: find.text('General'),
+      ),
+    );
+    expect(generalHeaderText.style?.fontSize, 15);
+    expect(generalHeaderText.style?.fontWeight, FontWeight.w600);
+    for (final rowLabel in [
+      'Language',
+      'Brightness',
+      'Theme colors',
+      'Loading animation',
+      'Reduce motion',
+    ]) {
+      final labelWidget = tester.widget<Text>(find.text(rowLabel));
+      expect(labelWidget.style?.fontSize, 13);
+      expect(labelWidget.style?.fontWeight, FontWeight.w500);
+    }
 
     // Directory rows echo live state, so no refresh buttons remain anywhere
     // in the settings content.

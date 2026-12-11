@@ -1445,6 +1445,247 @@ void main() {
       controller.dispose();
     },
   );
+
+  testWidgets(
+    'relay-ready unconfigured assistant stays online during a turn failure',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1000, 760);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final runner = _AssistantSurfaceRunner()
+        ..assistantMembershipId = 'membership:antigravity';
+      runner._memberships.add(
+        _membership(
+          id: 'membership:antigravity',
+          principalId: 'agent:antigravity',
+          kind: 'agent',
+          label: '',
+          agentId: 'antigravity',
+        ),
+      );
+      runner.historyEvents.add({
+        'id': 'event:msg-1',
+        'conversationId': 'conversation:group',
+        'sequence': 1,
+        'authorMembershipId': 'membership:owner',
+        'kind': 'message',
+        'createdAtUnixMs': 1,
+        'finalized': true,
+        'parts': [
+          {
+            'id': 'part:msg-1',
+            'eventId': 'event:msg-1',
+            'ordinal': 0,
+            'kind': 'text',
+            'content': 'First group message right below the header',
+            'createdAtUnixMs': 1,
+          },
+        ],
+      });
+
+      final controller = ClientConversationController(native: runner);
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      await controller.selectConversation('conversation:group');
+
+      await tester.pumpWidget(
+        _groupApp(
+          CanonicalGroupConversationPaneFixture(
+            controller: controller,
+            targets: [
+              _target('codex', 'Codex'),
+              _target('antigravity', 'Antigravity CLI', configured: false),
+            ],
+            onCopyText: (_) async {},
+            framed: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final headerCapsule = find.byKey(
+        const Key('canonical-group-identity-capsule'),
+      );
+      expect(
+        find.descendant(
+          of: headerCapsule,
+          matching: find.textContaining('Online'),
+        ),
+        findsOneWidget,
+      );
+
+      // Surface a group-turn failure: the online assistant must NOT be mislabeled Offline,
+      // and the failure capsule must reserve top space above the first message.
+      controller.surfaceFailure(
+        'send',
+        'antigravity_hook_bridge_unavailable',
+        component: 'native_cli',
+        retryable: true,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: headerCapsule,
+          matching: find.textContaining('Online'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: headerCapsule,
+          matching: find.textContaining('Offline'),
+        ),
+        findsNothing,
+      );
+
+      final failureRect = tester.getRect(
+        find.byKey(const Key('canonical-group-failure')),
+      );
+      final firstMessageRect = tester.getRect(
+        find.textContaining('First group message right below the header').first,
+      );
+      expect(
+        failureRect.bottom,
+        lessThanOrEqualTo(firstMessageRect.top),
+        reason: 'failure banner must sit above the resting transcript message',
+      );
+      final fade = tester.widget<ConversationTranscriptHeaderFade>(
+        find.byType(ConversationTranscriptHeaderFade),
+      );
+      final paneTop = tester
+          .getRect(find.byKey(const Key('canonical-group-conversation-pane')))
+          .top;
+      expect(
+        fade.headerBottom,
+        greaterThanOrEqualTo(failureRect.bottom - paneTop - 1),
+        reason: 'transcript header fade must mask scrolled text behind banner',
+      );
+
+      // Pausing the assistant updates header presence to Paused instead of Offline.
+      await tester.tap(
+        find.byKey(const Key('canonical-group-assistant-toggle')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: headerCapsule,
+          matching: find.textContaining('Paused'),
+        ),
+        findsOneWidget,
+      );
+      controller.dispose();
+    },
+  );
+
+  testWidgets('failure report can be copied with the narrow roster open', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 480);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final runner = _AssistantSurfaceRunner()
+      ..assistantMembershipId = 'membership:codex';
+    runner._memberships.add(
+      _membership(
+        id: 'membership:claude-code',
+        principalId: 'agent:claude-code',
+        kind: 'agent',
+        label: '',
+        agentId: 'claude-code',
+      ),
+    );
+    final controller = ClientConversationController(native: runner);
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    await controller.selectConversation('conversation:group');
+    final copied = <String>[];
+    await tester.pumpWidget(
+      _groupApp(
+        CanonicalGroupConversationPaneFixture(
+          controller: controller,
+          targets: [
+            _target('codex', 'Codex'),
+            _target('claude-code', 'Claude Code'),
+          ],
+          onCopyText: (text) async => copied.add(text),
+          framed: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('canonical-group-members-toggle')));
+    await tester.pumpAndSettle();
+
+    controller.surfaceFailure(
+      'turn/completed',
+      'codex_usage_limit_exceeded',
+      component: 'native_cli',
+      recovery: 'select_available_model_or_wait_for_quota_reset',
+    );
+    await tester.pumpAndSettle();
+
+    final roster = find.byKey(const Key('canonical-group-roster'));
+    expect(roster.hitTestable(), findsOneWidget);
+    for (final agent in ['codex', 'claude-code']) {
+      expect(
+        find.byKey(Key('canonical-group-roster-agent-$agent')),
+        findsOneWidget,
+      );
+    }
+    final banner = find.byKey(const Key('canonical-group-failure'));
+    final copy = find.byKey(const Key('canonical-group-failure-copy'));
+    expect(
+      tester.getTopLeft(roster).dy,
+      greaterThan(tester.getBottomLeft(banner).dy),
+    );
+    expect(copy.hitTestable(), findsOneWidget);
+    await tester.tap(copy);
+    await tester.pump();
+    expect(copied, [contains('codex_usage_limit_exceeded')]);
+    controller.dispose();
+  });
+
+  testWidgets(
+    'explicitly unavailable assistant is offline even when relay-ready',
+    (tester) async {
+      final runner = _AssistantSurfaceRunner()
+        ..assistantMembershipId = 'membership:codex';
+      final controller = ClientConversationController(native: runner);
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      await controller.selectConversation('conversation:group');
+      final target = _target(
+        'codex',
+        'Codex',
+        status: TargetCandidateStatus.unavailable,
+      );
+      expect(target.canRelayRuntime, isTrue);
+
+      await tester.pumpWidget(
+        _groupApp(
+          CanonicalGroupConversationPaneFixture(
+            controller: controller,
+            targets: [target],
+            onCopyText: (_) async {},
+            framed: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('canonical-group-identity-capsule')),
+          matching: find.textContaining('Offline'),
+        ),
+        findsOneWidget,
+      );
+      controller.dispose();
+    },
+  );
 }
 
 /// Timeline messages carrying image attachments, projected by the participant
@@ -1493,13 +1734,18 @@ Widget _groupApp(Widget child) {
   );
 }
 
-TargetCandidate _target(String id, String label) => TargetCandidate(
+TargetCandidate _target(
+  String id,
+  String label, {
+  String status = 'detected',
+  bool configured = true,
+}) => TargetCandidate(
   id: id,
   target: id,
   label: label,
   kind: 'cli',
-  status: 'detected',
-  configured: true,
+  status: status,
+  configured: configured,
   confidence: 1,
   adapterStatus: 'implemented',
   binaryPath: '/fixture/agent',

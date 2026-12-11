@@ -11,9 +11,7 @@ Source moves strictly `nightly` → `stable` → `release`, in that order, and e
 step is a fast-forward of the already verified history: no squash, no rebase,
 no merge commit. The `release` branch is protected: deletion and
 non-fast-forward updates are refused, and the `verify` check must pass on the
-promoted revision. `verify` runs on pushes to `nightly`, `release`, and the
-`macos-*-release-candidate` branches, so a revision promoted through the train
-carries a fresh green check with it.
+promoted revision. `verify` runs on pushes to `nightly`, `main`, and `release`.
 
 Push each promotion from a clean local checkout only after pre-push verification
 of the exact ref updates. Rulesets, required check names, and the default branch are
@@ -62,9 +60,10 @@ node tools/scripts/macos-release/gate-release-policy.mjs
 node --test tools/scripts/macos-release/release.test.mjs
 ```
 
-Before building or signing, require `verify` to pass on that exact revision
-on the track's candidate branch (`macos-release-candidate` for Stable,
-`macos-nightly-release-candidate` for Nightly). Sign nested executables first
+Before building or signing, require every check in `source.requiredChecks`
+(`verify` on both tracks) to pass on `source.branch` at the frozen
+`source.revision`. A passing check on a different revision is not enough.
+No temporary branch is created. Sign nested executables first
 and then `LicoUp.app` with Developer ID, Hardened Runtime, and a secure
 timestamp. Notarize, staple, and check the app with Gatekeeper before creating
 the update ZIP. Sign the final DMG, notarize and staple it, and require it to
@@ -80,7 +79,7 @@ and signs the manifest covering the update ZIP. Publish exactly five macOS asset
 
 Stop on an asset conflict; do not replace a public file. Verify all five
 digests by anonymous download, then install and confirm a stable launch.
-Only then delete the candidate branch; do not merge it. Record the frozen
+Record the frozen
 revision, digests, Apple results, and install and launch checks in the receipt.
 Exclude credentials, account and device identifiers, machine paths, raw command
 output, and runtime data.

@@ -169,8 +169,9 @@ class _SettingsSegment extends StatelessWidget {
                 TextStyle(
                   color: foreground,
                   fontSize: 13,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  height: 1.15,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: -0.08,
+                  height: 1.2,
                 ),
               ),
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -211,10 +212,7 @@ class SettingsDropdownRow<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.licoColors;
     final presentation = layoutSettingsPresentationOf(context);
-    final titleStyle = Theme.of(context).textTheme.titleSmall?.copyWith(
-      color: colors.text,
-      fontWeight: FontWeight.w600,
-    );
+    final titleStyle = settingsRowTitleStyle(context);
     return Padding(
       padding: presentation.rowPadding,
       child: LayoutBuilder(
@@ -277,10 +275,7 @@ class SettingsDayNightToggleRow extends StatelessWidget {
     final colors = context.licoColors;
     final strings = LicoStrings.of(context);
     final presentation = layoutSettingsPresentationOf(context);
-    final titleStyle = Theme.of(context).textTheme.titleSmall?.copyWith(
-      color: colors.text,
-      fontWeight: FontWeight.w600,
-    );
+    final titleStyle = settingsRowTitleStyle(context);
     final segments = [
       (
         value: AppearanceBrightnessSelection.system,
